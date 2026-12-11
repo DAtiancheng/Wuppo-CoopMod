@@ -26,6 +26,8 @@ string[] checkCodes = {
     "gml_GlobalScript_scrCoopCombat",
     "gml_GlobalScript_scrCoopEnemies",
     "gml_GlobalScript_scrCoopBossSync",
+    "gml_GlobalScript_scrCoopBossDeathRevive",
+    "gml_GlobalScript_scrCoopBossAdapters",
     "gml_GlobalScript_scrBoboDraw",
     "gml_GlobalScript_scrBossInitialize",
     "gml_GlobalScript_scrBosskill",

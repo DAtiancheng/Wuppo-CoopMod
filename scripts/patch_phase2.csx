@@ -84,6 +84,8 @@ importGroup.QueueReplace("gml_GlobalScript_scrCoopMenuDraw", ReadSrc("gml_Global
 importGroup.QueueReplace("gml_GlobalScript_scrCoopCombat", ReadSrc("gml_GlobalScript_scrCoopCombat.gml"));
 importGroup.QueueReplace("gml_GlobalScript_scrCoopEnemies", ReadSrc("gml_GlobalScript_scrCoopEnemies.gml"));
 importGroup.QueueReplace("gml_GlobalScript_scrCoopBossSync", ReadSrc("gml_GlobalScript_scrCoopBossSync.gml"));
+importGroup.QueueReplace("gml_GlobalScript_scrCoopBossDeathRevive", ReadSrc("gml_GlobalScript_scrCoopBossDeathRevive.gml"));
+importGroup.QueueReplace("gml_GlobalScript_scrCoopBossAdapters", ReadSrc("gml_GlobalScript_scrCoopBossAdapters.gml"));
 
 // 2. objCoopManager events
 importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.Create, Data), ReadSrc("objCoopManager_Create_0.gml"));
@@ -716,7 +718,9 @@ foreach (string gsName in new[] {
     "gml_GlobalScript_scrCoopMenuDraw",
     "gml_GlobalScript_scrCoopCombat",
     "gml_GlobalScript_scrCoopEnemies",
-    "gml_GlobalScript_scrCoopBossSync"
+    "gml_GlobalScript_scrCoopBossSync",
+    "gml_GlobalScript_scrCoopBossDeathRevive",
+    "gml_GlobalScript_scrCoopBossAdapters"
 })
 {
     var gsCode = Data.Code.ByName(gsName);
