@@ -501,6 +501,41 @@ importGroup.QueueTrimmedLinesFindReplace(
     "var BOBOx = scrCoopBossTgtX();"
 );
 importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objMiniBlendbjick_Step_0",
+    "var BOBOx = objBobo.x;",
+    "var BOBOx = scrCoopAnyLivingTargetX(x);"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
+    "var pdb = abs(objBobo.x - x);",
+    "var pdb = abs(scrCoopBossTgtX() - x);"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objTLWFfist_Step_0",
+    "targx = objBobo.x;\n    targy = objBobo.y;",
+    "targx = scrCoopAnyLivingTargetX(x);\n    targy = scrCoopAnyLivingTargetY(y);"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objChefnaquer_Step_0",
+    "if (objBobo.y <= 261)",
+    "if ((instance_exists(TARGET) ? TARGET.y : objBobo.y) <= 261)"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objSpierBlione_Step_0",
+    "TARGET = 121;",
+    "TARGET = scrCoopBossTgtInst();"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objSpierBlioneThrowStick_Create_0",
+    "targx = objBobo.x + (sign(objBobo.x - x) * wider);\ntargy = objBobo.y + higher;",
+    "var _sb_tx = scrCoopAnyLivingTargetX(x);\nvar _sb_ty = scrCoopAnyLivingTargetY(y);\ntargx = _sb_tx + (sign(_sb_tx - x) * wider);\ntargy = _sb_ty + higher;"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objSpierBlioneThrowStick_Create_0",
+    "if (objBobo.x > x)",
+    "if (_sb_tx > x)"
+);
+importGroup.QueueTrimmedLinesFindReplace(
     "gml_Object_objDustboss_Step_0",
     "PD = point_direction(x, y, objBobo.x, objBobo.y);\nif (y >= ystart)\n{\n    if (objBobo.x > x)",
     "PD = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY());\nif (y >= ystart)\n{\n    if (scrCoopBossTgtX() > x)"

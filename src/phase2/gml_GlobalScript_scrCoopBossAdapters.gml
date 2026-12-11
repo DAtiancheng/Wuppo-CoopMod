@@ -128,9 +128,16 @@ function scrCoopGetBossAggroTarget()
 }
 function scrCoopOnBossAuthorityStep()
 {
+    var cur_fp = variable_global_exists("frames_passed") ? global.frames_passed : current_time;
+    var new_frame = (!variable_instance_exists(id, "coop_auth_fp") || coop_auth_fp != cur_fp);
+    coop_auth_fp = cur_fp;
+
     if (variable_instance_exists(id, "coop_was_puppet") && coop_was_puppet)
     {
         coop_was_puppet = false;
+        coop_state_sig = -9999;
+        coop_state_ticks = 0;
+
         if (object_index == objFishyboss)
         {
             if (variable_instance_exists(id, "coop_boss_net_vx") && variable_instance_exists(id, "coop_boss_net_vy"))
@@ -138,8 +145,15 @@ function scrCoopOnBossAuthorityStep()
                 d_hspeed = coop_boss_net_vx;
                 vsp = coop_boss_net_vy;
             }
-            if (CheckAlarm(0) <= 0) { alarmSet(0, 25); }
-            if (CheckAlarm(1) <= 0) { alarmSet(1, 10); }
+            if (Hp[1] > 0 && (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done))
+            {
+                if (move == 3 && abs(d_hspeed) < 0.1)
+                {
+                    d_hspeed = (scrCoopBossTgtX() < x) ? -5.5 : 5.5;
+                }
+                if (CheckAlarm(0) <= 0) { alarmSet(0, 25); }
+                if (CheckAlarm(1) <= 0) { alarmSet(1, 10); }
+            }
         }
         else if (object_index == objBlendbjick)
         {
@@ -148,25 +162,456 @@ function scrCoopOnBossAuthorityStep()
                 HSP = coop_boss_net_vx;
                 VSP = coop_boss_net_vy;
             }
-            if (CheckAlarm(0) <= 0) { alarmSet(0, 8); }
-            if (M != 0 && CheckAlarm(1) <= 0 && CheckAlarm(2) <= 0) { alarmSet(1, 30); }
+            if (CheckAlarm(0) <= 0) { alarmSet(0, 6); }
+
+            // 按当前子状态精准恢复物理与状态机（严禁在非 M==1 状态挂载 Alarm[1]，否则会把倾倒中的石柱强切回倾斜悬空的 M==0）
+            if (DYING || Hp[1] <= 0)
+            {
+                M = 0;
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                img = 0;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                FLOATdir = 1;
+                HSP = 0;
+                VSP = 0;
+                if (CheckAlarm(10) > 0) { alarmSet(10, -1); }
+            }
+            else if (M == 1)
+            {
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                FLOATdir = -1;
+                if (CheckAlarm(1) <= 0) { alarmSet(1, 180); }
+            }
+            else if (M == 2)
+            {
+                VISIBLE = true;
+                visible = true;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                FLOATdir = -1;
+                if (sprite_index != sprBlendbjick1 && sprite_index != sprBlendbjick2 && sprite_index != sprBlendbjick3)
+                {
+                    sprite_index = sprBlendbjick1;
+                    img = 0;
+                }
+            }
+            else if (M == 2.1)
+            {
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick4;
+                XSCALE = 1;
+                YSCALE = 1;
+                dir = (dir < 0) ? -1 : 1;
+                fallspd = max(fallspd, 6);
+                HSP = 0;
+                VSP = 0;
+            }
+            else if (M == 2.2)
+            {
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick4;
+                XSCALE = 1;
+                YSCALE = -1;
+                dir = (dir < 0) ? -1 : 1;
+                fallspd = max(fallspd, 6);
+                HSP = 0;
+                VSP = 0;
+            }
+            else if (M == 2.3)
+            {
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick2;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                HSP = 0;
+                VSP = 0;
+            }
+            else if (M == 3 || M == 3.1)
+            {
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                XSCALE = 1;
+                YSCALE = 1;
+                if (M == 3.1)
+                {
+                    image_angle = 0;
+                    FLOATdir = -1;
+                }
+            }
+            else if (M == 4 || M == 4.1 || !VISIBLE)
+            {
+                if (instance_exists(objMiniBlendbjick))
+                {
+                    with (objMiniBlendbjick)
+                    {
+                        instance_destroy();
+                    }
+                }
+                BBat = 0;
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                img = 0;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                HSP = 0;
+                VSP = 0;
+                FLOATdir = 1;
+                M = 0;
+            }
+            else
+            {
+                M = 0;
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                img = 0;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                FLOATdir = 1;
+                VSP = 0;
+                if (CheckAlarm(10) > 0 && (!instance_exists(objBobo) || !objBobo.PARALYZED))
+                {
+                    alarmSet(10, -1);
+                }
+            }
         }
         else if (object_index == objDustboss)
         {
+            image_speed = (MOVE == 5) ? 0 : (0.1 * global.DELTA);
+            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
             if (CheckAlarm(5) <= 0) { alarmSet(5, 30); }
+            if (MOVE == 6 && (AMMO <= 0 || CheckAlarm(6) <= 0))
+            {
+                AMMO = 4;
+                alarmSet(6, 12);
+            }
+            else if (MOVE == 3 && JUMP[2] <= 0)
+            {
+                JUMP[1] = 0;
+                JUMP[2] = 0.35;
+            }
         }
         else if (object_index == objKingCone)
         {
+            eatingBobo = false;
             if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
+            if (ATK == 4 && ultra_aanval_ammo <= 0)
+            {
+                ATK = -1;
+                ATKreadyIn = 0;
+            }
             if (ATK == -1 && CheckAlarm(5) <= 0) { alarmSet(5, 35); }
         }
         else if (object_index == objTLWF)
         {
-            if (ANGRY && CheckAlarm(1) <= 0) { alarmSet(1, 25); }
+            if (ANGRY)
+            {
+                if (move == 2 && CheckAlarm(3) <= 0) { alarmSet(3, 90); }
+                if (move == 5 && !instance_exists(objTLWFfist))
+                {
+                    move = 0;
+                    ani = 0;
+                    fallspd = 0;
+                    yplus = 0;
+                }
+                if (CheckAlarm(1) <= 0) { alarmSet(1, 25); }
+            }
         }
         else if (object_index == objChefnaquer)
         {
+            NoMotion = false;
+            violent = true;
+            atkable = true;
+            if (move == 3 || move == 3.1 || move == 3.5)
+            {
+                move = 0;
+                M = 0;
+            }
+            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
             if (CheckAlarm(4) <= 0 && CheckAlarm(5) <= 0) { alarmSet(5, 25); }
+        }
+        else if (object_index == objSpierBlione)
+        {
+            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
+            if (CheckAlarm(9) <= 0) { alarmSet(9, 30); }
+            if (move >= 3 && move != 5 && move != 8 && CheckAlarm(2) <= 0)
+            {
+                alarmSet(2, 15);
+            }
+        }
+        else if (object_index == objHarft)
+        {
+            if (ATTACK == 3 && M == 2 && !instance_exists(objDreamPumpkinBullet2))
+            {
+                img = 6;
+                visible = true;
+                M = 3;
+            }
+            else if (ATTACK == 2 && M == 2 && !instance_exists(objHarftBomb))
+            {
+                img = 6;
+                visible = true;
+                M = 3;
+            }
+        }
+    }
+
+    // 通用全 Boss 持续防卡死自愈巡检（每帧在当前控怪方执行，防止状态机因异常角度、浮点衰减或丢失 Alarm 悬停卡死）
+    if (!variable_instance_exists(id, "coop_state_sig"))
+    {
+        coop_state_sig = -9999;
+        coop_state_ticks = 0;
+    }
+
+    if (object_index == objBlendbjick)
+    {
+        if (CheckAlarm(0) <= 0) { alarmSet(0, 8); }
+        if (M == 0 || M == 1 || M == 2 || M == 2.3 || M == 3.1 || M == 4 || M == 4.1)
+        {
+            if (image_angle != 0) { image_angle = 0; }
+            if (YSCALE < 0) { YSCALE = 1; }
+        }
+        if ((M == 0 || M == 1 || M == 3 || M == 3.1) && sprite_index != sprBlendbjick1)
+        {
+            sprite_index = sprBlendbjick1;
+            img = 0;
+        }
+        else if (M == 2 && sprite_index != sprBlendbjick1 && sprite_index != sprBlendbjick2 && sprite_index != sprBlendbjick3)
+        {
+            sprite_index = sprBlendbjick1;
+            img = 0;
+        }
+        if (M == 0 && abs(VSP) < 0.15)
+        {
+            VSP = 0;
+        }
+        if (new_frame)
+        {
+            if (coop_state_sig == M)
+            {
+                coop_state_ticks += 1;
+            }
+            else
+            {
+                coop_state_sig = M;
+                coop_state_ticks = 0;
+            }
+            if (M == 1 && CheckAlarm(1) <= 0)
+            {
+                alarmSet(1, 120);
+            }
+            else if ((M == 2.1 || M == 2.2 || M == 2.3) && coop_state_ticks > 180)
+            {
+                y = min(y, 298);
+                M = 0;
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                img = 0;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                FLOATdir = 1;
+                HSP = 0;
+                VSP = 0;
+                coop_state_ticks = 0;
+            }
+            else if (M == 4 && (!variable_instance_exists(id, "miniBB") || (CheckAlarm(2) <= 0 && !instance_exists(objMiniBlendbjick))))
+            {
+                BBat = 0;
+                VISIBLE = true;
+                visible = true;
+                sprite_index = sprBlendbjick1;
+                img = 0;
+                image_angle = 0;
+                XSCALE = 1;
+                YSCALE = 1;
+                FLOATdir = 1;
+                HSP = 0;
+                VSP = 0;
+                M = 0;
+                coop_state_ticks = 0;
+            }
+            else if (M == 0 && CheckAlarm(10) <= 0 && coop_state_ticks > 210)
+            {
+                HSP = 0;
+                VSP = 0;
+                x = 350;
+                y = 200;
+                scrBlendbjickM(-1);
+                coop_state_ticks = 0;
+            }
+        }
+    }
+    else if (object_index == objFishyboss)
+    {
+        if (Hp[1] > 0 && (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done))
+        {
+            if ((move == 0 || move == 1 || move == 2) && CheckAlarm(0) <= 0)
+            {
+                alarmSet(0, 45);
+            }
+            if (move == 2 && CheckAlarm(1) <= 0)
+            {
+                alarmSet(1, 15);
+            }
+            if (new_frame)
+            {
+                if (coop_state_sig == move) { coop_state_ticks += 1; } else { coop_state_sig = move; coop_state_ticks = 0; }
+                if ((move == 1.5 || move == 3) && coop_state_ticks > 240)
+                {
+                    move = 1;
+                    y = ystart + 70;
+                    d_hspeed = 0;
+                    vsp = 0;
+                    alarmSet(0, 25);
+                    coop_state_ticks = 0;
+                }
+            }
+        }
+    }
+    else if (object_index == objDustboss)
+    {
+        if (Hp[1] > 0)
+        {
+            if (MOVE == 0 && CheckAlarm(5) <= 0)
+            {
+                alarmSet(5, 40);
+            }
+            else if (MOVE == 6 && CheckAlarm(6) <= 0)
+            {
+                if (AMMO > 0)
+                {
+                    alarmSet(6, 15);
+                }
+                else
+                {
+                    MOVE = 0;
+                    sprite_index = sprDustbossBody;
+                    image_speed = 0.1;
+                    alarmSet(5, 35);
+                }
+            }
+            if (new_frame)
+            {
+                if (coop_state_sig == MOVE) { coop_state_ticks += 1; } else { coop_state_sig = MOVE; coop_state_ticks = 0; }
+                if (MOVE != 0 && coop_state_ticks > 360)
+                {
+                    MOVE = 0;
+                    XSCALE = 1;
+                    YSCALE = 1;
+                    y = YYSTART;
+                    sprite_index = sprDustbossBody;
+                    image_speed = 0.1;
+                    alarmSet(5, 30);
+                    coop_state_ticks = 0;
+                }
+            }
+        }
+    }
+    else if (object_index == objKingCone)
+    {
+        if (Hp[1] > 0)
+        {
+            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
+            if (ATK == -1 && CheckAlarm(5) <= 0 && !instance_exists(objKC_tongue))
+            {
+                alarmSet(5, 45);
+            }
+            if (new_frame)
+            {
+                if (coop_state_sig == ATK) { coop_state_ticks += 1; } else { coop_state_sig = ATK; coop_state_ticks = 0; }
+                if (ATK != -1 && coop_state_ticks > 360)
+                {
+                    ATK = -1;
+                    ATKreadyIn = 0;
+                    alarmSet(5, 30);
+                    coop_state_ticks = 0;
+                }
+            }
+        }
+    }
+    else if (object_index == objTLWF)
+    {
+        if (ANGRY && Hp[1] > 0)
+        {
+            if (move == 2 && CheckAlarm(3) <= 0) { alarmSet(3, 90); }
+            if (move == 5 && !instance_exists(objTLWFfist))
+            {
+                move = 0;
+                ani = 0;
+                fallspd = 0;
+                yplus = 0;
+            }
+            if (AI_MOVE == 1 && CheckAlarm(1) <= 0) { alarmSet(1, 35); }
+        }
+    }
+    else if (object_index == objChefnaquer)
+    {
+        if (instance_exists(objBossHP) && !scrAmITalking())
+        {
+            violent = true;
+            if (!atkable && CheckAlarm(4) <= 0 && CheckAlarm(5) <= 0)
+            {
+                alarmSet(5, 25);
+            }
+        }
+    }
+    else if (object_index == objSpierBlione)
+    {
+        if ((angry == 1 || instance_exists(objBossHP)) && !scrAmITalking())
+        {
+            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
+            if (CheckAlarm(9) <= 0) { alarmSet(9, 30); }
+            if (move >= 3 && move != 5 && move != 8 && CheckAlarm(2) <= 0)
+            {
+                alarmSet(2, 15);
+            }
+        }
+    }
+    else if (object_index == objHarft)
+    {
+        if (!TALKING && new_frame)
+        {
+            var hsig = (ATTACK * 10) + M;
+            if (coop_state_sig == hsig) { coop_state_ticks += 1; } else { coop_state_sig = hsig; coop_state_ticks = 0; }
+            if (ATTACK == 3 && M == 2 && !instance_exists(objDreamPumpkinBullet2))
+            {
+                img = 6;
+                visible = true;
+                M = 3;
+            }
+            else if (ATTACK == 2 && M == 2 && !instance_exists(objHarftBomb))
+            {
+                img = 6;
+                visible = true;
+                M = 3;
+            }
+            else if (ATTACK == 1 && M == 2 && coop_state_ticks > 180)
+            {
+                speed = 0;
+                M = 0;
+                ATTACK = -1;
+                coop_state_ticks = 0;
+            }
         }
     }
 
@@ -182,6 +627,38 @@ function scrCoopOnBossAuthorityStep()
         }
     }
     return 1;
+}
+function scrCoopAnyLivingTargetInst()
+{
+    var ab = scrCoopFindActiveSyncBoss();
+    if (ab != noone && instance_exists(ab))
+    {
+        var bt = noone;
+        with (ab)
+        {
+            bt = scrCoopBossTgtInst();
+        }
+        if (bt != noone && instance_exists(bt))
+        {
+            return bt;
+        }
+    }
+    var tgt = scrCoopGetBossAggroTarget();
+    if (tgt != noone && instance_exists(tgt))
+    {
+        return tgt;
+    }
+    return instance_exists(objBobo) ? instance_find(objBobo, 0) : id;
+}
+function scrCoopAnyLivingTargetX(arg0)
+{
+    var t = scrCoopAnyLivingTargetInst();
+    return instance_exists(t) ? t.x : arg0;
+}
+function scrCoopAnyLivingTargetY(arg0)
+{
+    var t = scrCoopAnyLivingTargetInst();
+    return instance_exists(t) ? t.y : arg0;
 }
 function scrCoopBossTgtInst()
 {

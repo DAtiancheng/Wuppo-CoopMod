@@ -190,6 +190,11 @@ function scrCoopInterceptBoboDead()
 
     if (scrCoopHasSurvivingTeammate())
     {
+        // 原控怪方进入 KO 前先通过 TCP 发送最后一帧权威 Boss 快照，随即移交控怪权给存活队友
+        if (scrCoopAmIBossAuthority(my_rm))
+        {
+            scrCoopSendBossSnapshotNow(true, 0);
+        }
         // Boss 房且同房仍有存活队友：播放 100% 原版消失特效并隐藏自身，静默观战队友
         global.coop_downed = true;
         with (objCoopManager)
@@ -522,7 +527,7 @@ function scrCoopHandlePlayerDownedPacket(arg0, arg1)
             scrSound(9);
         }
     }
-    if (is_down != 0 && rm_id == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(rm_id))
+    if (is_down != 0 && rm_id == scrCoopGetActualRoom() && (scrCoopAmIRoomAuthority(rm_id) || scrCoopAmIBossAuthority(rm_id)))
     {
         scrCoopPushFullRoomStateNow();
     }
