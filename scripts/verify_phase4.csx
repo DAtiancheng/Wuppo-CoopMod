@@ -39,6 +39,8 @@ string[] checkCodes = {
     "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
     "gml_GlobalScript_scrBoboDead",
     "gml_Object_objBobo_Other_1",
+    "gml_Object_objFG18_9_Create_0",
+    "gml_Object_objFG18_9_Alarm_0",
     "gml_Object_objCamera_Step_2",
     "gml_Object_objBossCameraMini_Step_0",
     "gml_Object_objPause_Create_0",

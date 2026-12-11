@@ -1455,6 +1455,38 @@ function scrCoopClampBossArenaBobo()
             if (wspeed > 0) { wspeed = 0; }
             if (fhsp > 0) { fhsp = 0; }
         }
+        if (y > (room_height + 16))
+        {
+            var safe_x = clamp(xstart, 64, max(64, room_width - 64));
+            var safe_y = clamp(ystart, 64, max(64, room_height - 84));
+            if (room == rm_18_9)
+            {
+                safe_x = 350;
+                safe_y = 408;
+            }
+            if (place_meeting(safe_x, safe_y, parSolid))
+            {
+                safe_x = room_width * 0.5;
+                var scan_y = room_height - 96;
+                repeat (12)
+                {
+                    if (!place_meeting(safe_x, scan_y, parSolid))
+                    {
+                        safe_y = scan_y;
+                        break;
+                    }
+                    scan_y -= 24;
+                }
+            }
+            x = safe_x;
+            y = safe_y;
+            xprevious = x;
+            yprevious = y;
+            vsp = -2;
+            fvsp = 0;
+            wspeed = 0;
+            fhsp = 0;
+        }
     }
     return 1;
 }

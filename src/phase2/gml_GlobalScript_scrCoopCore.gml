@@ -1557,10 +1557,11 @@ function scrCoopAsyncNetwork()
             else if (global.coop_mode == 1 && who >= 2 && who <= 4 && slot_active[who] && slot_tcp_sock[who] == n_id)
             {
                 var left_nm = slot_name[who];
+                var left_rm = slot_room[who];
                 scrCoopClearSlot(who);
                 global.coop_status_msg = scrCoopText(left_nm + " 已断开连接", left_nm + " disconnected");
                 scrCoopBroadcastRoster();
-                if (rm >= 0 && rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(rm))
+                if (left_rm >= 0 && left_rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(left_rm))
                 {
                     scrCoopPushFullRoomStateNow();
                 }

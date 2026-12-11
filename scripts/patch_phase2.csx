@@ -683,7 +683,22 @@ importGroup.QueueTrimmedLinesFindReplace(
     "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);\n            if (VISIBLE && instance_exists(ot) && object_is_ancestor(ot.object_index, parBoboAtkProjectile))\n            {\n                with (ot)\n                {\n                    plop = 1;\n                    instance_destroy();\n                }\n            }"
 );
 
-// 9. Boss Arena Boundary Lockdown (prevent leaving Boss room mid-fight)
+// 9. Boss Arena Boundary Lockdown (prevent leaving Boss room mid-fight, rescue vertical pit falls, and clear orphaned PARALYZED on room exit)
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objFG18_9_Create_0",
+    "if (global.boss[2])",
+    "if (scrCoopCanOpenFG18_9())"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objFG18_9_Alarm_0",
+    "if (global.boss[2])",
+    "if (scrCoopCanOpenFG18_9())"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objFG18_9_Alarm_0",
+    "alarmSet(0, 180);",
+    "alarmSet(0, 35);"
+);
 importGroup.QueueTrimmedLinesFindReplace(
     "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
     "if (objBobo.x > (room_width - 24))",
@@ -691,7 +706,7 @@ importGroup.QueueTrimmedLinesFindReplace(
 );
 importGroup.QueuePrepend(
     "gml_Object_objBobo_Other_1",
-    "if (scrCoopIsBossArenaLocked()) { scrCoopClampBossArenaBobo(); exit; }\n"
+    "if (scrCoopIsBossArenaLocked()) { scrCoopClampBossArenaBobo(); exit; }\nif (PARALYZED && DEAD == 0 && (!variable_global_exists(\"coop_downed\") || !global.coop_downed) && !is_message()) { PARALYZED = 0; }\n"
 );
 
 // 10. LiliesTogether-Style Co-op Downed / Spectate / Teammate Rescue / Party Wipe

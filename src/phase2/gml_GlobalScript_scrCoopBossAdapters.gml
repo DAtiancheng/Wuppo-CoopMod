@@ -556,3 +556,34 @@ function scrCoopSpawnFishyBossLoot()
     }
     return 1;
 }
+function scrCoopCanOpenFG18_9()
+{
+    if (variable_global_exists("bossmode_active") && global.bossmode_active)
+    {
+        return false;
+    }
+    if (!global.boss[2] && global.RVAR[4] != 1)
+    {
+        return false;
+    }
+    if (instance_exists(objSpierBlione) || instance_exists(objSpierBlioneCreator) || instance_exists(objBossHP))
+    {
+        return false;
+    }
+    if (instance_exists(objSpierBlioneHuis1))
+    {
+        var huis_busy = false;
+        with (objSpierBlioneHuis1)
+        {
+            if (CheckAlarm(0) > 0 || CheckAlarm(1) > 0 || (variable_instance_exists(id, "fleeback") && fleeback == 1))
+            {
+                huis_busy = true;
+            }
+        }
+        if (huis_busy)
+        {
+            return false;
+        }
+    }
+    return true;
+}
