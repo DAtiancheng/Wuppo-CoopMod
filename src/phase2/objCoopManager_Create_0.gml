@@ -56,6 +56,8 @@ ping_tick = 0;
 last_synced_room = -99;
 last_local_x = 0;
 last_local_y = 0;
+prev_local_boss_ready = false;
+phase_merge_cd = 0;
 
 for (var i = 1; i <= 4; i += 1)
 {
@@ -69,6 +71,8 @@ for (var i = 1; i <= 4; i += 1)
     enemy_rx_seq[i] = 0;
     boss_rx_seq[i] = 0;
     slot_dead[i] = false;
+    slot_in_boss[i] = false;
+    slot_boss_ready[i] = true;
     slot_ping[i] = 0;
     slot_udp_ip[i] = "";
     slot_udp_port[i] = -1;

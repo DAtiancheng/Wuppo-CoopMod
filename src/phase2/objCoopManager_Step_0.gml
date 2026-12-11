@@ -98,6 +98,38 @@ if (global.coop_mode != 0)
 {
     scrCoopUpdateDownedAndRevive();
 
+    if (phase_merge_cd > 0)
+    {
+        phase_merge_cd -= 1;
+    }
+    var _cur_rm_chk = scrCoopGetActualRoom();
+    if (_cur_rm_chk >= 0 && !scrCoopIsInTitleScreen())
+    {
+        var _cur_bready = scrCoopIsLocalBossPrereqMet(_cur_rm_chk, 0);
+        if (_cur_bready && !scrCoopIsLocalInActiveBossFight())
+        {
+            var _mate_in_boss = false;
+            for (var _pi = 1; _pi <= 4; _pi += 1)
+            {
+                if (_pi != global.coop_local_pid && slot_active[_pi] && slot_room[_pi] == _cur_rm_chk && slot_in_boss[_pi])
+                {
+                    _mate_in_boss = true;
+                    break;
+                }
+            }
+            if (_mate_in_boss && ((!prev_local_boss_ready && _cur_bready) || phase_merge_cd <= 0))
+            {
+                phase_merge_cd = 90;
+                scrCoopSendReqRoomSync(_cur_rm_chk);
+            }
+        }
+        prev_local_boss_ready = _cur_bready;
+    }
+    else
+    {
+        prev_local_boss_ready = false;
+    }
+
     boss_sync_tick += 1;
     if (boss_sync_tick >= 20)
     {

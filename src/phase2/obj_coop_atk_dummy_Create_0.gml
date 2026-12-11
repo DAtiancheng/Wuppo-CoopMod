@@ -1,7 +1,10 @@
 event_inherited();
 visible = false;
 mask_index = sprNothing;
+x = -99999;
+y = -99999;
 dmg = 1;
 Hp = 1;
 image_blend = 16777215;
-coop_is_remote = false;
+coop_is_remote = true;
+coop_is_dummy = true;

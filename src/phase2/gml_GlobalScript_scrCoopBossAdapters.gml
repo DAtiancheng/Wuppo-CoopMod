@@ -30,8 +30,11 @@ function scrCoopGetBossAggroTarget()
             {
                 if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
                 {
-                    cands[cnt] = id;
-                    cnt += 1;
+                    if (objCoopManager.slot_in_boss[remote_pid] || objCoopManager.slot_boss_ready[remote_pid])
+                    {
+                        cands[cnt] = id;
+                        cnt += 1;
+                    }
                 }
             }
         }

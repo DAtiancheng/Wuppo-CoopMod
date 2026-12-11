@@ -387,6 +387,8 @@ function scrCoopClearSlot(arg0)
         enemy_rx_seq[pid] = 0;
         boss_rx_seq[pid] = 0;
         slot_dead[pid] = false;
+        slot_in_boss[pid] = false;
+        slot_boss_ready[pid] = true;
         slot_ping[pid] = 0;
         slot_udp_ip[pid] = "";
         slot_udp_port[pid] = -1;
@@ -861,6 +863,23 @@ function scrCoopWriteLocalBoboBlock(arg0)
 {
     var b = arg0;
     var cur_rm = scrCoopGetActualRoom();
+    var _phase_bits = 0;
+    if (cur_rm >= 0 && !scrCoopIsInTitleScreen())
+    {
+        if (scrCoopIsLocalInActiveBossFight())
+        {
+            _phase_bits = _phase_bits | 16;
+        }
+        if (scrCoopIsLocalBossPrereqMet(cur_rm, 0))
+        {
+            _phase_bits = _phase_bits | 32;
+        }
+    }
+    if (instance_exists(objCoopManager) && global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
+    {
+        objCoopManager.slot_in_boss[global.coop_local_pid] = ((_phase_bits & 16) != 0);
+        objCoopManager.slot_boss_ready[global.coop_local_pid] = ((_phase_bits & 32) != 0);
+    }
     buffer_write(b, buffer_s16, cur_rm);
     if (!instance_exists(objBobo))
     {
@@ -897,7 +916,7 @@ function scrCoopWriteLocalBoboBlock(arg0)
         buffer_write(b, buffer_f32, 1);
         buffer_write(b, buffer_f32, 0);
         buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_u8, 0);
+        buffer_write(b, buffer_u8, _phase_bits);
         return 0;
     }
 
@@ -965,7 +984,7 @@ function scrCoopWriteLocalBoboBlock(arg0)
         buffer_write(b, buffer_f32, wepscale);
         buffer_write(b, buffer_f32, wepup);
         buffer_write(b, buffer_f32, TspecialAnimation);
-        buffer_write(b, buffer_u8, clamp(round(global.powerup[1]), 0, 15));
+        buffer_write(b, buffer_u8, clamp(round(global.powerup[1]), 0, 15) | _phase_bits);
     }
     return 1;
 }
@@ -1025,6 +1044,8 @@ function scrCoopReadToAvatar(arg0, arg1)
         }
         slot_last_seen[pid] = current_time;
         slot_dead[pid] = (r_flags & 4) ? true : false;
+        slot_in_boss[pid] = ((r_pup1 & 16) != 0);
+        slot_boss_ready[pid] = ((r_pup1 & 32) != 0);
     }
 
     var av = scrCoopEnsureAvatar(pid);
@@ -1082,7 +1103,7 @@ function scrCoopReadToAvatar(arg0, arg1)
             wepscale = r_wepscale;
             wepup = r_wepup;
             TspecialAnimation = r_tspec;
-            remote_powerup1 = r_pup1;
+            remote_powerup1 = (r_pup1 & 15);
         }
     }
     return 1;
@@ -1166,10 +1187,16 @@ function scrCoopWriteAvatarOrLocalBlock(arg0, arg1)
         buffer_write(b, buffer_s16, round(curItem));
         buffer_write(b, buffer_u32, round(_send_item_col));
         buffer_write(b, buffer_u16, clamp(round(curItemQ), 0, 65000));
+        var _relay_pbits = 0;
+        if (instance_exists(objCoopManager) && pid >= 1 && pid <= 4)
+        {
+            if (objCoopManager.slot_in_boss[pid]) { _relay_pbits = _relay_pbits | 16; }
+            if (objCoopManager.slot_boss_ready[pid]) { _relay_pbits = _relay_pbits | 32; }
+        }
         buffer_write(b, buffer_f32, wepscale);
         buffer_write(b, buffer_f32, wepup);
         buffer_write(b, buffer_f32, TspecialAnimation);
-        buffer_write(b, buffer_u8, clamp(round(remote_powerup1), 0, 15));
+        buffer_write(b, buffer_u8, clamp(round(remote_powerup1), 0, 15) | _relay_pbits);
     }
     return 1;
 }

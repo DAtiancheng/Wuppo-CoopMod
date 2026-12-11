@@ -7,7 +7,7 @@ if (global.coop_mode != 0)
         last_req_sync_room = -99;
         scrCoopSendRoomChange(cur_rm);
     }
-    if (cur_rm >= 0 && !scrCoopIsInTitleScreen() && scrCoopSameRoomCount() > 0 && !scrCoopAmIRoomAuthority(cur_rm))
+    if (cur_rm >= 0 && !scrCoopIsInTitleScreen() && scrCoopSameRoomCount() > 0 && (!scrCoopAmIRoomAuthority(cur_rm) || !scrCoopAmIBossAuthority(cur_rm)))
     {
         if (last_req_sync_room != cur_rm)
         {

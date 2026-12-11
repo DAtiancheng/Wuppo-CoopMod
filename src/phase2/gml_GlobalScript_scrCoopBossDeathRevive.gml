@@ -62,13 +62,17 @@ function scrCoopHasSurvivingTeammate()
     {
         return false;
     }
+    var check_boss_phase = scrCoopIsLocalInActiveBossFight();
     with (objCoopManager)
     {
         for (var i = 1; i <= 4; i += 1)
         {
             if (slot_active[i] && i != global.coop_local_pid && slot_room[i] == my_rm && !slot_dead[i])
             {
-                return true;
+                if (!check_boss_phase || slot_in_boss[i] || slot_boss_ready[i])
+                {
+                    return true;
+                }
             }
         }
     }
@@ -580,7 +584,7 @@ function scrCoopHandlePartyWipePacket(arg0, arg1)
         scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
     }
 
-    if (!scrCoopIsInTitleScreen() && scrCoopGetActualRoom() == rm_id)
+    if (!scrCoopIsInTitleScreen() && scrCoopGetActualRoom() == rm_id && (scrCoopIsLocalInActiveBossFight() || scrCoopIsLocalBossPrereqMet(rm_id, 0)))
     {
         objCoopManager.wipe_freeze_timer = 240;
         scrCoopSilentClearBossForWipe();

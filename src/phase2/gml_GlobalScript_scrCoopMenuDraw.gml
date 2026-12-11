@@ -947,4 +947,29 @@ function scrCoopHudDraw()
     scrDrawRectangle(rx1, 5, rx2, 21, false);
     draw_set_alpha_optimalised(1);
     scrCoopDrawText(rx2 - 6, 7, hud_txt, fa_right, hud_col, 0.68);
+
+    if (same_n > 0 && my_rm >= 0 && !scrCoopIsInTitleScreen() && !scrCoopIsLocalInActiveBossFight() && !scrCoopIsLocalBossPrereqMet(my_rm, 0))
+    {
+        var mate_fighting_boss = false;
+        for (var bi = 1; bi <= 4; bi += 1)
+        {
+            if (bi != global.coop_local_pid && slot_active[bi] && slot_room[bi] == my_rm && slot_in_boss[bi])
+            {
+                mate_fighting_boss = true;
+                break;
+            }
+        }
+        if (mate_fighting_boss)
+        {
+            var phase_msg = scrCoopText("队友正在进行 Boss 战（你尚未触发前置剧情）", "Teammate is in a Boss fight (Story prerequisite not met)");
+            var pcx = global.view_width * 0.5;
+            var pby = 26;
+            var phw = 156;
+            draw_set_alpha_optimalised(0.62);
+            draw_set_kolor_optimalised(0);
+            scrDrawRectangle(pcx - phw, pby - 2, pcx + phw, pby + 16, false);
+            draw_set_alpha_optimalised(1);
+            scrCoopDrawText(pcx, pby + 1, phase_msg, fa_center, make_colour_rgb(255, 220, 115), 0.72);
+        }
+    }
 }

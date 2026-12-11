@@ -64,6 +64,81 @@ function scrCoopAmIRoomAuthority(arg0)
     return (scrCoopGetRoomAuthorityPid(rm_id) == global.coop_local_pid);
 }
 
+function scrCoopGetBossAuthorityPid(arg0)
+{
+    var rm_id = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || global.coop_local_pid <= 0 || rm_id < 0)
+    {
+        return 1;
+    }
+    var local_elig = (scrCoopIsLocalInActiveBossFight() || scrCoopIsLocalBossPrereqMet(rm_id, 0));
+    var best_alive_pid = 0;
+    var best_alive_seq = 2000000000;
+    var found_alive = false;
+
+    var best_any_pid = 0;
+    var best_any_seq = 2000000000;
+    var found_any = false;
+
+    with (objCoopManager)
+    {
+        for (var i = 1; i <= 4; i += 1)
+        {
+            if (slot_active[i] && slot_room[i] == rm_id)
+            {
+                var elig = (i == global.coop_local_pid) ? local_elig : (slot_in_boss[i] || slot_boss_ready[i]);
+                if (elig)
+                {
+                    var s = slot_room_seq[i];
+                    if (s <= 0)
+                    {
+                        s = 1000000000 + i;
+                    }
+                    if (!found_any || s < best_any_seq || (s == best_any_seq && i < best_any_pid))
+                    {
+                        found_any = true;
+                        best_any_seq = s;
+                        best_any_pid = i;
+                    }
+                    var is_dead = slot_dead[i];
+                    if (i == global.coop_local_pid && variable_global_exists("coop_downed") && global.coop_downed)
+                    {
+                        is_dead = true;
+                    }
+                    if (!is_dead)
+                    {
+                        if (!found_alive || s < best_alive_seq || (s == best_alive_seq && i < best_alive_pid))
+                        {
+                            found_alive = true;
+                            best_alive_seq = s;
+                            best_alive_pid = i;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (found_alive && best_alive_pid > 0)
+    {
+        return best_alive_pid;
+    }
+    if (found_any && best_any_pid > 0)
+    {
+        return best_any_pid;
+    }
+    return scrCoopGetRoomAuthorityPid(rm_id);
+}
+
+function scrCoopAmIBossAuthority(arg0)
+{
+    var rm_id = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || global.coop_local_pid <= 0 || rm_id < 0)
+    {
+        return true;
+    }
+    return (scrCoopGetBossAuthorityPid(rm_id) == global.coop_local_pid);
+}
+
 function scrCoopGetBossHpMultiplier()
 {
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
@@ -79,7 +154,37 @@ function scrCoopGetBossHpMultiplier()
     {
         return 1.0;
     }
-    var pcount = scrCoopOnlineCount();
+    var my_rm = scrCoopGetActualRoom();
+    var pcount = 0;
+    if (instance_exists(objCoopManager) && my_rm >= 0)
+    {
+        var local_elig = (scrCoopIsLocalInActiveBossFight() || scrCoopIsLocalBossPrereqMet(my_rm, 0));
+        with (objCoopManager)
+        {
+            for (var i = 1; i <= 4; i += 1)
+            {
+                if (slot_active[i])
+                {
+                    if (i == global.coop_local_pid)
+                    {
+                        if (local_elig) { pcount += 1; }
+                    }
+                    else if (slot_room[i] == my_rm && !slot_in_boss[i] && !slot_boss_ready[i])
+                    {
+                        // 同房但尚未满足该 Boss 前置剧情的玩家不计入该 Boss 血量倍率
+                    }
+                    else
+                    {
+                        pcount += 1;
+                    }
+                }
+            }
+        }
+    }
+    else
+    {
+        pcount = scrCoopOnlineCount();
+    }
     if (pcount <= 1)
     {
         return 1.0;
@@ -97,9 +202,13 @@ function scrCoopEnsureAtkDummy()
     {
         if (atk_dummy != noone && atk_dummy > 0 && instance_exists(atk_dummy))
         {
+            atk_dummy.coop_is_remote = true;
+            atk_dummy.coop_is_dummy = true;
             return atk_dummy;
         }
-        var dm = instance_create_depth(-9999, -9999, 0, obj_coop_atk_dummy);
+        var dm = instance_create_depth(-99999, -99999, 0, obj_coop_atk_dummy);
+        dm.coop_is_remote = true;
+        dm.coop_is_dummy = true;
         atk_dummy = dm;
         return dm;
     }
@@ -353,6 +462,13 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
             inst.dmg = 0;
         }
     }
+    if (inst != noone && instance_exists(inst) && instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4)
+    {
+        if (!objCoopManager.slot_in_boss[sender_pid] && !objCoopManager.slot_boss_ready[sender_pid])
+        {
+            inst.coop_out_of_boss_phase = true;
+        }
+    }
     return 1;
 }
 
@@ -372,6 +488,117 @@ function scrCoopIsBossInstance(arg0)
         }
     }
     return res;
+}
+
+function scrCoopAllowLocalHitOnTarget(arg0, arg1)
+{
+    var target = arg0;
+    var bullet = arg1;
+    if (bullet <= 0 || !instance_exists(bullet))
+    {
+        return true;
+    }
+    if (bullet.object_index == obj_coop_atk_dummy || (variable_instance_exists(bullet, "coop_is_dummy") && bullet.coop_is_dummy))
+    {
+        bullet.x = -99999;
+        bullet.y = -99999;
+        return false;
+    }
+    if (variable_instance_exists(bullet, "coop_out_of_boss_phase") && bullet.coop_out_of_boss_phase && scrCoopIsBossInstance(target))
+    {
+        return false;
+    }
+    if (variable_instance_exists(bullet, "coop_is_remote") && bullet.coop_is_remote)
+    {
+        with (bullet)
+        {
+            plop = 1;
+            instance_destroy();
+        }
+        return false;
+    }
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || target <= 0 || !instance_exists(target))
+    {
+        return true;
+    }
+    if (!scrCoopIsBossInstance(target))
+    {
+        return true;
+    }
+
+    var my_rm = scrCoopGetActualRoom();
+    if (!scrCoopIsLocalBossPrereqMet(my_rm, target.object_index))
+    {
+        return false;
+    }
+
+    var is_proj = object_is_ancestor(bullet.object_index, parBoboAtkProjectile);
+    if (is_proj)
+    {
+        if (variable_instance_exists(bullet, "coop_hit_boss_id") && bullet.coop_hit_boss_id == target.id)
+        {
+            with (bullet)
+            {
+                plop = 1;
+                instance_destroy();
+            }
+            return false;
+        }
+        bullet.coop_hit_boss_id = target.id;
+    }
+    else if (bullet.object_index != objDSboboAtkAllEnemiesOnce && bullet.object_index != objBoboShockspike && bullet.object_index != objBoboTrap1)
+    {
+        if (variable_instance_exists(target, "coop_nonproj_hit_ms") && (current_time - target.coop_nonproj_hit_ms) < 85)
+        {
+            return false;
+        }
+        target.coop_nonproj_hit_ms = current_time;
+    }
+
+    var is_pup = false;
+    with (target)
+    {
+        is_pup = scrCoopIsBossPuppet();
+    }
+    if (is_pup)
+    {
+        if (!variable_instance_exists(target, "coop_pup_win_ms") || (current_time - target.coop_pup_win_ms) > 50)
+        {
+            target.coop_pup_win_ms = current_time;
+            target.coop_pup_win_cnt = 0;
+        }
+        if (bullet.object_index != objBoboGumball && bullet.object_index != objDSboboAtkAllEnemiesOnce)
+        {
+            if (variable_instance_exists(target, "coop_pup_last_ms") && (current_time - target.coop_pup_last_ms) < 22 && target.coop_pup_last_bobj == bullet.object_index)
+            {
+                if (is_proj)
+                {
+                    with (bullet)
+                    {
+                        plop = 1;
+                        instance_destroy();
+                    }
+                }
+                return false;
+            }
+        }
+        if (target.coop_pup_win_cnt >= 6)
+        {
+            if (is_proj)
+            {
+                with (bullet)
+                {
+                    plop = 1;
+                    instance_destroy();
+                }
+            }
+            return false;
+        }
+        target.coop_pup_win_cnt += 1;
+        target.coop_pup_last_ms = current_time;
+        target.coop_pup_last_bobj = bullet.object_index;
+    }
+    return true;
 }
 
 function scrCoopOnLocalEnemyDamaged(arg0, arg1, arg2, arg3, arg4)
@@ -398,6 +625,13 @@ function scrCoopOnLocalEnemyDamaged(arg0, arg1, arg2, arg3, arg4)
     {
         return 0;
     }
+    if (bullet > 0 && instance_exists(bullet))
+    {
+        if (bullet.object_index == obj_coop_atk_dummy || (variable_instance_exists(bullet, "coop_is_dummy") && bullet.coop_is_dummy) || (variable_instance_exists(bullet, "coop_is_remote") && bullet.coop_is_remote))
+        {
+            return 0;
+        }
+    }
 
     var my_rm = scrCoopGetActualRoom();
     if (my_rm < 0)
@@ -417,6 +651,21 @@ function scrCoopOnLocalEnemyDamaged(arg0, arg1, arg2, arg3, arg4)
     var post_hp1 = target.Hp[1];
     var post_hp2 = target.Hp[2];
     var boss_flag = scrCoopIsBossInstance(target) ? 1 : 0;
+    if (boss_flag == 1)
+    {
+        if (!scrCoopIsLocalBossPrereqMet(my_rm, obj_idx))
+        {
+            return 0;
+        }
+        if (bullet > 0 && instance_exists(bullet) && object_is_ancestor(bullet.object_index, parBoboAtkProjectile))
+        {
+            if (variable_instance_exists(bullet, "coop_sent_boss_dmg_id") && bullet.coop_sent_boss_dmg_id == target.id)
+            {
+                return 0;
+            }
+            bullet.coop_sent_boss_dmg_id = target.id;
+        }
+    }
 
     with (objCoopManager)
     {
@@ -443,7 +692,10 @@ function scrCoopOnLocalEnemyDamaged(arg0, arg1, arg2, arg3, arg4)
             {
                 if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
                 {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                    if (boss_flag == 0 || slot_in_boss[c] || slot_boss_ready[c])
+                    {
+                        network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                    }
                 }
             }
         }
@@ -478,6 +730,20 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         return 0;
     }
+    if (boss_flag)
+    {
+        if (!scrCoopIsLocalBossPrereqMet(rm_id, obj_idx))
+        {
+            return 0;
+        }
+        if (instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4)
+        {
+            if (!objCoopManager.slot_in_boss[sender_pid] && !objCoopManager.slot_boss_ready[sender_pid])
+            {
+                return 0;
+            }
+        }
+    }
 
     var best_inst = noone;
     var best_dist = 999999;
@@ -502,12 +768,27 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         return 0;
     }
+    if (boss_flag && instance_exists(best_inst))
+    {
+        if (!variable_instance_exists(best_inst, "coop_rx_hit_win_ms") || (current_time - best_inst.coop_rx_hit_win_ms) > 50)
+        {
+            best_inst.coop_rx_hit_win_ms = current_time;
+            best_inst.coop_rx_hit_win_cnt = 0;
+        }
+        if (best_inst.coop_rx_hit_win_cnt >= 6)
+        {
+            return 0;
+        }
+        best_inst.coop_rx_hit_win_cnt += 1;
+    }
 
     var dummy = scrCoopEnsureAtkDummy();
     if (dummy == noone || !instance_exists(dummy))
     {
         return 0;
     }
+    dummy.coop_is_remote = true;
+    dummy.coop_is_dummy = true;
     dummy.x = hx;
     dummy.y = hy;
     dummy.image_blend = hcol;
@@ -522,6 +803,11 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
             Hp[2] = post_hp2;
         }
         scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
+    }
+    if (instance_exists(dummy))
+    {
+        dummy.x = -99999;
+        dummy.y = -99999;
     }
     if (instance_exists(best_inst))
     {
@@ -550,7 +836,7 @@ function scrCoopUpdateDynamicBossScaling()
     }
     var mult = scrCoopGetBossHpMultiplier();
     var my_rm = scrCoopGetActualRoom();
-    var am_auth = scrCoopAmIRoomAuthority(my_rm);
+    var am_auth = scrCoopAmIBossAuthority(my_rm);
     var boss_found = noone;
 
     with (all)
@@ -640,7 +926,11 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
     {
         return 0;
     }
-    if (scrCoopGetRoomAuthorityPid(rm_id) != sender_pid)
+    if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
+    {
+        return 0;
+    }
+    if (scrCoopGetBossAuthorityPid(rm_id) != sender_pid)
     {
         return 0;
     }

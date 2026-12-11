@@ -250,11 +250,16 @@ importGroup.QueueTrimmedLinesFindReplace(
     "Hp[2] = arg[0];\n    if (arg[1] == -1)\n    {\n        Hp[1] = Hp[2];\n    }\n    else\n    {\n        Hp[1] = arg[1];\n    }\n    coop_base_hp2 = Hp[2];\n    coop_applied_mult = 1.0;\n    var _coop_bmult = scrCoopGetBossHpMultiplier();\n    if (_coop_bmult > 1.01)\n    {\n        Hp[2] = max(1, round(Hp[2] * _coop_bmult));\n        Hp[1] = max(1, round(Hp[1] * _coop_bmult));\n        coop_applied_mult = _coop_bmult;\n    }"
 );
 
-// 6b. Remote visual projectiles pop on contact without dealing duplicate local damage
+// 6b. Remote visual projectiles pop on contact, block dummy/out-of-phase Boss hits, and enforce Boss projectile destruction & hit cooldown
 importGroup.QueueTrimmedLinesFindReplace(
     "gml_GlobalScript_scrEnemyGetHit",
     "var isBoboBullet = false;",
-    "if (arg[1] > 0 && instance_exists(arg[1]))\n    {\n        if (variable_instance_exists(arg[1], \"coop_is_remote\") && arg[1].coop_is_remote)\n        {\n            with (arg[1])\n            {\n                plop = 1;\n                instance_destroy();\n            }\n            exit;\n        }\n    }\n    var isBoboBullet = false;"
+    "if (!scrCoopAllowLocalHitOnTarget(arg[0], arg[1]))\n    {\n        exit;\n    }\n    var isBoboBullet = false;"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_GlobalScript_scrEnemyGetHit",
+    "if (destroyOther)",
+    "if (gotHit && isBoboBullet && instance_exists(arg[0]) && scrCoopIsBossInstance(arg[0]))\n    {\n        destroyOther = true;\n    }\n    if (destroyOther)"
 );
 
 // 6c. Forward authoritative local damage to all same-room peers over TCP
@@ -602,6 +607,21 @@ importGroup.QueueTrimmedLinesFindReplace(
     "gml_Object_objBlendbjick_Create_0",
     "if (global.Quest[5] == 0 || global.boss[3])",
     "if ((global.Quest[5] == 0 || global.boss[3]) && (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss))"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objBlendbjick_Create_0",
+    "alarmSet(10, 240);",
+    "if (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss)\n{\n    if (instance_exists(objBobo)) { objBobo.PARALYZED = false; }\n}\nelse\n{\n    alarmSet(10, 240);\n}"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objBlendbjickMask_Step_1",
+    "var ot = instance_nearest(x, y, parBoboAtk);",
+    "var ot = collision_rectangle(bbox_left - 2, bbox_top - 2, bbox_right + 2, bbox_bottom + 2, parBoboAtk, percise, true);\n    if (ot == noone || ot <= 0 || !instance_exists(ot))\n    {\n        ot = instance_nearest(x, y, parBoboAtk);\n    }\n    if (ot == noone || ot <= 0 || !instance_exists(ot) || ot.object_index == obj_coop_atk_dummy)\n    {\n        exit;\n    }"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objBlendbjickMask_Step_1",
+    "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);",
+    "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);\n            if (VISIBLE && instance_exists(ot) && object_is_ancestor(ot.object_index, parBoboAtkProjectile))\n            {\n                with (ot)\n                {\n                    plop = 1;\n                    instance_destroy();\n                }\n            }"
 );
 
 // 9. Boss Arena Boundary Lockdown (prevent leaving Boss room mid-fight)
