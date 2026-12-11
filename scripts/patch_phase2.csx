@@ -240,6 +240,11 @@ importGroup.QueueTrimmedLinesFindReplace(
 
 // 6. Phase 3 Co-op Combat Hooks (Projectiles + Damage Forwarding + Boss HP Sync & Scaling)
 importGroup.QueueTrimmedLinesFindReplace(
+    "gml_GlobalScript_scrBossHPupdate",
+    "if (object_index == objMiniBlendbjick && HPdisplay == -1)",
+    "if (!variable_instance_exists(id, \"HPdisplay\"))\n    {\n        HPdisplay = -1;\n    }\n    if (object_index == objMiniBlendbjick && HPdisplay == -1)"
+);
+importGroup.QueueTrimmedLinesFindReplace(
     "gml_GlobalScript_scrBossInitialize",
     "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }",
     "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }\n    if (object_index != objFishyboss)\n    {\n        scrCoopOnLocalBossTriggered();\n    }"
@@ -524,6 +529,20 @@ importGroup.QueueTrimmedLinesFindReplace(
     "gml_Object_objSpierBlione_Step_0",
     "TARGET = 121;",
     "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0)\n            {\n                var _sbt = scrCoopBossTgtInst();\n                TARGET = (_sbt != id && instance_exists(_sbt)) ? _sbt : 121;\n            }\n            else\n            {\n                TARGET = 121;\n            }"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objSpierBlione_Alarm_11",
+    "objBlione1.angry = true;",
+    "if (instance_exists(objBlione1))\n    {\n        with (objBlione1) { angry = true; }\n    }"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objSpierBlione_Alarm_1",
+    "if (objSpierBlioneHuis1.x > x)",
+    "if (instance_exists(objSpierBlioneHuis1) && objSpierBlioneHuis1.x > x)"
+);
+importGroup.QueuePrepend(
+    "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
+    "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\n"
 );
 importGroup.QueueTrimmedLinesFindReplace(
     "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",

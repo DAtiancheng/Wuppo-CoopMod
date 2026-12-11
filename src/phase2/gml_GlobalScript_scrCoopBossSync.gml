@@ -38,14 +38,14 @@ function scrCoopBossGetSyncKind(arg0)
                 break;
 
             case objSpierBlione:
-                if ((angry == 1 || instance_exists(objBossHP)) && !scrAmITalking())
+                if (((variable_instance_exists(id, "angry") && angry == 1) || instance_exists(objBossHP)) && !scrAmITalking())
                 {
                     bkind = 7;
                 }
                 break;
 
             case objHarft:
-                if (!TALKING)
+                if (!variable_instance_exists(id, "TALKING") || !TALKING)
                 {
                     bkind = 8;
                 }
@@ -58,6 +58,65 @@ function scrCoopBossGetSyncKind(arg0)
     }
     return bkind;
 }
+function scrCoopIsLocalInDialogueOrCutscene()
+{
+    if (scrCoopIsInTitleScreen())
+    {
+        return false;
+    }
+    if (is_message())
+    {
+        return true;
+    }
+    if (instance_exists(objDSrotateFallingBoboIntro))
+    {
+        return true;
+    }
+    if (instance_exists(objChefnaquerIntroController) && !instance_exists(objBossHP))
+    {
+        var ch_intro = instance_find(objChefnaquerIntroController, 0);
+        if (instance_exists(ch_intro) && variable_instance_exists(ch_intro, "STAGE") && ch_intro.STAGE < 2)
+        {
+            return true;
+        }
+    }
+    if (instance_exists(objSpierBlione))
+    {
+        var sb_chk = instance_find(objSpierBlione, 0);
+        if (instance_exists(sb_chk))
+        {
+            var sb_busy = false;
+            with (sb_chk)
+            {
+                if (scrAmITalking())
+                {
+                    sb_busy = true;
+                }
+                else if ((variable_instance_exists(id, "fix_stuckendsceneboss_check") && fix_stuckendsceneboss_check) || (variable_instance_exists(id, "fix_stuckendcutsceneboss") && fix_stuckendcutsceneboss))
+                {
+                    sb_busy = true;
+                }
+                else if (room == rm_18_9 && !instance_exists(objBossHP) && variable_instance_exists(id, "angry") && angry == 0 && variable_instance_exists(id, "INTRO") && INTRO <= 1)
+                {
+                    sb_busy = true;
+                }
+            }
+            if (sb_busy)
+            {
+                return true;
+            }
+        }
+    }
+    if (instance_exists(objHarft))
+    {
+        var hf_chk = instance_find(objHarft, 0);
+        if (instance_exists(hf_chk) && variable_instance_exists(hf_chk, "TALKING") && hf_chk.TALKING)
+        {
+            return true;
+        }
+    }
+    return false;
+}
 function scrCoopIsBossPuppet()
 {
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
@@ -68,8 +127,12 @@ function scrCoopIsBossPuppet()
     {
         return false;
     }
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return false;
+    }
     var my_rm = scrCoopGetActualRoom();
-    if (my_rm < 0 || scrCoopAmIBossAuthority(my_rm))
+    if (my_rm < 0 || !scrCoopIsLocalBossPrereqMet(my_rm, object_index) || scrCoopAmIBossAuthority(my_rm))
     {
         return false;
     }
@@ -135,6 +198,36 @@ function scrCoopIsLocalBossPrereqMet(arg0, arg1)
             return false;
         }
     }
+    if (rm_id == rm_18_9 || (b_obj == objSpierBlione && rm_id != rm_9_13))
+    {
+        if (instance_exists(objBossHP))
+        {
+            return true;
+        }
+        if (instance_exists(objSpierBlione))
+        {
+            var sb_p = instance_find(objSpierBlione, 0);
+            if (instance_exists(sb_p))
+            {
+                if ((variable_instance_exists(sb_p, "fix_stuckendsceneboss_check") && sb_p.fix_stuckendsceneboss_check) || (variable_instance_exists(sb_p, "fix_stuckendcutsceneboss") && sb_p.fix_stuckendcutsceneboss))
+                {
+                    return false;
+                }
+                if (variable_instance_exists(sb_p, "angry") && sb_p.angry == 1)
+                {
+                    return true;
+                }
+            }
+        }
+        if (global.RVAR[1] <= 0 || global.RVAR[3] != 0 || global.RVAR[4] != 0)
+        {
+            return false;
+        }
+        if (!instance_exists(objSpierBlione))
+        {
+            return false;
+        }
+    }
     if (rm_id == rm_19_12 || b_obj == objBlendbjick)
     {
         if (global.Quest[5] == 0 && global.boss[3] == 0 && !instance_exists(objBlendbjick))
@@ -144,24 +237,9 @@ function scrCoopIsLocalBossPrereqMet(arg0, arg1)
     }
     if (rm_id == rm_43_394 || b_obj == objChefnaquer)
     {
-        if (instance_exists(objChefnaquerIntroController) && objChefnaquerIntroController.STAGE < 2 && !instance_exists(objBossHP) && global.RVAR[45] == 0 && global.boss[13] == 0)
+        if (instance_exists(objChefnaquerIntroController) && variable_instance_exists(objChefnaquerIntroController, "STAGE") && objChefnaquerIntroController.STAGE < 2 && !instance_exists(objBossHP) && global.RVAR[45] == 0 && global.boss[13] == 0)
         {
             return false;
-        }
-        if (instance_exists(objChefnaquer) && !instance_exists(objBossHP))
-        {
-            var chef_talking = false;
-            with (objChefnaquer)
-            {
-                if (scrAmITalking())
-                {
-                    chef_talking = true;
-                }
-            }
-            if (chef_talking)
-            {
-                return false;
-            }
         }
     }
     if (b_obj == objVerminCreator)
@@ -170,10 +248,6 @@ function scrCoopIsLocalBossPrereqMet(arg0, arg1)
         {
             return false;
         }
-    }
-    if (!instance_exists(objBossHP) && scrCoopFindActiveSyncBoss() == noone && is_message())
-    {
-        return false;
     }
     return true;
 }
@@ -573,7 +647,15 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
     {
         return 0;
     }
+    if (b_obj <= 0 || !object_exists(b_obj))
+    {
+        return 0;
+    }
     if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
+    {
+        return 0;
+    }
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
         return 0;
     }
@@ -665,24 +747,31 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
         image_blend = r_blend;
         image_alpha = r_alpha;
 
-        if (r_hp2 > 0)
+        if (variable_instance_exists(id, "Hp"))
         {
-            Hp[2] = r_hp2;
-        }
-        var prev_hp1 = Hp[1];
-        if ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || prev_hp1 <= -900)
-        {
-            Hp[1] = -1000;
-        }
-        else if (prev_hp1 <= 0 && r_hp1 > prev_hp1)
-        {
-            // 已进入死亡结算阶段，禁止乱序旧包把血量回抬
+            if (r_hp2 > 0)
+            {
+                Hp[2] = r_hp2;
+            }
+            var prev_hp1 = Hp[1];
+            if ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || prev_hp1 <= -900)
+            {
+                Hp[1] = -1000;
+            }
+            else if (prev_hp1 <= 0 && r_hp1 > prev_hp1)
+            {
+                // 已进入死亡结算阶段，禁止乱序旧包把血量回抬
+            }
+            else
+            {
+                Hp[1] = r_hp1;
+            }
         }
         else
         {
-            Hp[1] = r_hp1;
+            var prev_hp1 = r_hp1;
         }
-        if (instance_exists(objBossHP))
+        if (instance_exists(objBossHP) && variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
         {
             scrBossHPupdate();
         }
@@ -840,7 +929,17 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
         }
         else if (b_obj == objSpierBlione)
         {
-            angry = (form_flags & 1) ? 1 : 0;
+            var sb_want_angry = (form_flags & 1) ? 1 : 0;
+            if (sb_want_angry && r_hp1 > 0 && !instance_exists(objBossHP) && !scrAmITalking())
+            {
+                scrBossInitialize((r_hp2 > 0) ? r_hp2 : Hp[2]);
+                Hp[1] = r_hp1;
+                if (variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
+                {
+                    scrBossHPupdate();
+                }
+            }
+            angry = sb_want_angry;
             free = (form_flags & 2) ? 1 : 0;
             RUN = (form_flags & 4) ? true : false;
             img = round(r_sub_img);
@@ -949,7 +1048,7 @@ function scrCoopPuppetStepBoss()
     else if (object_index == objChefnaquer)
     {
         TABLETARGET = -1;
-        if (!instance_exists(TARGET))
+        if (!variable_instance_exists(id, "TARGET") || TARGET <= 0 || !instance_exists(TARGET))
         {
             TARGET = instance_exists(objBobo) ? objBobo.id : id;
         }
@@ -1170,6 +1269,10 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
     {
         return 0;
     }
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return 0;
+    }
 
     if (b_obj == objFishyboss)
     {
@@ -1272,15 +1375,15 @@ function scrCoopIsRoomBossDeadOrGone()
         }
     }
     var b = scrCoopFindActiveSyncBoss();
-    if (b == noone || !instance_exists(b))
+    if (b == noone || b <= 0 || !instance_exists(b))
     {
         return true;
     }
-    if (b.Hp[1] <= 0)
+    if (variable_instance_exists(b, "Hp") && b.Hp[1] <= 0)
     {
         return true;
     }
-    if (b.object_index == objBlendbjick && b.DYING)
+    if (b.object_index == objBlendbjick && variable_instance_exists(b, "DYING") && b.DYING)
     {
         return true;
     }

@@ -1,4 +1,4 @@
-function scrCoopGetRoomAuthorityPid(arg0)
+function scrCoopGetRawRoomAuthorityPid(arg0)
 {
     var rm_id = arg0;
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || global.coop_local_pid <= 0 || rm_id < 0)
@@ -53,6 +53,20 @@ function scrCoopGetRoomAuthorityPid(arg0)
         return best_alive_pid;
     }
     return best_any_pid;
+}
+
+function scrCoopGetRoomAuthorityPid(arg0)
+{
+    var rm_id = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || global.coop_local_pid <= 0 || rm_id < 0)
+    {
+        return 1;
+    }
+    if (rm_id == rm_15_12 || rm_id == rm_18_9 || rm_id == rm_19_12 || rm_id == rm_43_394)
+    {
+        return scrCoopGetBossAuthorityPid(rm_id);
+    }
+    return scrCoopGetRawRoomAuthorityPid(rm_id);
 }
 
 function scrCoopAmIRoomAuthority(arg0)
@@ -128,7 +142,7 @@ function scrCoopGetBossAuthorityPid(arg0)
     {
         return best_any_pid;
     }
-    return scrCoopGetRoomAuthorityPid(rm_id);
+    return scrCoopGetRawRoomAuthorityPid(rm_id);
 }
 
 function scrCoopAmIBossAuthority(arg0)
@@ -650,9 +664,17 @@ function scrCoopOnLocalEnemyDamaged(arg0, arg1, arg2, arg3, arg4)
     var obj_idx = target.object_index;
     var tx = target.x;
     var ty = target.y;
+    if (!variable_instance_exists(target, "Hp"))
+    {
+        return 0;
+    }
     var post_hp1 = target.Hp[1];
     var post_hp2 = target.Hp[2];
     var boss_flag = scrCoopIsBossInstance(target) ? 1 : 0;
+    if (my_rm == rm_18_9 && !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione))
+    {
+        return 0;
+    }
     if (boss_flag == 1)
     {
         if (!scrCoopIsLocalBossPrereqMet(my_rm, obj_idx))
@@ -731,6 +753,25 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
     {
         return 0;
+    }
+    if (obj_idx <= 0 || !object_exists(obj_idx))
+    {
+        return 0;
+    }
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return 0;
+    }
+    if (rm_id == rm_18_9)
+    {
+        if (!scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione))
+        {
+            return 0;
+        }
+        if (instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4 && !objCoopManager.slot_in_boss[sender_pid] && !objCoopManager.slot_boss_ready[sender_pid])
+        {
+            return 0;
+        }
     }
     if (boss_flag)
     {
@@ -818,9 +859,12 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
             if (object_index == objBramFight)
             {
                 scrWumHurt(0, 3, 5, dmg_val, false);
-                scrBossHPupdate();
+                if (variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
+                {
+                    scrBossHPupdate();
+                }
             }
-            else if (boss_flag && instance_exists(objBossHP))
+            else if (boss_flag && instance_exists(objBossHP) && variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
             {
                 scrBossHPupdate();
             }
@@ -928,7 +972,15 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
     {
         return 0;
     }
+    if (b_obj <= 0 || !object_exists(b_obj))
+    {
+        return 0;
+    }
     if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
+    {
+        return 0;
+    }
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
         return 0;
     }
@@ -939,7 +991,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
 
     with (b_obj)
     {
-        if (object_index == b_obj)
+        if (object_index == b_obj && variable_instance_exists(id, "Hp"))
         {
             if ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || Hp[1] <= -900)
             {
@@ -958,7 +1010,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             if (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0))
             {
                 Hp[1] = auth_hp1;
-                if (instance_exists(objBossHP))
+                if (instance_exists(objBossHP) && variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
                 {
                     scrBossHPupdate();
                 }

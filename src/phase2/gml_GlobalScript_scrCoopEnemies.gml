@@ -15,14 +15,22 @@ function scrCoopEnemyGetSyncKind(arg0)
             case objFnakled1:
             case objFnakSlab1:
             case objFnakSlab2:
-                if (!FNAKBAL && !scrAmITalking())
+                if ((!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
                 {
                     kind = 1;
                 }
                 break;
 
             case objBlione1:
-                if (CONVERSATION == "" && !scrAmITalking())
+                if (room == rm_18_9)
+                {
+                    // 花狮王房间的护卫子民仅在本地满足开战条件且已正式进入 Boss 战 (objBossHP 存在) 后才参与联机小怪同步，战前对话与和平玩家全程隔离保护
+                    if (instance_exists(objBossHP) && scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione) && (!variable_instance_exists(id, "CONVERSATION") || CONVERSATION == "") && !scrAmITalking())
+                    {
+                        kind = 2;
+                    }
+                }
+                else if ((!variable_instance_exists(id, "CONVERSATION") || CONVERSATION == "") && !scrAmITalking())
                 {
                     kind = 2;
                 }
@@ -56,7 +64,10 @@ function scrCoopEnemyGetSyncKind(arg0)
                 break;
 
             case objMiniBlendbjick:
-                kind = 8;
+                if (scrCoopIsLocalBossPrereqMet(rm_19_12, objBlendbjick))
+                {
+                    kind = 8;
+                }
                 break;
 
             default:
@@ -74,6 +85,10 @@ function scrCoopIsEnemyPuppet()
         return false;
     }
     if (scrCoopIsInTitleScreen())
+    {
+        return false;
+    }
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
         return false;
     }
@@ -207,6 +222,10 @@ function scrCoopWriteEnemyRecord(arg0, arg1, arg2)
     var b = arg0;
     var inst = arg1;
     var kind = arg2;
+    if (inst == noone || inst <= 0 || !instance_exists(inst))
+    {
+        return 0;
+    }
 
     with (inst)
     {
@@ -342,13 +361,15 @@ function scrCoopWriteEnemyRecord(arg0, arg1, arg2)
             p2 = brkIMG;
         }
 
-        buffer_write(b, buffer_u16, clamp(round(coop_eid), 1, 65000));
+        var cur_hp1 = variable_instance_exists(id, "Hp") ? Hp[1] : 1;
+        var cur_eid = variable_instance_exists(id, "coop_eid") ? coop_eid : 1;
+        buffer_write(b, buffer_u16, clamp(round(cur_eid), 1, 65000));
         buffer_write(b, buffer_u16, object_index);
         buffer_write(b, buffer_f32, x);
         buffer_write(b, buffer_f32, y);
         buffer_write(b, buffer_f32, vx);
         buffer_write(b, buffer_f32, vy);
-        buffer_write(b, buffer_s16, clamp(round(Hp[1]), -100, 32000));
+        buffer_write(b, buffer_s16, clamp(round(cur_hp1), -100, 32000));
         buffer_write(b, buffer_s8, d_s8);
         buffer_write(b, buffer_u8, eflags);
         buffer_write(b, buffer_f32, p1);
@@ -399,6 +420,10 @@ function scrCoopSendEnemySnapshotFullTcpNow()
     }
     var my_rm = scrCoopGetActualRoom();
     if (my_rm < 0 || scrCoopIsInTitleScreen() || scrCoopSameRoomCount() <= 0 || !scrCoopAmIRoomAuthority(my_rm))
+    {
+        return 0;
+    }
+    if (my_rm == rm_18_9 && (!instance_exists(objBossHP) || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
     {
         return 0;
     }
@@ -483,6 +508,10 @@ function scrCoopSendEnemySnapshotTick()
         return 0;
     }
     if (!scrCoopAmIRoomAuthority(my_rm))
+    {
+        return 0;
+    }
+    if (my_rm == rm_18_9 && (!instance_exists(objBossHP) || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
     {
         return 0;
     }
@@ -574,6 +603,10 @@ function scrCoopFindOrSpawnPuppetEnemy(arg0, arg1, arg2, arg3, arg4)
     var rx = arg2;
     var ry = arg3;
     var rhp1 = arg4;
+    if (obj_idx <= 0 || !object_exists(obj_idx))
+    {
+        return noone;
+    }
 
     var found = noone;
     with (obj_idx)
@@ -672,6 +705,15 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
     }
 
     if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    // 对话/战前剧情保护 + 花狮王前置隔离：处于本地对话过场或未满足花狮王前置条件时，绝不覆写或静默销毁房间内任何 NPC/护卫实例
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return 0;
+    }
+    if (rm_id == rm_18_9 && (!instance_exists(objBossHP) || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
     {
         return 0;
     }
@@ -870,7 +912,7 @@ function scrCoopPuppetStepEnemy()
         }
         move = r_mv;
         TABLETARGET = -1;
-        if (!instance_exists(TARGET))
+        if (!variable_instance_exists(id, "TARGET") || TARGET <= 0 || !instance_exists(TARGET))
         {
             TARGET = instance_exists(objBobo) ? objBobo.id : id;
         }
@@ -1069,6 +1111,15 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
         scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
     }
     if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    // 对话/战前剧情保护 + 花狮王前置隔离：处于本地对话过场或未满足花狮王前置条件时，绝不覆写或静默销毁房间内任何 NPC/护卫实例
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return 0;
+    }
+    if (rm_id == rm_18_9 && (!instance_exists(objBossHP) || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
     {
         return 0;
     }

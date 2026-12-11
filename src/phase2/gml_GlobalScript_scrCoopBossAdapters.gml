@@ -55,12 +55,15 @@ function scrCoopGetBossAggroTarget()
     }
 
     var cur_valid = false;
-    for (var i = 0; i < cnt; i += 1)
+    if (coop_aggro_inst != noone && coop_aggro_inst > 0 && instance_exists(coop_aggro_inst))
     {
-        if (cands[i] == coop_aggro_inst)
+        for (var i = 0; i < cnt; i += 1)
         {
-            cur_valid = true;
-            break;
+            if (cands[i] == coop_aggro_inst)
+            {
+                cur_valid = true;
+                break;
+            }
         }
     }
 
@@ -74,7 +77,7 @@ function scrCoopGetBossAggroTarget()
         }
     }
 
-    if (cur_valid && coop_aggro_timer > 0)
+    if (cur_valid && coop_aggro_timer > 0 && instance_exists(coop_aggro_inst))
     {
         var cur_d = point_distance(x, y, coop_aggro_inst.x, coop_aggro_inst.y);
         if (coop_aggro_timer < 90 && cur_d > 96)
