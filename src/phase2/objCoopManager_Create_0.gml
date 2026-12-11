@@ -1,0 +1,83 @@
+if (instance_number(objCoopManager) > 1)
+{
+    instance_destroy();
+    exit;
+}
+
+tx_buf = buffer_create(2048, buffer_grow, 1);
+tcp_server = -1;
+tcp_client = -1;
+udp_sock = -1;
+local_udp_port = -1;
+target_ip = "127.0.0.1";
+target_port = 25777;
+
+global.coop_mode = 0;
+global.coop_local_pid = 0;
+global.coop_last_world_room = -1;
+global.coop_suppress_pause = 0;
+global.coop_applying_remote_dmg = false;
+global.coop_force_spawning_boss = false;
+global.coop_downed = false;
+global.coop_wiping = false;
+global.coop_silent_boss_cleanup = false;
+global.coop_handling_remote_bosskill = false;
+atk_dummy = noone;
+downed_timer = 0;
+downed_in_boss = false;
+ko_victory_watchdog = 0;
+stuck_bosshp_watchdog = 0;
+wipe_freeze_timer = 0;
+revive_hold_timer = 0;
+revive_target_pid = 0;
+boss_sync_tick = 0;
+boss_puppet_tick = 0;
+boss_reliable_tick = 0;
+boss_tx_seq = 1;
+last_req_sync_room = -99;
+enemy_sync_tick = 0;
+enemy_tx_seq = 1;
+enemy_rr_cursor = 0;
+room_next_eid = 1;
+eid_assigned_room = -99;
+host_room_enter_counter = 1;
+
+client_connecting = false;
+client_tcp_connected = false;
+client_udp_ready = false;
+client_token = 0;
+connect_timer = 0;
+udp_rx_watchdog = 0;
+local_seq = 1;
+host_last_seq = 0;
+host_boss_scale_mode = 1;
+sync_tick = 0;
+ping_tick = 0;
+last_synced_room = -99;
+last_local_x = 0;
+last_local_y = 0;
+
+for (var i = 1; i <= 4; i += 1)
+{
+    slot_active[i] = false;
+    slot_tcp_sock[i] = -1;
+    slot_avatar[i] = noone;
+    slot_name[i] = "P" + string(i);
+    slot_color_idx[i] = 0;
+    slot_room[i] = -1;
+    slot_room_seq[i] = 0;
+    enemy_rx_seq[i] = 0;
+    boss_rx_seq[i] = 0;
+    slot_dead[i] = false;
+    slot_ping[i] = 0;
+    slot_udp_ip[i] = "";
+    slot_udp_port[i] = -1;
+    slot_token[i] = 0;
+    slot_last_seq[i] = 0;
+    slot_last_seen[i] = current_time;
+}
+
+scrCoopLoadConfig();
+debug_hb = 0;
+global.coop_status_msg = scrCoopText("就绪 — 可创建房间或输入 IP:Port 直连", "Ready — Host a room or enter IP:Port to Join");
+scrCoopLog("[objCoopManager] Create_0 finished! lang=" + string(global.language) + " titlescreen=" + string(global.titlescreen));

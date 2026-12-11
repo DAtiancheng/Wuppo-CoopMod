@@ -1,0 +1,1104 @@
+function scrCoopEnemyGetSyncKind(arg0)
+{
+    var inst = arg0;
+    if (inst == noone || inst <= 0 || !instance_exists(inst))
+    {
+        return 0;
+    }
+    var kind = 0;
+    with (inst)
+    {
+        switch (object_index)
+        {
+            case objFnakker1:
+            case objFnakiant1:
+            case objFnakled1:
+            case objFnakSlab1:
+            case objFnakSlab2:
+                if (!FNAKBAL && !scrAmITalking())
+                {
+                    kind = 1;
+                }
+                break;
+
+            case objBlione1:
+                if (CONVERSATION == "" && !scrAmITalking())
+                {
+                    kind = 2;
+                }
+                break;
+
+            case objKnijp:
+            case objWaterKnijp:
+                kind = 3;
+                break;
+
+            case objKnef:
+            case objKnelf:
+            case objKregp:
+            case objBulga:
+                kind = 4;
+                break;
+
+            case objKnefWater:
+            case objMuilkruip:
+            case objOldTwnKneft1:
+            case objWaterKneft:
+                kind = 5;
+                break;
+
+            case objWorm1:
+                kind = 6;
+                break;
+
+            case objSpom:
+                kind = 7;
+                break;
+
+            case objMiniBlendbjick:
+                kind = 8;
+                break;
+
+            default:
+                kind = 0;
+                break;
+        }
+    }
+    return kind;
+}
+
+function scrCoopIsEnemyPuppet()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
+    {
+        return false;
+    }
+    if (scrCoopIsInTitleScreen())
+    {
+        return false;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0)
+    {
+        return false;
+    }
+    if (scrCoopAmIRoomAuthority(my_rm))
+    {
+        return false;
+    }
+    return (scrCoopEnemyGetSyncKind(id) > 0);
+}
+
+function scrCoopInitEnemySyncFields(arg0, arg1)
+{
+    var inst = arg0;
+    var eid = arg1;
+    with (inst)
+    {
+        coop_eid = eid;
+        coop_missing_snaps = 0;
+        coop_has_net = false;
+        coop_net_x = x;
+        coop_net_y = y;
+        coop_net_vx = 0;
+        coop_net_vy = 0;
+        coop_net_dir = 1;
+        coop_net_flags = 0;
+        coop_net_p1 = 0;
+        coop_net_p2 = 0;
+    }
+}
+
+function scrCoopEnsureRoomEnemyIds()
+{
+    if (!instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0 || scrCoopIsInTitleScreen())
+    {
+        return 0;
+    }
+
+    if (objCoopManager.eid_assigned_room != my_rm)
+    {
+        var arr_id;
+        var arr_key;
+        var n = 0;
+
+        with (parEnemy)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0)
+            {
+                var kx = clamp(round(xstart) + 2000, 0, 9999);
+                var ky = clamp(round(ystart) + 2000, 0, 9999);
+                arr_id[n] = id;
+                arr_key[n] = (object_index * 100000000) + (ky * 10000) + kx;
+                n += 1;
+            }
+        }
+        with (objSpom)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0)
+            {
+                var kx2 = clamp(round(xstart) + 2000, 0, 9999);
+                var ky2 = clamp(round(ystart) + 2000, 0, 9999);
+                arr_id[n] = id;
+                arr_key[n] = (object_index * 100000000) + (ky2 * 10000) + kx2;
+                n += 1;
+            }
+        }
+
+        for (var i = 1; i < n; i += 1)
+        {
+            var tid = arr_id[i];
+            var tkey = arr_key[i];
+            var j = i - 1;
+            while (j >= 0 && arr_key[j] > tkey)
+            {
+                arr_id[j + 1] = arr_id[j];
+                arr_key[j + 1] = arr_key[j];
+                j -= 1;
+            }
+            arr_id[j + 1] = tid;
+            arr_key[j + 1] = tkey;
+        }
+
+        for (var k = 0; k < n; k += 1)
+        {
+            scrCoopInitEnemySyncFields(arr_id[k], k + 1);
+        }
+
+        objCoopManager.eid_assigned_room = my_rm;
+        objCoopManager.room_next_eid = max(100, n + 10);
+    }
+
+    if (scrCoopAmIRoomAuthority(my_rm))
+    {
+        with (parEnemy)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0)
+            {
+                if (!variable_instance_exists(id, "coop_eid") || coop_eid <= 0)
+                {
+                    objCoopManager.room_next_eid += 1;
+                    scrCoopInitEnemySyncFields(id, objCoopManager.room_next_eid);
+                }
+            }
+        }
+        with (objSpom)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0)
+            {
+                if (!variable_instance_exists(id, "coop_eid") || coop_eid <= 0)
+                {
+                    objCoopManager.room_next_eid += 1;
+                    scrCoopInitEnemySyncFields(id, objCoopManager.room_next_eid);
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+function scrCoopWriteEnemyRecord(arg0, arg1, arg2)
+{
+    var b = arg0;
+    var inst = arg1;
+    var kind = arg2;
+
+    with (inst)
+    {
+        var vx = 0;
+        var vy = 0;
+        var d_s8 = 1;
+        var eflags = 0;
+        var p1 = 0;
+        var p2 = 0;
+
+        if (kind == 1)
+        {
+            vx = wspeed;
+            vy = vsp;
+            d_s8 = (dir < 0) ? -1 : 1;
+            if (free) { eflags = eflags | 1; }
+            if (violent) { eflags = eflags | 2; }
+            if (eating) { eflags = eflags | 4; }
+            if (duck > 0.3) { eflags = eflags | 8; }
+            p1 = move;
+            p2 = hat;
+        }
+        else if (kind == 2)
+        {
+            vx = wspeed;
+            vy = vsp;
+            d_s8 = (dir < 0) ? -1 : 1;
+            if (free) { eflags = eflags | 1; }
+            if (angry) { eflags = eflags | 2; }
+            if (RUN) { eflags = eflags | 4; }
+            p1 = move;
+            p2 = head;
+        }
+        else if (kind == 3)
+        {
+            if (object_index == objKnijp)
+            {
+                vx = wspeed;
+                vy = vsp;
+                d_s8 = (dir < 0) ? -1 : 1;
+                p1 = yscale;
+                p2 = angle;
+            }
+            else
+            {
+                vx = hspeed;
+                vy = vspeed;
+                d_s8 = (dir < 0) ? -1 : 1;
+                if (sprite_index == sprKnijpSuckRadio) { eflags = eflags | 1; }
+                p1 = yscale;
+                p2 = angle;
+            }
+        }
+        else if (kind == 4)
+        {
+            vx = wspeed;
+            vy = 0;
+            d_s8 = (dir < 0) ? -1 : 1;
+            if (object_index == objKregp)
+            {
+                p1 = img[3];
+                p2 = ani;
+            }
+            else if (object_index == objBulga)
+            {
+                p1 = shake;
+                p2 = move;
+            }
+            else
+            {
+                p1 = angle;
+                p2 = angle2;
+            }
+        }
+        else if (kind == 5)
+        {
+            if (object_index == objKnefWater)
+            {
+                vx = hspeed;
+                vy = vspeed;
+                d_s8 = (dir < 0) ? -1 : 1;
+                p1 = image_angle;
+                p2 = ani;
+            }
+            else if (object_index == objMuilkruip)
+            {
+                vx = lengthdir_x(spd, dir);
+                vy = lengthdir_y(spd, dir);
+                d_s8 = 1;
+                p1 = angle;
+                p2 = ani;
+            }
+            else if (object_index == objOldTwnKneft1)
+            {
+                vx = wspeed;
+                vy = vsp;
+                d_s8 = (dir < 0) ? -1 : 1;
+                p1 = myAngle;
+                p2 = clamp(round(mouthImg), 0, 9) + (clamp(round(eyeImg), 0, 9) * 10);
+            }
+            else if (object_index == objWaterKneft)
+            {
+                vx = hspeed;
+                vy = vspeed;
+                d_s8 = 1;
+                p1 = ang;
+                p2 = clamp(round(mouthImg), 0, 9) + (clamp(round(img), 0, 99) * 10);
+            }
+        }
+        else if (kind == 6)
+        {
+            vx = 0;
+            vy = 0;
+            d_s8 = (dir < 0) ? -1 : 1;
+            if (sprite_index == sprWorm1Atk) { eflags = eflags | 1; }
+            p1 = down;
+            p2 = face_img;
+        }
+        else if (kind == 7)
+        {
+            vx = hspeed;
+            vy = vspeed;
+            d_s8 = (dir < 0) ? -1 : 1;
+            p1 = ani;
+            p2 = face_ind;
+        }
+        else if (kind == 8)
+        {
+            vx = hsp;
+            vy = vsp;
+            d_s8 = 1;
+            p1 = FLOAT;
+            p2 = brkIMG;
+        }
+
+        buffer_write(b, buffer_u16, clamp(round(coop_eid), 1, 65000));
+        buffer_write(b, buffer_u16, object_index);
+        buffer_write(b, buffer_f32, x);
+        buffer_write(b, buffer_f32, y);
+        buffer_write(b, buffer_f32, vx);
+        buffer_write(b, buffer_f32, vy);
+        buffer_write(b, buffer_s16, clamp(round(Hp[1]), -100, 32000));
+        buffer_write(b, buffer_s8, d_s8);
+        buffer_write(b, buffer_u8, eflags);
+        buffer_write(b, buffer_f32, p1);
+        buffer_write(b, buffer_f32, p2);
+    }
+}
+
+function scrCoopSendUdpOrTcpToPeer(arg0, arg1, arg2)
+{
+    var pid = arg0;
+    var buf = arg1;
+    var sz = arg2;
+    with (objCoopManager)
+    {
+        if (global.coop_mode == 1)
+        {
+            if (slot_active[pid])
+            {
+                if (udp_sock >= 0 && slot_udp_port[pid] > 0 && string_length(slot_udp_ip[pid]) > 0)
+                {
+                    network_send_udp(udp_sock, slot_udp_ip[pid], slot_udp_port[pid], buf, sz);
+                }
+                else if (slot_tcp_sock[pid] >= 0)
+                {
+                    network_send_packet(slot_tcp_sock[pid], buf, sz);
+                }
+            }
+        }
+        else if (global.coop_mode == 2)
+        {
+            if (udp_sock >= 0 && client_udp_ready)
+            {
+                network_send_udp(udp_sock, target_ip, target_port, buf, sz);
+            }
+            else if (client_tcp_connected && tcp_client >= 0)
+            {
+                network_send_packet(tcp_client, buf, sz);
+            }
+        }
+    }
+}
+
+function scrCoopSendEnemySnapshotFullTcpNow()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0 || scrCoopIsInTitleScreen() || scrCoopSameRoomCount() <= 0 || !scrCoopAmIRoomAuthority(my_rm))
+    {
+        return 0;
+    }
+    scrCoopEnsureRoomEnemyIds();
+
+    var list_inst;
+    var list_kind;
+    var total_cnt = 0;
+
+    with (parEnemy)
+    {
+        var kd = scrCoopEnemyGetSyncKind(id);
+        if (kd > 0 && variable_instance_exists(id, "coop_eid") && coop_eid > 0)
+        {
+            list_inst[total_cnt] = id;
+            list_kind[total_cnt] = kd;
+            total_cnt += 1;
+        }
+    }
+    with (objSpom)
+    {
+        var kd2 = scrCoopEnemyGetSyncKind(id);
+        if (kd2 > 0 && variable_instance_exists(id, "coop_eid") && coop_eid > 0)
+        {
+            list_inst[total_cnt] = id;
+            list_kind[total_cnt] = kd2;
+            total_cnt += 1;
+        }
+    }
+
+    with (objCoopManager)
+    {
+        var max_batch = 28;
+        var is_full = (total_cnt <= max_batch) ? 1 : 0;
+        var batch_cnt = min(total_cnt, max_batch);
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 30);
+        buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+        buffer_write(tx_buf, buffer_s16, my_rm);
+        buffer_write(tx_buf, buffer_u32, enemy_tx_seq);
+        buffer_write(tx_buf, buffer_u8, is_full);
+        buffer_write(tx_buf, buffer_u8, batch_cnt);
+        enemy_tx_seq += 1;
+
+        for (var m = 0; m < batch_cnt; m += 1)
+        {
+            scrCoopWriteEnemyRecord(tx_buf, list_inst[m], list_kind[m]);
+        }
+        var sz = buffer_tell(tx_buf);
+        if (global.coop_mode == 1)
+        {
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c] && slot_room[c] == my_rm && slot_tcp_sock[c] >= 0)
+                {
+                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
+        {
+            network_send_packet(tcp_client, tx_buf, sz);
+        }
+    }
+    return 1;
+}
+
+function scrCoopSendEnemySnapshotTick()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    if (scrCoopIsInTitleScreen() || scrCoopIsGameFrozenByPause())
+    {
+        return 0;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0 || scrCoopSameRoomCount() <= 0)
+    {
+        return 0;
+    }
+    if (!scrCoopAmIRoomAuthority(my_rm))
+    {
+        return 0;
+    }
+
+    scrCoopEnsureRoomEnemyIds();
+
+    var list_inst;
+    var list_kind;
+    var total_cnt = 0;
+
+    with (parEnemy)
+    {
+        var kd = scrCoopEnemyGetSyncKind(id);
+        if (kd > 0 && variable_instance_exists(id, "coop_eid") && coop_eid > 0)
+        {
+            list_inst[total_cnt] = id;
+            list_kind[total_cnt] = kd;
+            total_cnt += 1;
+        }
+    }
+    with (objSpom)
+    {
+        var kd2 = scrCoopEnemyGetSyncKind(id);
+        if (kd2 > 0 && variable_instance_exists(id, "coop_eid") && coop_eid > 0)
+        {
+            list_inst[total_cnt] = id;
+            list_kind[total_cnt] = kd2;
+            total_cnt += 1;
+        }
+    }
+
+    with (objCoopManager)
+    {
+        if (total_cnt == 0 && (enemy_tx_seq mod 6) != 0)
+        {
+            enemy_tx_seq += 1;
+            return 0;
+        }
+
+        var max_batch = 28;
+        var is_full = (total_cnt <= max_batch) ? 1 : 0;
+        var batch_cnt = min(total_cnt, max_batch);
+        var start_idx = 0;
+        if (!is_full && total_cnt > 0)
+        {
+            start_idx = enemy_rr_cursor mod total_cnt;
+            enemy_rr_cursor = (start_idx + batch_cnt) mod total_cnt;
+        }
+
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 30);
+        buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+        buffer_write(tx_buf, buffer_s16, my_rm);
+        buffer_write(tx_buf, buffer_u32, enemy_tx_seq);
+        buffer_write(tx_buf, buffer_u8, is_full);
+        buffer_write(tx_buf, buffer_u8, batch_cnt);
+        enemy_tx_seq += 1;
+
+        for (var m = 0; m < batch_cnt; m += 1)
+        {
+            var idx = (start_idx + m) mod max(1, total_cnt);
+            scrCoopWriteEnemyRecord(tx_buf, list_inst[idx], list_kind[idx]);
+        }
+
+        var sz = buffer_tell(tx_buf);
+        if (global.coop_mode == 1)
+        {
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c] && slot_room[c] == my_rm)
+                {
+                    scrCoopSendUdpOrTcpToPeer(c, tx_buf, sz);
+                }
+            }
+        }
+        else if (global.coop_mode == 2)
+        {
+            scrCoopSendUdpOrTcpToPeer(1, tx_buf, sz);
+        }
+    }
+    return 1;
+}
+
+function scrCoopFindOrSpawnPuppetEnemy(arg0, arg1, arg2, arg3, arg4)
+{
+    var eid = arg0;
+    var obj_idx = arg1;
+    var rx = arg2;
+    var ry = arg3;
+    var rhp1 = arg4;
+
+    var found = noone;
+    with (obj_idx)
+    {
+        if (object_index == obj_idx)
+        {
+            if (variable_instance_exists(id, "coop_eid") && coop_eid == eid)
+            {
+                found = id;
+                break;
+            }
+        }
+    }
+    if (found != noone)
+    {
+        return found;
+    }
+
+    var best_unmatched = noone;
+    var best_dist = 999999;
+    with (obj_idx)
+    {
+        if (object_index == obj_idx && scrCoopEnemyGetSyncKind(id) > 0)
+        {
+            var has_net = (variable_instance_exists(id, "coop_has_net") && coop_has_net);
+            if (!has_net)
+            {
+                var d = point_distance(x, y, rx, ry);
+                if (d < best_dist)
+                {
+                    best_dist = d;
+                    best_unmatched = id;
+                }
+            }
+        }
+    }
+    if (best_unmatched != noone && (eid < 100 || best_dist < 96))
+    {
+        scrCoopInitEnemySyncFields(best_unmatched, eid);
+        return best_unmatched;
+    }
+
+    if (eid >= 100 && rhp1 > 0)
+    {
+        var spawned = instance_create(rx, ry, obj_idx);
+        if (instance_exists(spawned))
+        {
+            scrCoopInitEnemySyncFields(spawned, eid);
+            return spawned;
+        }
+    }
+    return noone;
+}
+
+function scrCoopSilentRemoveClearedEnemy(arg0)
+{
+    var inst = arg0;
+    if (inst != noone && inst > 0 && instance_exists(inst))
+    {
+        with (inst)
+        {
+            x = -9999;
+            y = -9999;
+            Hp[1] = 999;
+            instance_destroy();
+        }
+    }
+}
+
+function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
+{
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+
+    var s_pid = buffer_read(buf, buffer_u8);
+    var rm_id = buffer_read(buf, buffer_s16);
+    var seq = buffer_read(buf, buffer_u32);
+    var is_full = buffer_read(buf, buffer_u8);
+    var batch_cnt = buffer_read(buf, buffer_u8);
+
+    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    {
+        return 0;
+    }
+
+    if (global.coop_mode == 1)
+    {
+        for (var c = 2; c <= 4; c += 1)
+        {
+            if (c != s_pid && slot_active[c] && slot_room[c] == rm_id)
+            {
+                scrCoopSendUdpOrTcpToPeer(c, buf, bsize);
+            }
+        }
+    }
+
+    if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    if (scrCoopGetRoomAuthorityPid(rm_id) != s_pid)
+    {
+        return 0;
+    }
+
+    if (seq <= objCoopManager.enemy_rx_seq[s_pid] && (objCoopManager.enemy_rx_seq[s_pid] - seq) <= 10000)
+    {
+        return 0;
+    }
+    objCoopManager.enemy_rx_seq[s_pid] = seq;
+
+    scrCoopEnsureRoomEnemyIds();
+
+    if (is_full == 1)
+    {
+        with (parEnemy)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0 && variable_instance_exists(id, "coop_missing_snaps"))
+            {
+                coop_missing_snaps += 1;
+            }
+        }
+        with (objSpom)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0 && variable_instance_exists(id, "coop_missing_snaps"))
+            {
+                coop_missing_snaps += 1;
+            }
+        }
+    }
+
+    for (var i = 0; i < batch_cnt; i += 1)
+    {
+        var eid = buffer_read(buf, buffer_u16);
+        var obj_idx = buffer_read(buf, buffer_u16);
+        var rx = buffer_read(buf, buffer_f32);
+        var ry = buffer_read(buf, buffer_f32);
+        var rvx = buffer_read(buf, buffer_f32);
+        var rvy = buffer_read(buf, buffer_f32);
+        var rhp1 = buffer_read(buf, buffer_s16);
+        var rdir = buffer_read(buf, buffer_s8);
+        var rflags = buffer_read(buf, buffer_u8);
+        var rp1 = buffer_read(buf, buffer_f32);
+        var rp2 = buffer_read(buf, buffer_f32);
+
+        var target = scrCoopFindOrSpawnPuppetEnemy(eid, obj_idx, rx, ry, rhp1);
+        if (target != noone && target > 0 && instance_exists(target))
+        {
+            with (target)
+            {
+                var first_pkt = (!variable_instance_exists(id, "coop_has_net") || !coop_has_net);
+                coop_has_net = true;
+                coop_missing_snaps = 0;
+                coop_net_x = rx;
+                coop_net_y = ry;
+                coop_net_vx = rvx;
+                coop_net_vy = rvy;
+                coop_net_dir = (rdir < 0) ? -1 : 1;
+                coop_net_flags = rflags;
+                coop_net_p1 = rp1;
+                coop_net_p2 = rp2;
+                if (rhp1 > 0)
+                {
+                    Hp[1] = rhp1;
+                }
+                if (first_pkt || point_distance(x, y, rx, ry) > 160)
+                {
+                    x = rx;
+                    y = ry;
+                    xprevious = rx;
+                    yprevious = ry;
+                }
+            }
+        }
+    }
+
+    if (is_full == 1)
+    {
+        with (parEnemy)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0 && variable_instance_exists(id, "coop_missing_snaps"))
+            {
+                if (coop_missing_snaps >= 2)
+                {
+                    if (variable_instance_exists(id, "coop_has_net") && coop_has_net)
+                    {
+                        Hp[1] = 0;
+                        scrEnemyDie();
+                    }
+                    else
+                    {
+                        scrCoopSilentRemoveClearedEnemy(id);
+                    }
+                }
+            }
+        }
+        with (objSpom)
+        {
+            if (scrCoopEnemyGetSyncKind(id) > 0 && variable_instance_exists(id, "coop_missing_snaps"))
+            {
+                if (coop_missing_snaps >= 2)
+                {
+                    if (variable_instance_exists(id, "coop_has_net") && coop_has_net)
+                    {
+                        Hp[1] = 0;
+                        scrEnemyDie();
+                    }
+                    else
+                    {
+                        scrCoopSilentRemoveClearedEnemy(id);
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+function scrCoopPuppetStepEnemy()
+{
+    if (!variable_instance_exists(id, "coop_has_net") || !coop_has_net)
+    {
+        wspeed = 0;
+        vsp = 0;
+        hspeed = 0;
+        vspeed = 0;
+        speed = 0;
+        return 0;
+    }
+
+    var kind = scrCoopEnemyGetSyncKind(id);
+    if (kind == 6)
+    {
+        dir = coop_net_dir;
+        down = lerp(down, coop_net_p1, 0.45);
+        downx = xstart + lengthdir_x(down, image_angle - 90);
+        downy = ystart + lengthdir_y(down, image_angle - 90);
+        x = downx;
+        y = downy;
+        face_img = clamp(round(coop_net_p2), 0, 2);
+        var want_atk = (coop_net_flags & 1) ? 1 : 0;
+        if (want_atk && sprite_index != sprWorm1Atk)
+        {
+            sprite_index = sprWorm1Atk;
+            atk = 1;
+            img = 0;
+            alarmSet(0, 2);
+        }
+        else if (!want_atk && sprite_index != sprWorm1Idle)
+        {
+            sprite_index = sprWorm1Idle;
+            atk = 0;
+            img = 0;
+            alarmSet(0, 12);
+        }
+        return 1;
+    }
+
+    var pred_x = coop_net_x + (coop_net_vx * 0.4);
+    var pred_y = coop_net_y + (coop_net_vy * 0.4);
+    var dist = point_distance(x, y, pred_x, pred_y);
+    if (dist > 160)
+    {
+        x = coop_net_x;
+        y = coop_net_y;
+    }
+    else if (dist > 0.35)
+    {
+        var blend_t = clamp(0.36 * global.DELTA, 0.15, 0.75);
+        x = lerp(x, pred_x, blend_t);
+        y = lerp(y, pred_y, blend_t);
+    }
+    else
+    {
+        x = pred_x;
+        y = pred_y;
+    }
+
+    if (kind == 1)
+    {
+        dir = coop_net_dir;
+        wspeed = coop_net_vx;
+        vsp = coop_net_vy;
+        free = (coop_net_flags & 1) ? 1 : 0;
+        violent = (coop_net_flags & 2) ? true : false;
+        eating = (coop_net_flags & 4) ? true : false;
+        duck = (coop_net_flags & 8) ? 1 : 0;
+        hat = round(coop_net_p2);
+        var r_mv = coop_net_p1;
+        if (r_mv == 3 || r_mv == 3.5)
+        {
+            r_mv = 3.1;
+        }
+        move = r_mv;
+        TABLETARGET = -1;
+        if (!instance_exists(TARGET))
+        {
+            TARGET = instance_exists(objBobo) ? objBobo.id : id;
+        }
+        scrFnakkerAnimations();
+        scrNPCbasicStepWepSwap();
+    }
+    else if (kind == 2)
+    {
+        dir = coop_net_dir;
+        wspeed = coop_net_vx;
+        vsp = coop_net_vy;
+        free = (coop_net_flags & 1) ? 1 : 0;
+        angry = (coop_net_flags & 2) ? 1 : 0;
+        RUN = (coop_net_flags & 4) ? true : false;
+        move = coop_net_p1;
+        head = round(coop_net_p2);
+        scrBlioneAnimations();
+    }
+    else if (kind == 3)
+    {
+        dir = coop_net_dir;
+        wspeed = 0;
+        vsp = 0;
+        hspeed = 0;
+        vspeed = 0;
+        yscale = coop_net_p1;
+        angle = coop_net_p2;
+        image_angle = coop_net_p2;
+        if (object_index == objWaterKnijp)
+        {
+            sprite_index = (coop_net_flags & 1) ? sprKnijpSuckRadio : sprKnijp;
+        }
+    }
+    else if (kind == 4)
+    {
+        dir = coop_net_dir;
+        wspeed = coop_net_vx;
+        if (object_index == objKregp)
+        {
+            ani = coop_net_p2;
+            img[3] += global.DELTA * (0.15 + (0.3 * abs(wspeed)));
+            if (img[3] > 6.4)
+            {
+                img[3] = 0;
+            }
+        }
+        else if (object_index == objBulga)
+        {
+            shake = coop_net_p1;
+            angle = lengthdir_x(5, x * 28);
+            angle2 = lengthdir_x(-5, 50 + (x * 28));
+        }
+        else
+        {
+            angle = lengthdir_x(20, x * 28);
+            angle2 = lengthdir_x(-30, 50 + (x * 28));
+        }
+    }
+    else if (kind == 5)
+    {
+        hspeed = 0;
+        vspeed = 0;
+        speed = 0;
+        if (object_index == objKnefWater)
+        {
+            dir = coop_net_dir;
+            image_angle = coop_net_p1;
+            ani = coop_net_p2;
+        }
+        else if (object_index == objMuilkruip)
+        {
+            spd = 0;
+            angle = coop_net_p1;
+            ani = coop_net_p2;
+        }
+        else if (object_index == objOldTwnKneft1)
+        {
+            dir = coop_net_dir;
+            wspeed = coop_net_vx;
+            myAngle = coop_net_p1;
+            var packed_otk = round(coop_net_p2);
+            mouthImg = packed_otk mod 10;
+            eyeImg = packed_otk div 10;
+        }
+        else if (object_index == objWaterKneft)
+        {
+            ani += 5;
+            if (ani >= 360) { ani -= 360; }
+            UD = lengthdir_x(3, ani);
+            ang = coop_net_p1;
+            var packed_wk = round(coop_net_p2);
+            mouthImg = packed_wk mod 10;
+            img = packed_wk div 10;
+        }
+    }
+    else if (kind == 7)
+    {
+        dir = coop_net_dir;
+        hspeed = 0;
+        vspeed = 0;
+        speed = 0;
+        face_ind = round(coop_net_p2);
+    }
+    else if (kind == 8)
+    {
+        hspeed = 0;
+        vspeed = 0;
+        speed = 0;
+        hsp = 0;
+        vsp = coop_net_vy;
+        ani += 4;
+        eyeAlpha = 1;
+        FLOAT = coop_net_p1;
+        brkIMG = round(coop_net_p2);
+    }
+    return 1;
+}
+
+function scrCoopSendEnemyProj(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
+    {
+        return 0;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0 || scrCoopSameRoomCount() <= 0 || !scrCoopAmIRoomAuthority(my_rm))
+    {
+        return 0;
+    }
+    var obj_idx = arg0;
+    var px = arg1;
+    var py = arg2;
+    var vx = arg3;
+    var vy = arg4;
+    var grav = arg5;
+    var spr = clamp(round(arg6), 0, 65000);
+    var ang_plus = arg7;
+
+    with (objCoopManager)
+    {
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 31);
+        buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+        buffer_write(tx_buf, buffer_s16, my_rm);
+        buffer_write(tx_buf, buffer_u16, obj_idx);
+        buffer_write(tx_buf, buffer_f32, px);
+        buffer_write(tx_buf, buffer_f32, py);
+        buffer_write(tx_buf, buffer_f32, vx);
+        buffer_write(tx_buf, buffer_f32, vy);
+        buffer_write(tx_buf, buffer_f32, grav);
+        buffer_write(tx_buf, buffer_u16, spr);
+        buffer_write(tx_buf, buffer_f32, ang_plus);
+        var sz = buffer_tell(tx_buf);
+
+        if (global.coop_mode == 1)
+        {
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
+                {
+                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
+        {
+            network_send_packet(tcp_client, tx_buf, sz);
+        }
+    }
+    return 1;
+}
+
+function scrCoopHandleEnemyProjPacket(arg0, arg1)
+{
+    var buf = arg0;
+    var bsize = arg1;
+
+    var s_pid = buffer_read(buf, buffer_u8);
+    var rm_id = buffer_read(buf, buffer_s16);
+    var obj_idx = buffer_read(buf, buffer_u16);
+    var px = buffer_read(buf, buffer_f32);
+    var py = buffer_read(buf, buffer_f32);
+    var vx = buffer_read(buf, buffer_f32);
+    var vy = buffer_read(buf, buffer_f32);
+    var grav = buffer_read(buf, buffer_f32);
+    var spr = buffer_read(buf, buffer_u16);
+    var ang_plus = buffer_read(buf, buffer_f32);
+
+    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1)
+    {
+        scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
+    }
+    if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    if (scrCoopGetRoomAuthorityPid(rm_id) != s_pid)
+    {
+        return 0;
+    }
+
+    var rk = instance_create(px, py, obj_idx);
+    if (instance_exists(rk))
+    {
+        rk.coop_is_remote = true;
+        rk.alarm[0] = -1;
+        if (obj_idx == objFnakiantRock)
+        {
+            rk.hsp = vx * 0.7;
+            rk.vsp = vy;
+            rk.grav = grav;
+            rk.hspeed = 0;
+            rk.vspeed = 0;
+            rk.gravity = 0;
+        }
+        else
+        {
+            rk.hspeed = vx;
+            rk.vspeed = vy;
+            rk.gravity = grav;
+            rk.sprite_index = spr;
+            rk.AngPlus = ang_plus;
+        }
+    }
+    return 1;
+}

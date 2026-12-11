@@ -1,0 +1,137 @@
+if (global.coop_suppress_pause > 0)
+{
+    global.coop_suppress_pause -= 1;
+}
+
+if (instance_exists(objTitleScreen) && instance_exists(objIntroLogo2))
+{
+    if (objTitleScreen.SCENESTOSHOW > 1)
+    {
+        var any_title_ui = instance_number(parChoiceWindow) + instance_number(objOptionsDE) + instance_number(objOptionsDE_binding) + instance_number(objCoopMenu) + instance_number(objBossModeTitleScreenIntro) + instance_number(objDSloadgame) + instance_number(objCredits1);
+        if (any_title_ui == 0)
+        {
+            debug_hb += 1;
+            if (debug_hb > 15)
+            {
+                debug_hb = 0;
+                instance_create(0, 0, objMenuWindow);
+                objIntroLogo2.Open = true;
+                scrCoopLog("[Watchdog] Restored missing objMenuWindow on TitleScreen.");
+            }
+        }
+        else
+        {
+            debug_hb = 0;
+        }
+    }
+}
+
+if ((window_has_focus() || global.coop_mode == 0) && keyboard_check_pressed(vk_f8) && room != rm_startgame)
+{
+    if (instance_exists(objCoopMenu))
+    {
+        with (objCoopMenu)
+        {
+            if (edit_field != -1)
+            {
+                scrCoopCommitEditField();
+            }
+            scrSound(1);
+            instance_destroy();
+        }
+        if (instance_exists(objPause))
+        {
+            with (objPause)
+            {
+                if (variable_instance_exists(id, "coop_live_pause") && coop_live_pause)
+                {
+                    ResumeGame = true;
+                }
+            }
+        }
+    }
+    else
+    {
+        if (instance_exists(objMenuWindow))
+        {
+            with (objMenuWindow)
+            {
+                instance_destroy();
+            }
+            if (instance_exists(objIntroLogo2))
+            {
+                objIntroLogo2.Close = true;
+            }
+        }
+        if (instance_exists(objPauseGameWindow))
+        {
+            with (objPauseGameWindow)
+            {
+                M = -1;
+            }
+        }
+        instance_create_depth(0.5 * global.view_width, 0.5 * global.view_height, -1500, objCoopMenu);
+    }
+}
+
+if (global.coop_mode == 2)
+{
+    if (client_connecting)
+    {
+        connect_timer -= 1;
+        if (connect_timer <= 0)
+        {
+            scrCoopDisconnect(scrCoopText("直连超时, 请检查房主 IP:Port 与防火墙", "Connect timeout! Check IP:Port & firewall"));
+        }
+    }
+    else if (client_tcp_connected)
+    {
+        udp_rx_watchdog += 1;
+        if (udp_rx_watchdog > 120)
+        {
+            client_udp_ready = false;
+        }
+    }
+}
+
+if (global.coop_mode != 0)
+{
+    scrCoopUpdateDownedAndRevive();
+
+    boss_sync_tick += 1;
+    if (boss_sync_tick >= 20)
+    {
+        boss_sync_tick = 0;
+        scrCoopUpdateDynamicBossScaling();
+    }
+
+    ping_tick += 1;
+    if (ping_tick >= 120)
+    {
+        ping_tick = 0;
+        if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
+        {
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 5);
+            buffer_write(tx_buf, buffer_u32, current_time);
+            network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+        }
+        else if (global.coop_mode == 1)
+        {
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 5);
+            buffer_write(tx_buf, buffer_u32, current_time);
+            var sz = buffer_tell(tx_buf);
+            for (var i = 2; i <= 4; i += 1)
+            {
+                if (slot_active[i] && slot_tcp_sock[i] >= 0)
+                {
+                    network_send_packet(slot_tcp_sock[i], tx_buf, sz);
+                }
+            }
+            scrCoopBroadcastRoster();
+        }
+    }
+}

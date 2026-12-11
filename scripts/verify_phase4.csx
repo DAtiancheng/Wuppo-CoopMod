@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using System.Linq;
+using UndertaleModLib;
+using UndertaleModLib.Models;
+using UndertaleModLib.Decompiler;
+
+EnsureDataLoaded();
+
+GlobalDecompileContext globalCtx = new(Data);
+var settings = Data.ToolInfo.DecompilerSettings;
+
+string[] checkObjects = { "objCoopManager", "objCoopMenu", "obj_remote_wum", "obj_coop_atk_dummy" };
+foreach (var oname in checkObjects)
+{
+    var obj = Data.GameObjects.ByName(oname);
+    if (obj is null) throw new Exception("Missing object: " + oname);
+    int totalEvents = obj.Events.Sum(evList => evList.Count);
+    string parentName = obj.ParentId?.Name?.Content ?? "none";
+    Console.WriteLine($"[Verify-P4] Object {oname} (ID={Data.GameObjects.IndexOf(obj)}, Persist={obj.Persistent}, Vis={obj.Visible}, Parent={parentName}, Spr={obj.Sprite?.Name?.Content ?? "none"}) -> {totalEvents} events");
+}
+
+string[] checkCodes = {
+    "gml_GlobalScript_scrCoopCore",
+    "gml_GlobalScript_scrCoopMenuDraw",
+    "gml_GlobalScript_scrCoopCombat",
+    "gml_GlobalScript_scrCoopEnemies",
+    "gml_GlobalScript_scrCoopBossSync",
+    "gml_GlobalScript_scrBoboDraw",
+    "gml_GlobalScript_scrBossInitialize",
+    "gml_GlobalScript_scrBosskill",
+    "gml_GlobalScript_scrAddItemToInventory",
+    "gml_GlobalScript_scrLoadGame2",
+    "gml_GlobalScript_scrRestartToTitleScreen",
+    "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
+    "gml_GlobalScript_scrBoboDead",
+    "gml_Object_objBobo_Other_1",
+    "gml_Object_objCamera_Step_2",
+    "gml_Object_objBossCameraMini_Step_0",
+    "gml_Object_objPause_Create_0",
+    "gml_Object_objPause_Step_0",
+    "gml_Object_objPause_Alarm_0",
+    "gml_Object_objPause_Draw_0",
+    "gml_Object_objDSloadgame_Alarm_0",
+    "gml_Object_objFishyboss_Create_0",
+    "gml_Object_objFishyboss_Step_0",
+    "gml_Object_objFishyboss_Alarm_0",
+    "gml_Object_objFishyboss_Alarm_1",
+    "gml_Object_objFishyboss_Alarm_2",
+    "gml_Object_objWehaPickup_Collision_parPlayer",
+    "gml_Object_objDustbossatk2_Create_0",
+    "gml_Object_objBlendbjick_Step_0",
+    "gml_Object_objDustboss_Step_0",
+    "gml_Object_objKingCone_Step_0",
+    "gml_Object_objTLWF_Step_0",
+    "gml_Object_objChefnaquer_Step_0",
+    "gml_Object_objFnakker1_Step_0",
+    "gml_Object_objFnakker1_Alarm_0",
+    "gml_Object_objBlione1_Step_0",
+    "gml_Object_objBlione1_Alarm_0",
+    "gml_Object_objKnijp_Step_0",
+    "gml_Object_objKnef_Step_0",
+    "gml_Object_objKregp_Step_0",
+    "gml_Object_objBulga_Step_0",
+    "gml_Object_objMuilkruip_Step_0",
+    "gml_Object_objOldTwnKneft1_Step_0",
+    "gml_Object_objWaterKneft_Step_0",
+    "gml_Object_objWorm1_Step_0",
+    "gml_Object_objSpom_Step_0",
+    "gml_Object_objVerminCreator_Alarm_0",
+    "gml_Object_objFnakRock_Alarm_0"
+};
+
+string verifyDir = @"c:\Antigravity\Wuppo-CoopMod\decompiled\verified_phase4";
+Directory.CreateDirectory(verifyDir);
+
+foreach (var cn in checkCodes)
+{
+    var code = Data.Code.ByName(cn);
+    if (code is null) throw new Exception("Missing code: " + cn);
+    string gml = new Underanalyzer.Decompiler.DecompileContext(globalCtx, code, settings).DecompileToString();
+    File.WriteAllText(Path.Combine(verifyDir, cn + ".gml"), gml);
+    Console.WriteLine($"[Verify-P4] Decompiled {cn} OK ({gml.Length} chars)");
+}
+Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

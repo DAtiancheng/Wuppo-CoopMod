@@ -1,0 +1,1718 @@
+function scrCoopLog(arg0)
+{
+    var f = file_text_open_append("coop_debug.log");
+    if (f >= 0)
+    {
+        var rname = "unknown";
+        if (room >= 0 && room_exists(room))
+        {
+            rname = room_get_name(room);
+        }
+        file_text_write_string(f, "[t=" + string(current_time) + "ms rm=" + string(room) + "(" + rname + ")] " + string(arg0));
+        file_text_writeln(f);
+        file_text_close(f);
+    }
+}
+
+function scrCoopOnException(arg0)
+{
+    var ex = arg0;
+    var msg = "[UNHANDLED_EXCEPTION] ";
+    if (is_struct(ex))
+    {
+        if (variable_struct_exists(ex, "message")) { msg += "msg=" + string(ex.message) + " | "; }
+        if (variable_struct_exists(ex, "script")) { msg += "script=" + string(ex.script) + " | "; }
+        if (variable_struct_exists(ex, "line")) { msg += "line=" + string(ex.line) + " | "; }
+        if (variable_struct_exists(ex, "longMessage")) { msg += "long=" + string(ex.longMessage) + " | "; }
+        if (variable_struct_exists(ex, "stacktrace")) { msg += "stack=" + string(ex.stacktrace); }
+    }
+    else
+    {
+        msg += string(ex);
+    }
+    scrCoopLog(msg);
+    return 0;
+}
+
+function scrCoopBootLogInit()
+{
+    var f = file_text_open_write("coop_debug.log");
+    if (f >= 0)
+    {
+        file_text_write_string(f, "=== Wuppo Coop Debug Log Started ===");
+        file_text_writeln(f);
+        file_text_write_string(f, "working_directory=" + string(working_directory) + " | program_directory=" + string(program_directory));
+        file_text_writeln(f);
+        file_text_close(f);
+    }
+    gml_release_mode(false);
+    exception_unhandled_handler(scrCoopOnException);
+}
+
+function scrCoopIsChinese()
+{
+    if (variable_global_exists("language"))
+    {
+        if (global.language == "CHI" || global.language == "CHIwg" || global.language == "TRA")
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+function scrCoopZeroUnfocusedInput()
+{
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && !window_has_focus())
+    {
+        global.pressL = false;
+        global.pressR = false;
+        global.pressU = false;
+        global.pressD = false;
+        global.holdL = false;
+        global.holdR = false;
+        global.holdU = false;
+        global.holdD = false;
+        global.pressJump = false;
+        global.holdJump = false;
+        global.CursorClick = false;
+        global.CursorHold = false;
+        global.CursorRelease = false;
+        global.TalkTrigger = false;
+        global.TalkTriggerHold = false;
+        global.ActionWhistle = false;
+        global.ActionWhistleHold = false;
+        global.pressMenu = false;
+        global.pressPause = false;
+        global.pressCancelMenu = false;
+        global.menu_up = false;
+        global.menu_down = false;
+        global.menu_left = false;
+        global.menu_right = false;
+        global.menu_up_hold = false;
+        global.menu_down_hold = false;
+        global.menu_left_hold = false;
+        global.menu_right_hold = false;
+        global.menu_select = false;
+        global.menu_select_hold = false;
+    }
+}
+
+function scrCoopText(arg0, arg1)
+{
+    if (scrCoopIsChinese())
+    {
+        return arg0;
+    }
+    return arg1;
+}
+
+function scrCoopLabel()
+{
+    return scrCoopText("在线联机", "Online Co-op");
+}
+
+function scrCoopDrawText(arg0, arg1, arg2, arg3, arg4, arg5)
+{
+    var tx = arg0;
+    var ty = arg1;
+    var tstr = string(arg2);
+    var thalign = arg3;
+    var tcol = arg4;
+    var tscale = arg5;
+    var is_small = 0;
+    if (tscale < 0.85)
+    {
+        is_small = 1;
+    }
+    draw_set_halign(thalign);
+    draw_set_valign(fa_top);
+    draw_set_kolor_optimalised(tcol);
+    draw_set_alpha_optimalised(1);
+    if (is_small)
+    {
+        draw_set_font(global.font_small_n_white);
+    }
+    else
+    {
+        draw_set_font(global.font_main_n_white);
+    }
+    if (scrUTR_available())
+    {
+        draw_text_utr(tx, ty, tstr, thalign, fa_top, tcol, is_small);
+        if (instance_exists(objLightNshader))
+        {
+            if (objLightNshader.utr_list_length >= 0)
+            {
+                objLightNshader.utr_scaleMultiplier[objLightNshader.utr_list_length] = tscale;
+            }
+        }
+    }
+    else
+    {
+        draw_text(tx, ty, string_hash_to_newline(tstr));
+    }
+    draw_set_halign(fa_left);
+    draw_set_valign(fa_top);
+    draw_set_kolor_optimalised(16777215);
+}
+
+function scrCoopGetColorValue(arg0)
+{
+    switch (arg0)
+    {
+        case 1:
+            return make_colour_rgb(105, 215, 255);
+        case 2:
+            return make_colour_rgb(255, 145, 195);
+        case 3:
+            return make_colour_rgb(125, 245, 175);
+        case 4:
+            return make_colour_rgb(255, 240, 110);
+        case 5:
+            return make_colour_rgb(195, 155, 255);
+        case 6:
+            return make_colour_rgb(255, 160, 105);
+        default:
+            return 16777215;
+    }
+}
+
+function scrCoopGetColorName(arg0)
+{
+    switch (arg0)
+    {
+        case 1:
+            return scrCoopText("天蓝", "Sky Blue");
+        case 2:
+            return scrCoopText("樱粉", "Sakura Pink");
+        case 3:
+            return scrCoopText("薄荷绿", "Mint Green");
+        case 4:
+            return scrCoopText("柠檬黄", "Lemon");
+        case 5:
+            return scrCoopText("薰衣草紫", "Lavender");
+        case 6:
+            return scrCoopText("珊瑚橙", "Coral");
+        default:
+            return scrCoopText("原版默认", "Default");
+    }
+}
+
+function scrCoopGetBossScaleName(arg0)
+{
+    switch (arg0)
+    {
+        case 0:
+            return scrCoopText("关闭 (1.0x)", "Off (1.0x)");
+        case 2:
+            return scrCoopText("高难 (+100%/人)", "Hard (+100%/P)");
+        default:
+            return scrCoopText("标准 (+50%/人)", "Auto (+50%/P)");
+    }
+}
+
+function scrCoopConfigPath()
+{
+    if (!directory_exists(working_directory + "savedata"))
+    {
+        directory_create(working_directory + "savedata");
+    }
+    return working_directory + "savedata\\coop_config.ini";
+}
+
+function scrCoopLoadConfig()
+{
+    global.coop_nickname = "Wum";
+    global.coop_host_port = 25777;
+    global.coop_join_addr = "127.0.0.1:25777";
+    global.coop_color_idx = 0;
+    global.coop_boss_scale_mode = 1;
+
+    var cfg = scrCoopConfigPath();
+    if (!file_exists(cfg))
+    {
+        var alt_cfg = program_directory + "coop_config.ini";
+        if (file_exists(alt_cfg))
+        {
+            cfg = alt_cfg;
+        }
+    }
+    if (file_exists(cfg))
+    {
+        ini_open(cfg);
+        global.coop_nickname = ini_read_string("coop", "nickname", "Wum");
+        global.coop_host_port = round(real(ini_read_real("coop", "host_port", 25777)));
+        global.coop_join_addr = ini_read_string("coop", "join_address", "127.0.0.1:25777");
+        global.coop_color_idx = clamp(round(real(ini_read_real("coop", "color_index", 0))), 0, 6);
+        global.coop_boss_scale_mode = clamp(round(real(ini_read_real("coop", "boss_hp_scale", 1))), 0, 2);
+        ini_close();
+    }
+    if (string_length(global.coop_nickname) <= 0)
+    {
+        global.coop_nickname = "Wum";
+    }
+    if (string_length(global.coop_nickname) > 14)
+    {
+        global.coop_nickname = string_copy(global.coop_nickname, 1, 14);
+    }
+    if (global.coop_host_port < 1024 || global.coop_host_port > 65530)
+    {
+        global.coop_host_port = 25777;
+    }
+    if (string_length(global.coop_join_addr) <= 0)
+    {
+        global.coop_join_addr = "127.0.0.1:" + string(global.coop_host_port);
+    }
+}
+
+function scrCoopSaveConfig()
+{
+    var cfg = scrCoopConfigPath();
+    ini_open(cfg);
+    ini_write_string("coop", "nickname", global.coop_nickname);
+    ini_write_real("coop", "host_port", global.coop_host_port);
+    ini_write_string("coop", "join_address", global.coop_join_addr);
+    ini_write_real("coop", "color_index", global.coop_color_idx);
+    ini_write_real("coop", "boss_hp_scale", global.coop_boss_scale_mode);
+    ini_close();
+}
+
+function scrCoopIsInTitleScreen()
+{
+    if (room == rm_startgame)
+    {
+        return true;
+    }
+    if (instance_exists(objTitleScreen) || instance_exists(objBossModeTitleScreenIntro))
+    {
+        return true;
+    }
+    return false;
+}
+
+function scrCoopIsGameFrozenByPause()
+{
+    if (room == rm_pause)
+    {
+        return true;
+    }
+    if (instance_exists(objPause))
+    {
+        if (!variable_instance_exists(objPause, "coop_live_pause") || !objPause.coop_live_pause)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+function scrCoopGetActualRoom()
+{
+    if (scrCoopIsInTitleScreen())
+    {
+        return -1;
+    }
+    if (room == rm_pause)
+    {
+        if (instance_exists(objPause))
+        {
+            return objPause.PREV_ROOM;
+        }
+        return global.coop_last_world_room;
+    }
+    global.coop_last_world_room = room;
+    return room;
+}
+
+function scrCoopRoomLabel(arg0)
+{
+    if (arg0 < 0)
+    {
+        return scrCoopText("主菜单", "Title");
+    }
+    if (room_exists(arg0))
+    {
+        return room_get_name(arg0);
+    }
+    return "rm#" + string(arg0);
+}
+
+function scrCoopEnsureAvatar(arg0)
+{
+    var pid = arg0;
+    if (pid <= 0 || pid > 4 || pid == global.coop_local_pid)
+    {
+        return noone;
+    }
+    with (objCoopManager)
+    {
+        var cur_av = slot_avatar[pid];
+        if (cur_av != noone && cur_av > 0 && instance_exists(cur_av))
+        {
+            return cur_av;
+        }
+        var av = instance_create_depth(-9999, -9999, 1, obj_remote_wum);
+        av.remote_pid = pid;
+        slot_avatar[pid] = av;
+        return av;
+    }
+    return noone;
+}
+
+function scrCoopClearSlot(arg0)
+{
+    var pid = arg0;
+    with (objCoopManager)
+    {
+        if (slot_tcp_sock[pid] >= 0)
+        {
+            network_destroy(slot_tcp_sock[pid]);
+            slot_tcp_sock[pid] = -1;
+        }
+        var cur_av = slot_avatar[pid];
+        if (cur_av != noone && cur_av > 0 && instance_exists(cur_av))
+        {
+            with (cur_av)
+            {
+                instance_destroy();
+            }
+        }
+        slot_avatar[pid] = noone;
+        slot_active[pid] = false;
+        slot_name[pid] = "P" + string(pid);
+        slot_color_idx[pid] = 0;
+        slot_room[pid] = -1;
+        slot_room_seq[pid] = 0;
+        enemy_rx_seq[pid] = 0;
+        boss_rx_seq[pid] = 0;
+        slot_dead[pid] = false;
+        slot_ping[pid] = 0;
+        slot_udp_ip[pid] = "";
+        slot_udp_port[pid] = -1;
+        slot_token[pid] = 0;
+        slot_last_seq[pid] = 0;
+        slot_last_seen[pid] = current_time;
+    }
+}
+
+function scrCoopOnlineCount()
+{
+    var cnt = 0;
+    with (objCoopManager)
+    {
+        for (var i = 1; i <= 4; i += 1)
+        {
+            if (slot_active[i])
+            {
+                cnt += 1;
+            }
+        }
+    }
+    return cnt;
+}
+
+function scrCoopSameRoomCount()
+{
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0)
+    {
+        return 0;
+    }
+    var cnt = 0;
+    with (objCoopManager)
+    {
+        for (var i = 1; i <= 4; i += 1)
+        {
+            if (slot_active[i] && i != global.coop_local_pid)
+            {
+                if (slot_room[i] == my_rm)
+                {
+                    cnt += 1;
+                }
+            }
+        }
+    }
+    return cnt;
+}
+
+function scrCoopDisconnect(arg0)
+{
+    var msg = string(arg0);
+    with (objCoopManager)
+    {
+        if (global.coop_mode == 1)
+        {
+            for (var i = 2; i <= 4; i += 1)
+            {
+                if (slot_active[i] && slot_tcp_sock[i] >= 0)
+                {
+                    buffer_seek(tx_buf, buffer_seek_start, 0);
+                    buffer_write(tx_buf, buffer_u16, 22352);
+                    buffer_write(tx_buf, buffer_u8, 7);
+                    buffer_write(tx_buf, buffer_u8, 1);
+                    network_send_packet(slot_tcp_sock[i], tx_buf, buffer_tell(tx_buf));
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && tcp_client >= 0 && client_tcp_connected)
+        {
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 7);
+            buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+            network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+        }
+
+        for (var i = 1; i <= 4; i += 1)
+        {
+            scrCoopClearSlot(i);
+        }
+        if (tcp_server >= 0)
+        {
+            network_destroy(tcp_server);
+            tcp_server = -1;
+        }
+        if (tcp_client >= 0)
+        {
+            network_destroy(tcp_client);
+            tcp_client = -1;
+        }
+        if (udp_sock >= 0)
+        {
+            network_destroy(udp_sock);
+            udp_sock = -1;
+        }
+        global.coop_mode = 0;
+        global.coop_local_pid = 0;
+        if (variable_global_exists("coop_downed") && global.coop_downed)
+        {
+            scrCoopReviveLocalPlayer(0.5, false);
+        }
+        global.coop_downed = false;
+        global.coop_wiping = false;
+        client_connecting = false;
+        client_tcp_connected = false;
+        client_udp_ready = false;
+        if (string_length(msg) > 0)
+        {
+            global.coop_status_msg = msg;
+        }
+        else
+        {
+            global.coop_status_msg = scrCoopText("已断开联机", "Disconnected");
+        }
+    }
+}
+
+function scrCoopHostUpdateSlotRoom(arg0, arg1)
+{
+    var pid = arg0;
+    var new_rm = arg1;
+    var changed = false;
+    with (objCoopManager)
+    {
+        if (pid >= 1 && pid <= 4)
+        {
+            if (slot_room[pid] != new_rm || (new_rm >= 0 && slot_room_seq[pid] <= 0))
+            {
+                slot_room[pid] = new_rm;
+                if (new_rm >= 0)
+                {
+                    host_room_enter_counter += 1;
+                    slot_room_seq[pid] = host_room_enter_counter;
+                }
+                else
+                {
+                    slot_room_seq[pid] = 0;
+                }
+                changed = true;
+            }
+        }
+    }
+    return changed;
+}
+
+function scrCoopBroadcastRoster()
+{
+    with (objCoopManager)
+    {
+        if (global.coop_mode != 1)
+        {
+            exit;
+        }
+        slot_active[1] = true;
+        slot_name[1] = global.coop_nickname;
+        slot_color_idx[1] = global.coop_color_idx;
+        scrCoopHostUpdateSlotRoom(1, scrCoopGetActualRoom());
+        slot_ping[1] = 0;
+
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 3);
+        buffer_write(tx_buf, buffer_u8, global.coop_boss_scale_mode);
+        for (var i = 1; i <= 4; i += 1)
+        {
+            buffer_write(tx_buf, buffer_u8, slot_active[i] ? 1 : 0);
+            if (slot_active[i])
+            {
+                buffer_write(tx_buf, buffer_string, slot_name[i]);
+                buffer_write(tx_buf, buffer_u8, slot_color_idx[i]);
+                buffer_write(tx_buf, buffer_s16, slot_room[i]);
+                buffer_write(tx_buf, buffer_u16, clamp(slot_ping[i], 0, 9999));
+                buffer_write(tx_buf, buffer_u32, slot_room_seq[i]);
+            }
+        }
+        var sz = buffer_tell(tx_buf);
+        for (var i = 2; i <= 4; i += 1)
+        {
+            if (slot_active[i] && slot_tcp_sock[i] >= 0)
+            {
+                network_send_packet(slot_tcp_sock[i], tx_buf, sz);
+            }
+        }
+    }
+}
+
+function scrCoopStartHost()
+{
+    if (!instance_exists(objCoopManager))
+    {
+        instance_create_depth(0, 0, -1000, objCoopManager);
+    }
+    scrCoopSaveConfig();
+    scrCoopDisconnect("");
+    with (objCoopManager)
+    {
+        var port = global.coop_host_port;
+        tcp_server = network_create_server(network_socket_tcp, port, 8);
+        if (tcp_server < 0)
+        {
+            scrCoopLog("[Host] Failed to bind TCP port " + string(port));
+            scrCoopDisconnect(scrCoopText("创建失败: TCP 端口 " + string(port) + " 被占用!", "Host failed: TCP port " + string(port) + " busy!"));
+            exit;
+        }
+        udp_sock = network_create_socket_ext(network_socket_udp, port);
+        if (udp_sock < 0)
+        {
+            scrCoopLog("[Host] Failed to bind UDP port " + string(port));
+            scrCoopDisconnect(scrCoopText("创建失败: UDP 端口 " + string(port) + " 被占用!", "Host failed: UDP port " + string(port) + " busy!"));
+            exit;
+        }
+        global.coop_mode = 1;
+        global.coop_local_pid = 1;
+        host_room_enter_counter = 1;
+        slot_active[1] = true;
+        slot_name[1] = global.coop_nickname;
+        slot_color_idx[1] = global.coop_color_idx;
+        slot_room[1] = -1;
+        slot_room_seq[1] = 0;
+        scrCoopHostUpdateSlotRoom(1, scrCoopGetActualRoom());
+        slot_ping[1] = 0;
+        local_seq = 1;
+        global.coop_status_msg = scrCoopText("房主监听中 :" + string(port) + " · 等待队友加入", "Hosting on :" + string(port) + " - Waiting");
+        scrCoopLog("[Host] Hosting started on port " + string(port) + " tcp=" + string(tcp_server) + " udp=" + string(udp_sock));
+    }
+    if (instance_exists(objPause))
+    {
+        with (objPause)
+        {
+            if (!variable_instance_exists(id, "coop_live_pause") || !coop_live_pause)
+            {
+                ResumeGame = true;
+            }
+        }
+    }
+}
+
+function scrCoopIsValidHostAddress(arg0)
+{
+    var s = string(arg0);
+    var slen = string_length(s);
+    if (slen <= 0 || slen > 64)
+    {
+        return false;
+    }
+    var only_digits_dots = true;
+    var has_alnum = false;
+    for (var i = 1; i <= slen; i += 1)
+    {
+        var ch = string_char_at(s, i);
+        var c = ord(ch);
+        var is_num = (c >= 48 && c <= 57);
+        var is_let = ((c >= 65 && c <= 90) || (c >= 97 && c <= 122));
+        if (is_num || is_let)
+        {
+            has_alnum = true;
+        }
+        if (!is_num && ch != ".")
+        {
+            only_digits_dots = false;
+        }
+        if (!is_num && !is_let && ch != "." && ch != "-")
+        {
+            return false;
+        }
+    }
+    if (!has_alnum)
+    {
+        return false;
+    }
+    if (only_digits_dots)
+    {
+        var dots = 0;
+        var part = "";
+        for (var i = 1; i <= (slen + 1); i += 1)
+        {
+            var ch = (i <= slen) ? string_char_at(s, i) : ".";
+            if (ch == ".")
+            {
+                if (string_length(part) <= 0 || string_length(part) > 3)
+                {
+                    return false;
+                }
+                var oct = round(real(part));
+                if (oct < 0 || oct > 255)
+                {
+                    return false;
+                }
+                part = "";
+                if (i <= slen)
+                {
+                    dots += 1;
+                }
+            }
+            else
+            {
+                part += ch;
+            }
+        }
+        if (dots != 3)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+function scrCoopParseJoinAddr(arg0)
+{
+    var raw = string_replace_all(string(arg0), " ", "");
+    var colon = string_pos(":", raw);
+    var res;
+    if (colon > 1)
+    {
+        res[0] = string_copy(raw, 1, colon - 1);
+        var pstr = string_digits(string_copy(raw, colon + 1, string_length(raw) - colon));
+        if (string_length(pstr) > 0)
+        {
+            res[1] = clamp(round(real(pstr)), 1024, 65530);
+        }
+        else
+        {
+            res[1] = global.coop_host_port;
+        }
+    }
+    else
+    {
+        res[0] = raw;
+        res[1] = global.coop_host_port;
+    }
+    if (string_length(res[0]) <= 0)
+    {
+        res[0] = "127.0.0.1";
+    }
+    return res;
+}
+
+function scrCoopStartJoin()
+{
+    if (!instance_exists(objCoopManager))
+    {
+        instance_create_depth(0, 0, -1000, objCoopManager);
+    }
+    scrCoopSaveConfig();
+    scrCoopDisconnect("");
+    var parsed = scrCoopParseJoinAddr(global.coop_join_addr);
+    var tip = parsed[0];
+    var tport = parsed[1];
+    if (!scrCoopIsValidHostAddress(tip))
+    {
+        scrCoopDisconnect(scrCoopText("IP 地址格式错误: " + tip, "Invalid IP address: " + tip));
+        exit;
+    }
+    scrCoopLog("[Join] Connecting to " + tip + ":" + string(tport));
+
+    with (objCoopManager)
+    {
+        target_ip = tip;
+        target_port = tport;
+        network_set_config(network_config_connect_timeout, 2500);
+        network_set_config(network_config_use_non_blocking_socket, 1);
+        tcp_client = network_create_socket(network_socket_tcp);
+        if (tcp_client < 0)
+        {
+            scrCoopDisconnect(scrCoopText("创建客户端套接字失败!", "Failed to create TCP socket!"));
+            exit;
+        }
+        udp_sock = -1;
+        for (var offset = 1; offset <= 80; offset += 1)
+        {
+            var try_p = tport + offset;
+            if (try_p > 65530)
+            {
+                try_p = 24000 + offset;
+            }
+            udp_sock = network_create_socket_ext(network_socket_udp, try_p);
+            if (udp_sock >= 0)
+            {
+                local_udp_port = try_p;
+                break;
+            }
+        }
+        global.coop_mode = 2;
+        global.coop_local_pid = 0;
+        client_connecting = true;
+        client_tcp_connected = false;
+        client_udp_ready = false;
+        connect_timer = 300;
+        udp_rx_watchdog = 0;
+        local_seq = 1;
+        global.coop_status_msg = scrCoopText("正在直连 " + tip + ":" + string(tport) + " ...", "Connecting to " + tip + ":" + string(tport) + " ...");
+        var rc = network_connect_async(tcp_client, tip, tport);
+        if (rc < 0)
+        {
+            scrCoopDisconnect(scrCoopText("无法发起连接: " + tip + ":" + string(tport), "Connect error: " + tip + ":" + string(tport)));
+            exit;
+        }
+    }
+    if (instance_exists(objPause))
+    {
+        with (objPause)
+        {
+            if (!variable_instance_exists(id, "coop_live_pause") || !coop_live_pause)
+            {
+                ResumeGame = true;
+            }
+        }
+    }
+}
+
+function scrCoopSendClientHello()
+{
+    with (objCoopManager)
+    {
+        if (global.coop_mode != 2 || tcp_client < 0)
+        {
+            exit;
+        }
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 1);
+        buffer_write(tx_buf, buffer_u8, 1);
+        buffer_write(tx_buf, buffer_string, global.coop_nickname);
+        buffer_write(tx_buf, buffer_u8, global.coop_color_idx);
+        buffer_write(tx_buf, buffer_s16, scrCoopGetActualRoom());
+        network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+    }
+}
+
+function scrCoopSendRoomChange(arg0)
+{
+    var cur_rm = arg0;
+    with (objCoopManager)
+    {
+        if (global.coop_mode == 0 || global.coop_local_pid <= 0)
+        {
+            exit;
+        }
+        var bx = 0;
+        var by = 0;
+        if (instance_exists(objBobo))
+        {
+            bx = objBobo.x;
+            by = objBobo.y;
+        }
+        if (global.coop_mode == 1)
+        {
+            scrCoopHostUpdateSlotRoom(1, cur_rm);
+            scrCoopBroadcastRoster();
+        }
+        else if (global.coop_mode == 2 && tcp_client >= 0 && client_tcp_connected)
+        {
+            if (slot_room[global.coop_local_pid] != cur_rm)
+            {
+                slot_room[global.coop_local_pid] = cur_rm;
+                slot_room_seq[global.coop_local_pid] = 0;
+            }
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 4);
+            buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+            buffer_write(tx_buf, buffer_s16, cur_rm);
+            buffer_write(tx_buf, buffer_f32, bx);
+            buffer_write(tx_buf, buffer_f32, by);
+            network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+        }
+    }
+}
+
+function scrCoopWriteLocalBoboBlock(arg0)
+{
+    var b = arg0;
+    var cur_rm = scrCoopGetActualRoom();
+    buffer_write(b, buffer_s16, cur_rm);
+    if (!instance_exists(objBobo))
+    {
+        var _fb_x = instance_exists(objCoopManager) ? objCoopManager.last_local_x : 0;
+        var _fb_y = instance_exists(objCoopManager) ? objCoopManager.last_local_y : 0;
+        buffer_write(b, buffer_f32, _fb_x);
+        buffer_write(b, buffer_f32, _fb_y);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_s8, 1);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_u8, 0);
+        buffer_write(b, buffer_u16, 7);
+        buffer_write(b, buffer_u16, 176);
+        buffer_write(b, buffer_u32, 16777215);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_u32, 16777215);
+        buffer_write(b, buffer_u16, 1);
+        buffer_write(b, buffer_f32, 1);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_u8, 0);
+        return 0;
+    }
+
+    if (instance_exists(objCoopManager))
+    {
+        objCoopManager.last_local_x = objBobo.x;
+        objCoopManager.last_local_y = objBobo.y;
+    }
+    with (objBobo)
+    {
+        var flags = 0;
+        if (free) { flags = flags | 1; }
+        if (swimming) { flags = flags | 2; }
+        if (DEAD) { flags = flags | 4; }
+        if (IN_TUSSEN) { flags = flags | 8; }
+        if (alarm[5] > 0) { flags = flags | 16; }
+        if (gotGumgumgun) { flags = flags | 32; }
+        if (gotBazooka) { flags = flags | 64; }
+        if (gotUltrabucket) { flags = flags | 128; }
+
+        buffer_write(b, buffer_f32, x);
+        buffer_write(b, buffer_f32, y);
+        buffer_write(b, buffer_f32, wspeed);
+        buffer_write(b, buffer_f32, vsp);
+        buffer_write(b, buffer_s8, (dir < 0) ? -1 : 1);
+        buffer_write(b, buffer_f32, pd);
+        buffer_write(b, buffer_f32, move);
+        buffer_write(b, buffer_u8, flags);
+        buffer_write(b, buffer_u16, clamp(round(body), 0, 65000));
+        buffer_write(b, buffer_u16, clamp(round(face), 0, 65000));
+        buffer_write(b, buffer_u32, round(col[1]));
+        buffer_write(b, buffer_f32, bod_fat);
+        buffer_write(b, buffer_f32, bod_h);
+        buffer_write(b, buffer_f32, bod_faceh);
+        buffer_write(b, buffer_f32, img[1]);
+        buffer_write(b, buffer_f32, img[2]);
+        buffer_write(b, buffer_f32, img[3]);
+        buffer_write(b, buffer_f32, img[4]);
+        buffer_write(b, buffer_f32, ang[1]);
+        buffer_write(b, buffer_f32, ang[2]);
+        buffer_write(b, buffer_f32, ang[4]);
+        buffer_write(b, buffer_f32, UD[0]);
+        buffer_write(b, buffer_f32, UD[1]);
+        buffer_write(b, buffer_f32, UD[2]);
+        buffer_write(b, buffer_f32, UD[4]);
+        var _send_item_col = curItemCol;
+        if (curItem == 25 || curItem == 160)
+        {
+            if (global.betasnavel)
+            {
+                _send_item_col = make_color_rgb(20, 34, 233);
+            }
+            else if (global.denksnavelcolor > 0)
+            {
+                _send_item_col = global.denksnavelcolor;
+            }
+            else
+            {
+                _send_item_col = 255;
+            }
+        }
+        buffer_write(b, buffer_s16, round(curItem));
+        buffer_write(b, buffer_u32, round(_send_item_col));
+        buffer_write(b, buffer_u16, clamp(round(curItemQ), 0, 65000));
+        buffer_write(b, buffer_f32, wepscale);
+        buffer_write(b, buffer_f32, wepup);
+        buffer_write(b, buffer_f32, TspecialAnimation);
+        buffer_write(b, buffer_u8, clamp(round(global.powerup[1]), 0, 15));
+    }
+    return 1;
+}
+
+function scrCoopReadToAvatar(arg0, arg1)
+{
+    var b = arg0;
+    var pid = arg1;
+    var r_room = buffer_read(b, buffer_s16);
+    var r_x = buffer_read(b, buffer_f32);
+    var r_y = buffer_read(b, buffer_f32);
+    var r_wspeed = buffer_read(b, buffer_f32);
+    var r_vsp = buffer_read(b, buffer_f32);
+    var r_dir = buffer_read(b, buffer_s8);
+    var r_pd = buffer_read(b, buffer_f32);
+    var r_move = buffer_read(b, buffer_f32);
+    var r_flags = buffer_read(b, buffer_u8);
+    var r_body = buffer_read(b, buffer_u16);
+    var r_face = buffer_read(b, buffer_u16);
+    var r_col1 = buffer_read(b, buffer_u32);
+    var r_bod_fat = buffer_read(b, buffer_f32);
+    var r_bod_h = buffer_read(b, buffer_f32);
+    var r_bod_faceh = buffer_read(b, buffer_f32);
+    var r_img1 = buffer_read(b, buffer_f32);
+    var r_img2 = buffer_read(b, buffer_f32);
+    var r_img3 = buffer_read(b, buffer_f32);
+    var r_img4 = buffer_read(b, buffer_f32);
+    var r_ang1 = buffer_read(b, buffer_f32);
+    var r_ang2 = buffer_read(b, buffer_f32);
+    var r_ang4 = buffer_read(b, buffer_f32);
+    var r_ud0 = buffer_read(b, buffer_f32);
+    var r_ud1 = buffer_read(b, buffer_f32);
+    var r_ud2 = buffer_read(b, buffer_f32);
+    var r_ud4 = buffer_read(b, buffer_f32);
+    var r_curItem = buffer_read(b, buffer_s16);
+    var r_curItemCol = buffer_read(b, buffer_u32);
+    var r_curItemQ = buffer_read(b, buffer_u16);
+    var r_wepscale = buffer_read(b, buffer_f32);
+    var r_wepup = buffer_read(b, buffer_f32);
+    var r_tspec = buffer_read(b, buffer_f32);
+    var r_pup1 = buffer_read(b, buffer_u8);
+
+    if (pid <= 0 || pid > 4 || pid == global.coop_local_pid)
+    {
+        return 0;
+    }
+
+    with (objCoopManager)
+    {
+        if (global.coop_mode == 1)
+        {
+            scrCoopHostUpdateSlotRoom(pid, r_room);
+        }
+        else
+        {
+            slot_room[pid] = r_room;
+        }
+        slot_last_seen[pid] = current_time;
+        slot_dead[pid] = (r_flags & 4) ? true : false;
+    }
+
+    var av = scrCoopEnsureAvatar(pid);
+    if (av != noone && av > 0 && instance_exists(av))
+    {
+        with (av)
+        {
+            var room_switched = (remote_room != r_room);
+            remote_room = r_room;
+            remote_active = true;
+            net_x = r_x;
+            net_y = r_y;
+            if (!has_first_pos || room_switched || point_distance(x, y, r_x, r_y) > 180)
+            {
+                x = r_x;
+                y = r_y;
+                xprevious = r_x;
+                yprevious = r_y;
+                has_first_pos = true;
+            }
+            wspeed = r_wspeed;
+            vsp = r_vsp;
+            dir = (r_dir < 0) ? -1 : 1;
+            pd = r_pd;
+            move = r_move;
+            free = (r_flags & 1) ? 1 : 0;
+            swimming = (r_flags & 2) ? true : false;
+            DEAD = (r_flags & 4) ? 1 : 0;
+            IN_TUSSEN = (r_flags & 8) ? true : false;
+            alarm[5] = (r_flags & 16) ? 10 : -1;
+            gotGumgumgun = (r_flags & 32) ? true : false;
+            gotBazooka = (r_flags & 64) ? true : false;
+            gotUltrabucket = (r_flags & 128) ? true : false;
+            body = r_body;
+            face = r_face;
+            raw_col1 = r_col1;
+            bod_fat = r_bod_fat;
+            bod_h = r_bod_h;
+            bod_faceh = r_bod_faceh;
+            img[1] = r_img1;
+            img[2] = r_img2;
+            img[3] = r_img3;
+            img[4] = r_img4;
+            ang[1] = r_ang1;
+            ang[2] = r_ang2;
+            ang[3] = r_pd;
+            ang[4] = r_ang4;
+            UD[0] = r_ud0;
+            UD[1] = r_ud1;
+            UD[2] = r_ud2;
+            UD[4] = r_ud4;
+            curItem = r_curItem;
+            curItemCol = r_curItemCol;
+            curItemQ = r_curItemQ;
+            wepscale = r_wepscale;
+            wepup = r_wepup;
+            TspecialAnimation = r_tspec;
+            remote_powerup1 = r_pup1;
+        }
+    }
+    return 1;
+}
+
+function scrCoopWriteAvatarOrLocalBlock(arg0, arg1)
+{
+    var b = arg0;
+    var pid = arg1;
+    if (pid == global.coop_local_pid)
+    {
+        scrCoopWriteLocalBoboBlock(b);
+        return 1;
+    }
+    var av = noone;
+    var s_rm = -1;
+    with (objCoopManager)
+    {
+        av = slot_avatar[pid];
+        s_rm = slot_room[pid];
+    }
+    if (av == noone || av <= 0 || !instance_exists(av))
+    {
+        scrCoopWriteLocalBoboBlock(b);
+        return 0;
+    }
+    with (av)
+    {
+        var flags = 0;
+        if (free) { flags = flags | 1; }
+        if (swimming) { flags = flags | 2; }
+        if (DEAD) { flags = flags | 4; }
+        if (IN_TUSSEN) { flags = flags | 8; }
+        if (alarm[5] > 0) { flags = flags | 16; }
+        if (gotGumgumgun) { flags = flags | 32; }
+        if (gotBazooka) { flags = flags | 64; }
+        if (gotUltrabucket) { flags = flags | 128; }
+
+        buffer_write(b, buffer_s16, remote_room);
+        buffer_write(b, buffer_f32, net_x);
+        buffer_write(b, buffer_f32, net_y);
+        buffer_write(b, buffer_f32, wspeed);
+        buffer_write(b, buffer_f32, vsp);
+        buffer_write(b, buffer_s8, (dir < 0) ? -1 : 1);
+        buffer_write(b, buffer_f32, pd);
+        buffer_write(b, buffer_f32, move);
+        buffer_write(b, buffer_u8, flags);
+        buffer_write(b, buffer_u16, clamp(round(body), 0, 65000));
+        buffer_write(b, buffer_u16, clamp(round(face), 0, 65000));
+        buffer_write(b, buffer_u32, round(raw_col1));
+        buffer_write(b, buffer_f32, bod_fat);
+        buffer_write(b, buffer_f32, bod_h);
+        buffer_write(b, buffer_f32, bod_faceh);
+        buffer_write(b, buffer_f32, img[1]);
+        buffer_write(b, buffer_f32, img[2]);
+        buffer_write(b, buffer_f32, img[3]);
+        buffer_write(b, buffer_f32, img[4]);
+        buffer_write(b, buffer_f32, ang[1]);
+        buffer_write(b, buffer_f32, ang[2]);
+        buffer_write(b, buffer_f32, ang[4]);
+        buffer_write(b, buffer_f32, UD[0]);
+        buffer_write(b, buffer_f32, UD[1]);
+        buffer_write(b, buffer_f32, UD[2]);
+        buffer_write(b, buffer_f32, UD[4]);
+        var _send_item_col = curItemCol;
+        if (curItem == 25 || curItem == 160)
+        {
+            if (global.betasnavel)
+            {
+                _send_item_col = make_color_rgb(20, 34, 233);
+            }
+            else if (global.denksnavelcolor > 0)
+            {
+                _send_item_col = global.denksnavelcolor;
+            }
+            else
+            {
+                _send_item_col = 255;
+            }
+        }
+        buffer_write(b, buffer_s16, round(curItem));
+        buffer_write(b, buffer_u32, round(_send_item_col));
+        buffer_write(b, buffer_u16, clamp(round(curItemQ), 0, 65000));
+        buffer_write(b, buffer_f32, wepscale);
+        buffer_write(b, buffer_f32, wepup);
+        buffer_write(b, buffer_f32, TspecialAnimation);
+        buffer_write(b, buffer_u8, clamp(round(remote_powerup1), 0, 15));
+    }
+    return 1;
+}
+
+function scrCoopSendStateTick()
+{
+    with (objCoopManager)
+    {
+        if (global.coop_mode == 2 && client_tcp_connected && global.coop_local_pid >= 2)
+        {
+            local_seq += 1;
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 10);
+            buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+            buffer_write(tx_buf, buffer_u32, client_token);
+            buffer_write(tx_buf, buffer_u32, local_seq);
+            scrCoopWriteLocalBoboBlock(tx_buf);
+            var sz = buffer_tell(tx_buf);
+            if (udp_sock >= 0)
+            {
+                network_send_udp(udp_sock, target_ip, target_port, tx_buf, sz);
+            }
+            if (!client_udp_ready && tcp_client >= 0 && (local_seq mod 2) == 0)
+            {
+                network_send_packet(tcp_client, tx_buf, sz);
+            }
+        }
+        else if (global.coop_mode == 1)
+        {
+            local_seq += 1;
+            slot_room[1] = scrCoopGetActualRoom();
+            var active_cnt = 0;
+            for (var p = 1; p <= 4; p += 1)
+            {
+                if (slot_active[p] && (p == 1 || (slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
+                {
+                    active_cnt += 1;
+                }
+            }
+            if (active_cnt <= 1)
+            {
+                exit;
+            }
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 11);
+            buffer_write(tx_buf, buffer_u32, local_seq);
+            buffer_write(tx_buf, buffer_u8, active_cnt);
+            for (var p = 1; p <= 4; p += 1)
+            {
+                if (slot_active[p] && (p == 1 || (slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
+                {
+                    buffer_write(tx_buf, buffer_u8, p);
+                    scrCoopWriteAvatarOrLocalBlock(tx_buf, p);
+                }
+            }
+            var sz = buffer_tell(tx_buf);
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c])
+                {
+                    if (udp_sock >= 0 && slot_udp_port[c] > 0 && string_length(slot_udp_ip[c]) > 0)
+                    {
+                        network_send_udp(udp_sock, slot_udp_ip[c], slot_udp_port[c], tx_buf, sz);
+                    }
+                    else if (slot_tcp_sock[c] >= 0 && (local_seq mod 2) == 0)
+                    {
+                        network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                    }
+                }
+            }
+        }
+    }
+}
+
+function scrCoopAsyncNetwork()
+{
+    var n_id = ds_map_find_value(async_load, "id");
+    var n_type = ds_map_find_value(async_load, "type");
+
+    if (n_type == network_type_connect)
+    {
+        if (global.coop_mode == 1 && n_id == tcp_server)
+        {
+            var sock = ds_map_find_value(async_load, "socket");
+            var cip = string(ds_map_find_value(async_load, "ip"));
+            var free_pid = -1;
+            for (var i = 2; i <= 4; i += 1)
+            {
+                if (!slot_active[i])
+                {
+                    free_pid = i;
+                    break;
+                }
+            }
+            if (free_pid == -1)
+            {
+                buffer_seek(tx_buf, buffer_seek_start, 0);
+                buffer_write(tx_buf, buffer_u16, 22352);
+                buffer_write(tx_buf, buffer_u8, 7);
+                buffer_write(tx_buf, buffer_u8, 255);
+                network_send_packet(sock, tx_buf, buffer_tell(tx_buf));
+                network_destroy(sock);
+                exit;
+            }
+            slot_active[free_pid] = true;
+            slot_tcp_sock[free_pid] = sock;
+            slot_name[free_pid] = "P" + string(free_pid);
+            slot_color_idx[free_pid] = (free_pid - 1) mod 7;
+            slot_room[free_pid] = -1;
+            slot_ping[free_pid] = 0;
+            slot_udp_ip[free_pid] = cip;
+            slot_udp_port[free_pid] = -1;
+            slot_token[free_pid] = irandom_range(100000, 2000000000);
+            slot_last_seq[free_pid] = 0;
+            slot_last_seen[free_pid] = current_time;
+            scrCoopEnsureAvatar(free_pid);
+
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 2);
+            buffer_write(tx_buf, buffer_u8, free_pid);
+            buffer_write(tx_buf, buffer_u32, slot_token[free_pid]);
+            buffer_write(tx_buf, buffer_u8, global.coop_boss_scale_mode);
+            network_send_packet(sock, tx_buf, buffer_tell(tx_buf));
+
+            global.coop_status_msg = scrCoopText("玩家 P" + string(free_pid) + " 已连入 (" + string(scrCoopOnlineCount()) + "/4)", "Player P" + string(free_pid) + " joined (" + string(scrCoopOnlineCount()) + "/4)");
+            scrCoopBroadcastRoster();
+        }
+        exit;
+    }
+
+    if (n_type == network_type_disconnect)
+    {
+        if (global.coop_mode == 1 && n_id == tcp_server)
+        {
+            var sock = ds_map_find_value(async_load, "socket");
+            for (var i = 2; i <= 4; i += 1)
+            {
+                if (slot_active[i] && slot_tcp_sock[i] == sock)
+                {
+                    var left_name = slot_name[i];
+                    slot_tcp_sock[i] = -1;
+                    scrCoopClearSlot(i);
+                    global.coop_status_msg = scrCoopText(left_name + " 已离开房间 (" + string(scrCoopOnlineCount()) + "/4)", left_name + " left (" + string(scrCoopOnlineCount()) + "/4)");
+                    scrCoopBroadcastRoster();
+                    break;
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && n_id == tcp_client)
+        {
+            scrCoopDisconnect(scrCoopText("与房主连接已断开", "Lost connection to Host"));
+        }
+        exit;
+    }
+
+    if (n_type == network_type_non_blocking_connect)
+    {
+        if (global.coop_mode == 2 && n_id == tcp_client)
+        {
+            var ok = ds_map_find_value(async_load, "succeeded");
+            if (ok)
+            {
+                client_connecting = false;
+                client_tcp_connected = true;
+                global.coop_status_msg = scrCoopText("TCP 已连通, 正在握手...", "TCP connected, handshaking...");
+                scrCoopSendClientHello();
+            }
+            else
+            {
+                scrCoopDisconnect(scrCoopText("连接超时或被拒绝 (" + target_ip + ":" + string(target_port) + ")", "Connection refused (" + target_ip + ":" + string(target_port) + ")"));
+            }
+        }
+        exit;
+    }
+
+    if (n_type == network_type_data)
+    {
+        var buf = ds_map_find_value(async_load, "buffer");
+        var bsize = ds_map_find_value(async_load, "size");
+        if (buf < 0 || bsize < 3)
+        {
+            exit;
+        }
+        buffer_seek(buf, buffer_seek_start, 0);
+        var magic = buffer_read(buf, buffer_u16);
+        if (magic != 22352)
+        {
+            exit;
+        }
+        var pkt = buffer_read(buf, buffer_u8);
+
+        if (pkt == 1 && global.coop_mode == 1)
+        {
+            var pver = buffer_read(buf, buffer_u8);
+            var cname = buffer_read(buf, buffer_string);
+            var ccol = clamp(buffer_read(buf, buffer_u8), 0, 6);
+            var crm = buffer_read(buf, buffer_s16);
+            for (var i = 2; i <= 4; i += 1)
+            {
+                if (slot_active[i] && slot_tcp_sock[i] == n_id)
+                {
+                    if (string_length(cname) > 0)
+                    {
+                        slot_name[i] = string_copy(cname, 1, 14);
+                    }
+                    slot_color_idx[i] = ccol;
+                    scrCoopHostUpdateSlotRoom(i, crm);
+                    global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
+                    scrCoopBroadcastRoster();
+                    if (crm >= 0 && crm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(crm))
+                    {
+                        scrCoopPushFullRoomStateNow();
+                    }
+                    break;
+                }
+            }
+        }
+        else if (pkt == 2 && global.coop_mode == 2)
+        {
+            var my_pid = buffer_read(buf, buffer_u8);
+            var my_tok = buffer_read(buf, buffer_u32);
+            var host_bscale = buffer_read(buf, buffer_u8);
+            client_connecting = false;
+            client_tcp_connected = true;
+            global.coop_local_pid = my_pid;
+            client_token = my_tok;
+            host_boss_scale_mode = host_bscale;
+            slot_active[my_pid] = true;
+            slot_name[my_pid] = global.coop_nickname;
+            slot_color_idx[my_pid] = global.coop_color_idx;
+            slot_room[my_pid] = scrCoopGetActualRoom();
+            global.coop_status_msg = scrCoopText("已加入房间! 分配编号 P" + string(my_pid), "Connected as P" + string(my_pid));
+            scrCoopSendClientHello();
+            scrCoopSendStateTick();
+        }
+        else if (pkt == 3 && global.coop_mode == 2)
+        {
+            host_boss_scale_mode = buffer_read(buf, buffer_u8);
+            for (var i = 1; i <= 4; i += 1)
+            {
+                var act = buffer_read(buf, buffer_u8);
+                if (act)
+                {
+                    var nm = buffer_read(buf, buffer_string);
+                    var ci = buffer_read(buf, buffer_u8);
+                    var rm = buffer_read(buf, buffer_s16);
+                    var pg = buffer_read(buf, buffer_u16);
+                    var rseq = buffer_read(buf, buffer_u32);
+                    slot_active[i] = true;
+                    slot_name[i] = nm;
+                    slot_color_idx[i] = ci;
+                    slot_room[i] = rm;
+                    slot_ping[i] = pg;
+                    slot_room_seq[i] = rseq;
+                    if (i != global.coop_local_pid)
+                    {
+                        var av = scrCoopEnsureAvatar(i);
+                        if (av != noone && av > 0 && instance_exists(av))
+                        {
+                            av.remote_name = nm;
+                            av.remote_color_idx = ci;
+                            av.remote_room = rm;
+                        }
+                    }
+                }
+                else if (i != global.coop_local_pid)
+                {
+                    scrCoopClearSlot(i);
+                }
+            }
+            var _my_cur_rm = scrCoopGetActualRoom();
+            if (_my_cur_rm >= 0 && scrCoopSameRoomCount() > 0)
+            {
+                if (scrCoopAmIRoomAuthority(_my_cur_rm))
+                {
+                    scrCoopPushFullRoomStateNow();
+                }
+                else
+                {
+                    scrCoopSendReqRoomSync(_my_cur_rm);
+                }
+            }
+        }
+        else if (pkt == 4 && global.coop_mode == 1)
+        {
+            var pid = buffer_read(buf, buffer_u8);
+            var rm = buffer_read(buf, buffer_s16);
+            var rx = buffer_read(buf, buffer_f32);
+            var ry = buffer_read(buf, buffer_f32);
+            if (pid >= 2 && pid <= 4 && slot_active[pid] && slot_tcp_sock[pid] == n_id)
+            {
+                scrCoopHostUpdateSlotRoom(pid, rm);
+                var av = scrCoopEnsureAvatar(pid);
+                if (av != noone && av > 0 && instance_exists(av))
+                {
+                    av.remote_room = rm;
+                    av.net_x = rx;
+                    av.net_y = ry;
+                    av.x = rx;
+                    av.y = ry;
+                }
+                scrCoopBroadcastRoster();
+                if (rm >= 0 && rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(rm))
+                {
+                    scrCoopPushFullRoomStateNow();
+                }
+            }
+        }
+        else if (pkt == 5)
+        {
+            var ts = buffer_read(buf, buffer_u32);
+            buffer_seek(tx_buf, buffer_seek_start, 0);
+            buffer_write(tx_buf, buffer_u16, 22352);
+            buffer_write(tx_buf, buffer_u8, 6);
+            buffer_write(tx_buf, buffer_u32, ts);
+            buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+            if (global.coop_mode == 2 && tcp_client >= 0)
+            {
+                network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+            }
+            else if (global.coop_mode == 1)
+            {
+                network_send_packet(n_id, tx_buf, buffer_tell(tx_buf));
+            }
+        }
+        else if (pkt == 6)
+        {
+            var ts = buffer_read(buf, buffer_u32);
+            var from_pid = buffer_read(buf, buffer_u8);
+            var rtt = clamp(current_time - ts, 0, 9999);
+            if (global.coop_mode == 1 && from_pid >= 2 && from_pid <= 4 && slot_active[from_pid])
+            {
+                slot_ping[from_pid] = rtt;
+            }
+            else if (global.coop_mode == 2 && global.coop_local_pid >= 2)
+            {
+                slot_ping[global.coop_local_pid] = rtt;
+                slot_ping[1] = rtt;
+            }
+        }
+        else if (pkt == 7)
+        {
+            var who = buffer_read(buf, buffer_u8);
+            if (global.coop_mode == 2)
+            {
+                if (who == 255)
+                {
+                    scrCoopDisconnect(scrCoopText("房间已满 (最多 4 人)!", "Room is full (Max 4)!"));
+                }
+                else
+                {
+                    scrCoopDisconnect(scrCoopText("房主已关闭房间", "Host closed the room"));
+                }
+            }
+            else if (global.coop_mode == 1 && who >= 2 && who <= 4 && slot_active[who] && slot_tcp_sock[who] == n_id)
+            {
+                var left_nm = slot_name[who];
+                scrCoopClearSlot(who);
+                global.coop_status_msg = scrCoopText(left_nm + " 已断开连接", left_nm + " disconnected");
+                scrCoopBroadcastRoster();
+                if (rm >= 0 && rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(rm))
+                {
+                    scrCoopPushFullRoomStateNow();
+                }
+            }
+        }
+        else if (pkt == 10 && global.coop_mode == 1)
+        {
+            var pid = buffer_read(buf, buffer_u8);
+            var tok = buffer_read(buf, buffer_u32);
+            var seq = buffer_read(buf, buffer_u32);
+            if (pid >= 2 && pid <= 4 && slot_active[pid] && slot_token[pid] == tok)
+            {
+                if (n_id == udp_sock)
+                {
+                    var uip = string(ds_map_find_value(async_load, "ip"));
+                    var uport = real(ds_map_find_value(async_load, "port"));
+                    if (string_length(uip) > 0 && uport > 0)
+                    {
+                        slot_udp_ip[pid] = uip;
+                        slot_udp_port[pid] = uport;
+                    }
+                }
+                if (seq > slot_last_seq[pid] || (slot_last_seq[pid] - seq) > 10000)
+                {
+                    slot_last_seq[pid] = seq;
+                    var prev_rm = slot_room[pid];
+                    scrCoopReadToAvatar(buf, pid);
+                    var av = slot_avatar[pid];
+                    if (av != noone && av > 0 && instance_exists(av))
+                    {
+                        av.remote_name = slot_name[pid];
+                        av.remote_color_idx = slot_color_idx[pid];
+                    }
+                    if (prev_rm != slot_room[pid])
+                    {
+                        scrCoopBroadcastRoster();
+                    }
+                }
+            }
+        }
+        else if (pkt == 11 && global.coop_mode == 2)
+        {
+            var seq = buffer_read(buf, buffer_u32);
+            var cnt = buffer_read(buf, buffer_u8);
+            if (n_id == udp_sock)
+            {
+                client_udp_ready = true;
+                udp_rx_watchdog = 0;
+            }
+            if (seq > host_last_seq || (host_last_seq - seq) > 10000)
+            {
+                host_last_seq = seq;
+                for (var k = 0; k < cnt; k += 1)
+                {
+                    var pid = buffer_read(buf, buffer_u8);
+                    scrCoopReadToAvatar(buf, pid);
+                    if (pid != global.coop_local_pid && pid >= 1 && pid <= 4)
+                    {
+                        var av = slot_avatar[pid];
+                        if (av != noone && av > 0 && instance_exists(av))
+                        {
+                            av.remote_name = slot_name[pid];
+                            av.remote_color_idx = slot_color_idx[pid];
+                        }
+                    }
+                }
+            }
+        }
+        else if (pkt == 20)
+        {
+            var s_pid = buffer_read(buf, buffer_u8);
+            var rm_id = buffer_read(buf, buffer_s16);
+            var ptype = buffer_read(buf, buffer_u8);
+            var px = buffer_read(buf, buffer_f32);
+            var py = buffer_read(buf, buffer_f32);
+            var vx = buffer_read(buf, buffer_f32);
+            var vy = buffer_read(buf, buffer_f32);
+            var grav = buffer_read(buf, buffer_f32);
+            var blend = buffer_read(buf, buffer_u32);
+            var spr = buffer_read(buf, buffer_u16);
+            var scl = buffer_read(buf, buffer_f32);
+            var pflags = buffer_read(buf, buffer_u8);
+            if (global.coop_mode == 1)
+            {
+                scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
+            }
+            scrCoopSpawnRemoteProjectile(s_pid, rm_id, ptype, px, py, vx, vy, grav, blend, spr, scl, pflags);
+        }
+        else if (pkt == 21)
+        {
+            var s_pid = buffer_read(buf, buffer_u8);
+            var rm_id = buffer_read(buf, buffer_s16);
+            var obj_idx = buffer_read(buf, buffer_u16);
+            var tx = buffer_read(buf, buffer_f32);
+            var ty = buffer_read(buf, buffer_f32);
+            var dmg_val = buffer_read(buf, buffer_u16);
+            var post_hp1 = buffer_read(buf, buffer_f32);
+            var post_hp2 = buffer_read(buf, buffer_f32);
+            var boss_flag = buffer_read(buf, buffer_u8);
+            var hx = buffer_read(buf, buffer_f32);
+            var hy = buffer_read(buf, buffer_f32);
+            var hcol = buffer_read(buf, buffer_u32);
+            if (global.coop_mode == 1)
+            {
+                scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
+            }
+            scrCoopApplyRemoteEnemyDamage(s_pid, rm_id, obj_idx, tx, ty, dmg_val, post_hp1, post_hp2, boss_flag, hx, hy, hcol);
+        }
+        else if (pkt == 22)
+        {
+            var s_pid = buffer_read(buf, buffer_u8);
+            var rm_id = buffer_read(buf, buffer_s16);
+            var b_obj = buffer_read(buf, buffer_u16);
+            var auth_hp1 = buffer_read(buf, buffer_f32);
+            var auth_hp2 = buffer_read(buf, buffer_f32);
+            if (global.coop_mode == 1)
+            {
+                scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
+            }
+            scrCoopApplyBossHpSync(s_pid, rm_id, b_obj, auth_hp1, auth_hp2);
+        }
+        else if (pkt == 23)
+        {
+            var s_pid = buffer_read(buf, buffer_u8);
+            var rm_id = buffer_read(buf, buffer_s16);
+            var px = buffer_read(buf, buffer_f32);
+            var py = buffer_read(buf, buffer_f32);
+            var dmg_val = buffer_read(buf, buffer_u16);
+            var cur_hp1 = buffer_read(buf, buffer_s16);
+            var max_hp2 = buffer_read(buf, buffer_s16);
+            var hurt_style = buffer_read(buf, buffer_u8);
+            if (global.coop_mode == 1)
+            {
+                scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
+            }
+            scrCoopApplyRemotePlayerHurt(s_pid, rm_id, px, py, dmg_val, cur_hp1, max_hp2, hurt_style);
+        }
+        else if (pkt == 30)
+        {
+            scrCoopHandleEnemySnapshotPacket(n_id, buf, bsize);
+        }
+        else if (pkt == 31)
+        {
+            scrCoopHandleEnemyProjPacket(buf, bsize);
+        }
+        else if (pkt == 32)
+        {
+            scrCoopHandleReqRoomSyncPacket(buf, bsize);
+        }
+        else if (pkt == 33)
+        {
+            scrCoopHandleBossSnapshotPacket(buf, bsize);
+        }
+        else if (pkt == 34)
+        {
+            scrCoopHandleBossProjPacket(buf, bsize);
+        }
+        else if (pkt == 35)
+        {
+            scrCoopHandleBossTriggerPacket(buf, bsize);
+        }
+        else if (pkt == 36)
+        {
+            scrCoopHandlePlayerDownedPacket(buf, bsize);
+        }
+        else if (pkt == 37)
+        {
+            scrCoopHandlePlayerRevivePacket(buf, bsize);
+        }
+        else if (pkt == 38)
+        {
+            scrCoopHandlePartyWipePacket(buf, bsize);
+        }
+        else if (pkt == 39)
+        {
+            scrCoopHandleBossDefeatedPacket(buf, bsize);
+        }
+    }
+}
+
+scrCoopBootLogInit();
+
