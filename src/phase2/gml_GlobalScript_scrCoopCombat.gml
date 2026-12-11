@@ -31,9 +31,10 @@ function scrCoopGetRoomAuthorityPid(arg0)
                     best_any_pid = i;
                 }
                 var is_dead = slot_dead[i];
-                if (i == global.coop_local_pid && variable_global_exists("coop_downed") && global.coop_downed)
+                if (i == global.coop_local_pid)
                 {
-                    is_dead = true;
+                    is_dead = ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0));
+                    slot_dead[i] = is_dead;
                 }
                 if (!is_dead)
                 {
@@ -101,9 +102,10 @@ function scrCoopGetBossAuthorityPid(arg0)
                         best_any_pid = i;
                     }
                     var is_dead = slot_dead[i];
-                    if (i == global.coop_local_pid && variable_global_exists("coop_downed") && global.coop_downed)
+                    if (i == global.coop_local_pid)
                     {
-                        is_dead = true;
+                        is_dead = ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0));
+                        slot_dead[i] = is_dead;
                     }
                     if (!is_dead)
                     {

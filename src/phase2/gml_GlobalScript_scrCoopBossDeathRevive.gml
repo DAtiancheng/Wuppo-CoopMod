@@ -416,6 +416,13 @@ function scrCoopUpdateDownedAndRevive()
         return 0;
     }
 
+    var actual_local_dead = (objBobo.DEAD != 0 || (variable_global_exists("coop_downed") && global.coop_downed));
+    if (global.coop_local_pid >= 1 && global.coop_local_pid <= 4 && slot_dead[global.coop_local_pid] != actual_local_dead)
+    {
+        slot_dead[global.coop_local_pid] = actual_local_dead;
+        scrCoopSendPlayerDownedState(actual_local_dead);
+    }
+
     var boss_dead_or_gone = scrCoopIsRoomBossDeadOrGone();
     if (wipe_freeze_timer <= 0 && instance_exists(objBossHP) && boss_dead_or_gone)
     {

@@ -896,7 +896,8 @@ function scrCoopHudDraw()
     var auth_tag = "";
     if (same_n > 0 && !scrCoopIsInTitleScreen() && my_rm >= 0)
     {
-        if (scrCoopAmIRoomAuthority(my_rm))
+        var am_hud_auth = scrCoopIsLocalInActiveBossFight() ? scrCoopAmIBossAuthority(my_rm) : scrCoopAmIRoomAuthority(my_rm);
+        if (am_hud_auth)
         {
             auth_tag = scrCoopText("·控怪", "/Auth");
         }

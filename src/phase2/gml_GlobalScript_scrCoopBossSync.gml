@@ -879,6 +879,20 @@ function scrCoopPuppetStepBoss()
             HSP = 0;
             VSP = 0;
         }
+        if (!variable_instance_exists(id, "coop_net_wait_ticks"))
+        {
+            coop_net_wait_ticks = 0;
+        }
+        coop_net_wait_ticks += 1;
+        if (coop_net_wait_ticks >= 45)
+        {
+            coop_net_wait_ticks = 0;
+            var wait_rm = scrCoopGetActualRoom();
+            if (wait_rm >= 0 && scrCoopSameRoomCount() > 0)
+            {
+                scrCoopSendReqRoomSync(wait_rm);
+            }
+        }
         return 0;
     }
 

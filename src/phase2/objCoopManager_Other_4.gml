@@ -2,16 +2,32 @@ eid_assigned_room = -99;
 room_next_eid = 1;
 enemy_rr_cursor = 0;
 last_req_sync_room = -99;
-if (instance_exists(objBobo) && objBobo.DEAD == 0 && variable_global_exists("coop_downed") && global.coop_downed)
+global.coop_applying_remote_dmg = false;
+global.coop_force_spawning_boss = false;
+global.coop_wiping = false;
+global.coop_silent_boss_cleanup = false;
+global.coop_handling_remote_bosskill = false;
+
+if (!instance_exists(objDSreturntocheckpoint) && instance_exists(objBobo) && objBobo.DEAD == 0)
 {
+    var was_down_or_dead = (variable_global_exists("coop_downed") && global.coop_downed);
+    wipe_freeze_timer = 0;
     global.coop_downed = false;
     downed_timer = 0;
     downed_in_boss = false;
+    ko_victory_watchdog = 0;
+    stuck_bosshp_watchdog = 0;
+    revive_hold_timer = 0;
+    revive_target_pid = 0;
     if (global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
     {
+        if (slot_dead[global.coop_local_pid])
+        {
+            was_down_or_dead = true;
+        }
         slot_dead[global.coop_local_pid] = false;
     }
-    if (global.coop_mode != 0)
+    if (was_down_or_dead && global.coop_mode != 0)
     {
         scrCoopSendPlayerDownedState(false);
     }
@@ -26,9 +42,16 @@ if (global.coop_mode != 0)
         last_synced_room = cur_rm;
         scrCoopSendRoomChange(cur_rm);
     }
-    if (cur_rm >= 0 && scrCoopSameRoomCount() > 0 && !scrCoopAmIRoomAuthority(cur_rm))
+    if (cur_rm >= 0 && !scrCoopIsInTitleScreen() && scrCoopSameRoomCount() > 0)
     {
-        last_req_sync_room = cur_rm;
-        scrCoopSendReqRoomSync(cur_rm);
+        if (scrCoopAmIRoomAuthority(cur_rm) || scrCoopAmIBossAuthority(cur_rm))
+        {
+            scrCoopPushFullRoomStateNow();
+        }
+        if (!scrCoopAmIRoomAuthority(cur_rm) || !scrCoopAmIBossAuthority(cur_rm))
+        {
+            last_req_sync_room = cur_rm;
+            scrCoopSendReqRoomSync(cur_rm);
+        }
     }
 }
