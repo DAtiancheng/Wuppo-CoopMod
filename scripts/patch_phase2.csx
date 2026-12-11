@@ -523,7 +523,12 @@ importGroup.QueueTrimmedLinesFindReplace(
 importGroup.QueueTrimmedLinesFindReplace(
     "gml_Object_objSpierBlione_Step_0",
     "TARGET = 121;",
-    "TARGET = scrCoopBossTgtInst();"
+    "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0)\n            {\n                var _sbt = scrCoopBossTgtInst();\n                TARGET = (_sbt != id && instance_exists(_sbt)) ? _sbt : 121;\n            }\n            else\n            {\n                TARGET = 121;\n            }"
+);
+importGroup.QueueTrimmedLinesFindReplace(
+    "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
+    "if (objBobo.x < (x - 16))\n            {\n                dir = -1;\n            }\n            else if (objBobo.x > (x + 16))\n            {\n                dir = 1;\n            }",
+    "var _dsb_tx = scrCoopBossTgtX();\n            if (_dsb_tx < (x - 16))\n            {\n                dir = -1;\n            }\n            else if (_dsb_tx > (x + 16))\n            {\n                dir = 1;\n            }"
 );
 importGroup.QueueTrimmedLinesFindReplace(
     "gml_Object_objSpierBlioneThrowStick_Create_0",

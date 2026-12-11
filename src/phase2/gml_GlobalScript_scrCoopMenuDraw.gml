@@ -303,10 +303,42 @@ function scrCoopFilterChars(arg0, arg1)
     return out;
 }
 
+function scrCoopTruncateVisual(arg0, arg1)
+{
+    var s = string(arg0);
+    var max_u = arg1;
+    var slen = string_length(s);
+    var total_u = 0;
+    for (var i = 1; i <= slen; i += 1)
+    {
+        var ch_code = ord(string_char_at(s, i));
+        total_u += (ch_code >= 128) ? 2 : 1;
+    }
+    if (total_u <= max_u)
+    {
+        return s;
+    }
+    var keep_u = max(2, max_u - 2);
+    var cur_u = 0;
+    var out = "";
+    for (var j = 1; j <= slen; j += 1)
+    {
+        var ch = string_char_at(s, j);
+        var u = (ord(ch) >= 128) ? 2 : 1;
+        if ((cur_u + u) > keep_u)
+        {
+            break;
+        }
+        out += ch;
+        cur_u += u;
+    }
+    return out + "...";
+}
+
 function scrCoopMenuStep()
 {
     panel_w = 361;
-    panel_h = 294;
+    panel_h = 314;
     x = round((global.view_width - panel_w) * 0.5);
     y = round((global.view_height - panel_h) * 0.5);
     ui_time += 1;
@@ -446,7 +478,7 @@ function scrCoopMenuStep()
     }
 
     var start_x = x + 18;
-    var start_y = y + 100;
+    var start_y = y + 118;
     var row_h = 26;
     hover_part = 0;
 
@@ -702,52 +734,92 @@ function scrCoopMenuDraw()
     }
     scrCoopDrawText(x + panel_w - 22, y + 16, badge_str, fa_right, badge_col, 0.85);
 
-    draw_set_alpha_optimalised(0.35);
+    draw_set_alpha_optimalised(0.38);
     draw_set_kolor_optimalised(0);
-    scrDrawRectangle(x + 16, y + 44, x + panel_w - 16, y + 94, false);
+    scrDrawRectangle(x + 16, y + 44, x + panel_w - 16, y + 112, false);
+    draw_set_alpha_optimalised(0.16);
+    draw_set_kolor_optimalised(16777215);
+    scrDrawRectangle(x + 20, y + 64, x + panel_w - 20, y + 65, false);
     draw_set_alpha_optimalised(1);
     draw_set_kolor_optimalised(16777215);
 
-    scrCoopDrawText(x + 22, y + 48, global.coop_status_msg, fa_left, make_colour_rgb(255, 240, 175), 0.78);
+    scrCoopDrawText(x + 22, y + 48, global.coop_status_msg, fa_left, make_colour_rgb(255, 240, 175), 0.76);
 
-    var roster_line = scrCoopText("当前无在线房间 — 可创建房间或输入 IP:Port 加入", "No active session — Host a room or enter IP:Port to Join");
     if (global.coop_mode != 0 && instance_exists(objCoopManager))
     {
-        roster_line = "";
+        draw_set_alpha_optimalised(0.14);
+        draw_set_kolor_optimalised(16777215);
+        scrDrawRectangle(x + 180, y + 67, x + 181, y + 109, false);
+        draw_set_alpha_optimalised(1);
+
         var my_rm = scrCoopGetActualRoom();
+        var cell_idx = 0;
         for (var i = 1; i <= 4; i += 1)
         {
             if (objCoopManager.slot_active[i])
             {
-                if (string_length(roster_line) > 0)
+                var g_col = cell_idx mod 2;
+                var g_row = cell_idx div 2;
+                var cell_x = (g_col == 0) ? (x + 22) : (x + 186);
+                var cell_y = (g_row == 0) ? (y + 69) : (y + 89);
+
+                var has_ping = (i != 1 && objCoopManager.slot_ping[i] > 0);
+                var nick_budget = has_ping ? 8 : 10;
+                var raw_nick = string(objCoopManager.slot_name[i]);
+                if (string_length(raw_nick) <= 0)
                 {
-                    roster_line += "  ";
+                    raw_nick = "P" + string(i);
                 }
-                var tag = "P" + string(i) + ":" + objCoopManager.slot_name[i];
-                if (i == global.coop_local_pid)
+                var short_nick = scrCoopTruncateVisual(raw_nick, nick_budget);
+
+                var s_rm = objCoopManager.slot_room[i];
+                var loc_str = "";
+                if (s_rm < 0)
                 {
-                    tag += scrCoopText(" · 我", " - Me");
+                    loc_str = scrCoopText("主菜单", "Title");
                 }
-                else if (my_rm >= 0 && objCoopManager.slot_room[i] == my_rm)
+                else if (i == global.coop_local_pid)
                 {
-                    tag += scrCoopText(" · 同房", " - Here");
+                    loc_str = scrCoopText("我", "Me");
+                }
+                else if (my_rm >= 0 && s_rm == my_rm)
+                {
+                    loc_str = scrCoopText("同房", "Here");
                 }
                 else
                 {
-                    tag += " · " + scrCoopRoomLabel(objCoopManager.slot_room[i]);
+                    loc_str = scrCoopTruncateVisual(scrCoopRoomLabel(s_rm), 8);
                 }
-                if (i != 1 && objCoopManager.slot_ping[i] > 0)
+
+                var ping_str = "";
+                if (has_ping)
                 {
-                    tag += string(objCoopManager.slot_ping[i]) + "ms";
+                    ping_str = " " + string(objCoopManager.slot_ping[i]) + "ms";
                 }
-                roster_line += tag;
+
+                var cell_txt = "P" + string(i) + ": " + short_nick + " · " + loc_str + ping_str;
+                var cell_col = 15132390;
+                if (i == global.coop_local_pid)
+                {
+                    cell_col = make_colour_rgb(225, 250, 230);
+                }
+                else if (objCoopManager.slot_color_idx[i] > 0)
+                {
+                    cell_col = merge_colour(15132390, scrCoopGetColorValue(objCoopManager.slot_color_idx[i]), 0.35);
+                }
+                scrCoopDrawText(cell_x, cell_y, cell_txt, fa_left, cell_col, 0.65);
+                cell_idx += 1;
             }
         }
     }
-    scrCoopDrawText(x + 22, y + 66, roster_line, fa_left, 15132390, 0.72);
+    else
+    {
+        var offline_hint = scrCoopText("当前无在线房间 — 可创建房间或输入 IP:Port 加入", "No active session — Host a room or enter IP:Port to Join");
+        scrCoopDrawText(x + 22, y + 77, offline_hint, fa_left, 13816530, 0.70);
+    }
 
     var caret = (cursor_blink < 20) ? "_" : " ";
-    var start_y = y + 100;
+    var start_y = y + 118;
     var row_h = 26;
     var tile_x = x + 18;
 

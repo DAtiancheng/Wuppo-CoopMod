@@ -59,6 +59,7 @@ string[] checkCodes = {
     "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
     "gml_Object_objTLWFfist_Step_0",
     "gml_Object_objSpierBlione_Step_0",
+    "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
     "gml_Object_objSpierBlioneThrowStick_Create_0",
     "gml_Object_objDustboss_Step_0",
     "gml_Object_objKingCone_Step_0",

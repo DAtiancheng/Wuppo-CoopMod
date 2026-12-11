@@ -128,15 +128,9 @@ function scrCoopGetBossAggroTarget()
 }
 function scrCoopOnBossAuthorityStep()
 {
-    var cur_fp = variable_global_exists("frames_passed") ? global.frames_passed : current_time;
-    var new_frame = (!variable_instance_exists(id, "coop_auth_fp") || coop_auth_fp != cur_fp);
-    coop_auth_fp = cur_fp;
-
     if (variable_instance_exists(id, "coop_was_puppet") && coop_was_puppet)
     {
         coop_was_puppet = false;
-        coop_state_sig = -9999;
-        coop_state_ticks = 0;
 
         if (object_index == objFishyboss)
         {
@@ -351,8 +345,7 @@ function scrCoopOnBossAuthorityStep()
         else if (object_index == objSpierBlione)
         {
             if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
-            if (CheckAlarm(9) <= 0) { alarmSet(9, 30); }
-            if (move >= 3 && move != 5 && move != 8 && CheckAlarm(2) <= 0)
+            if (move == 3 && CheckAlarm(2) <= 0)
             {
                 alarmSet(2, 15);
             }
@@ -371,246 +364,11 @@ function scrCoopOnBossAuthorityStep()
                 visible = true;
                 M = 3;
             }
-        }
-    }
-
-    // 通用全 Boss 持续防卡死自愈巡检（每帧在当前控怪方执行，防止状态机因异常角度、浮点衰减或丢失 Alarm 悬停卡死）
-    if (!variable_instance_exists(id, "coop_state_sig"))
-    {
-        coop_state_sig = -9999;
-        coop_state_ticks = 0;
-    }
-
-    if (object_index == objBlendbjick)
-    {
-        if (CheckAlarm(0) <= 0) { alarmSet(0, 8); }
-        if (M == 0 || M == 1 || M == 2 || M == 2.3 || M == 3.1 || M == 4 || M == 4.1)
-        {
-            if (image_angle != 0) { image_angle = 0; }
-            if (YSCALE < 0) { YSCALE = 1; }
-        }
-        if ((M == 0 || M == 1 || M == 3 || M == 3.1) && sprite_index != sprBlendbjick1)
-        {
-            sprite_index = sprBlendbjick1;
-            img = 0;
-        }
-        else if (M == 2 && sprite_index != sprBlendbjick1 && sprite_index != sprBlendbjick2 && sprite_index != sprBlendbjick3)
-        {
-            sprite_index = sprBlendbjick1;
-            img = 0;
-        }
-        if (M == 0 && abs(VSP) < 0.15)
-        {
-            VSP = 0;
-        }
-        if (new_frame)
-        {
-            if (coop_state_sig == M)
-            {
-                coop_state_ticks += 1;
-            }
-            else
-            {
-                coop_state_sig = M;
-                coop_state_ticks = 0;
-            }
-            if (M == 1 && CheckAlarm(1) <= 0)
-            {
-                alarmSet(1, 120);
-            }
-            else if ((M == 2.1 || M == 2.2 || M == 2.3) && coop_state_ticks > 180)
-            {
-                y = min(y, 298);
-                M = 0;
-                VISIBLE = true;
-                visible = true;
-                sprite_index = sprBlendbjick1;
-                img = 0;
-                image_angle = 0;
-                XSCALE = 1;
-                YSCALE = 1;
-                FLOATdir = 1;
-                HSP = 0;
-                VSP = 0;
-                coop_state_ticks = 0;
-            }
-            else if (M == 4 && (!variable_instance_exists(id, "miniBB") || (CheckAlarm(2) <= 0 && !instance_exists(objMiniBlendbjick))))
-            {
-                BBat = 0;
-                VISIBLE = true;
-                visible = true;
-                sprite_index = sprBlendbjick1;
-                img = 0;
-                image_angle = 0;
-                XSCALE = 1;
-                YSCALE = 1;
-                FLOATdir = 1;
-                HSP = 0;
-                VSP = 0;
-                M = 0;
-                coop_state_ticks = 0;
-            }
-            else if (M == 0 && CheckAlarm(10) <= 0 && coop_state_ticks > 210)
-            {
-                HSP = 0;
-                VSP = 0;
-                x = 350;
-                y = 200;
-                scrBlendbjickM(-1);
-                coop_state_ticks = 0;
-            }
-        }
-    }
-    else if (object_index == objFishyboss)
-    {
-        if (Hp[1] > 0 && (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done))
-        {
-            if ((move == 0 || move == 1 || move == 2) && CheckAlarm(0) <= 0)
-            {
-                alarmSet(0, 45);
-            }
-            if (move == 2 && CheckAlarm(1) <= 0)
-            {
-                alarmSet(1, 15);
-            }
-            if (new_frame)
-            {
-                if (coop_state_sig == move) { coop_state_ticks += 1; } else { coop_state_sig = move; coop_state_ticks = 0; }
-                if ((move == 1.5 || move == 3) && coop_state_ticks > 240)
-                {
-                    move = 1;
-                    y = ystart + 70;
-                    d_hspeed = 0;
-                    vsp = 0;
-                    alarmSet(0, 25);
-                    coop_state_ticks = 0;
-                }
-            }
-        }
-    }
-    else if (object_index == objDustboss)
-    {
-        if (Hp[1] > 0)
-        {
-            if (MOVE == 0 && CheckAlarm(5) <= 0)
-            {
-                alarmSet(5, 40);
-            }
-            else if (MOVE == 6 && CheckAlarm(6) <= 0)
-            {
-                if (AMMO > 0)
-                {
-                    alarmSet(6, 15);
-                }
-                else
-                {
-                    MOVE = 0;
-                    sprite_index = sprDustbossBody;
-                    image_speed = 0.1;
-                    alarmSet(5, 35);
-                }
-            }
-            if (new_frame)
-            {
-                if (coop_state_sig == MOVE) { coop_state_ticks += 1; } else { coop_state_sig = MOVE; coop_state_ticks = 0; }
-                if (MOVE != 0 && coop_state_ticks > 360)
-                {
-                    MOVE = 0;
-                    XSCALE = 1;
-                    YSCALE = 1;
-                    y = YYSTART;
-                    sprite_index = sprDustbossBody;
-                    image_speed = 0.1;
-                    alarmSet(5, 30);
-                    coop_state_ticks = 0;
-                }
-            }
-        }
-    }
-    else if (object_index == objKingCone)
-    {
-        if (Hp[1] > 0)
-        {
-            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
-            if (ATK == -1 && CheckAlarm(5) <= 0 && !instance_exists(objKC_tongue))
-            {
-                alarmSet(5, 45);
-            }
-            if (new_frame)
-            {
-                if (coop_state_sig == ATK) { coop_state_ticks += 1; } else { coop_state_sig = ATK; coop_state_ticks = 0; }
-                if (ATK != -1 && coop_state_ticks > 360)
-                {
-                    ATK = -1;
-                    ATKreadyIn = 0;
-                    alarmSet(5, 30);
-                    coop_state_ticks = 0;
-                }
-            }
-        }
-    }
-    else if (object_index == objTLWF)
-    {
-        if (ANGRY && Hp[1] > 0)
-        {
-            if (move == 2 && CheckAlarm(3) <= 0) { alarmSet(3, 90); }
-            if (move == 5 && !instance_exists(objTLWFfist))
-            {
-                move = 0;
-                ani = 0;
-                fallspd = 0;
-                yplus = 0;
-            }
-            if (AI_MOVE == 1 && CheckAlarm(1) <= 0) { alarmSet(1, 35); }
-        }
-    }
-    else if (object_index == objChefnaquer)
-    {
-        if (instance_exists(objBossHP) && !scrAmITalking())
-        {
-            violent = true;
-            if (!atkable && CheckAlarm(4) <= 0 && CheckAlarm(5) <= 0)
-            {
-                alarmSet(5, 25);
-            }
-        }
-    }
-    else if (object_index == objSpierBlione)
-    {
-        if ((angry == 1 || instance_exists(objBossHP)) && !scrAmITalking())
-        {
-            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
-            if (CheckAlarm(9) <= 0) { alarmSet(9, 30); }
-            if (move >= 3 && move != 5 && move != 8 && CheckAlarm(2) <= 0)
-            {
-                alarmSet(2, 15);
-            }
-        }
-    }
-    else if (object_index == objHarft)
-    {
-        if (!TALKING && new_frame)
-        {
-            var hsig = (ATTACK * 10) + M;
-            if (coop_state_sig == hsig) { coop_state_ticks += 1; } else { coop_state_sig = hsig; coop_state_ticks = 0; }
-            if (ATTACK == 3 && M == 2 && !instance_exists(objDreamPumpkinBullet2))
-            {
-                img = 6;
-                visible = true;
-                M = 3;
-            }
-            else if (ATTACK == 2 && M == 2 && !instance_exists(objHarftBomb))
-            {
-                img = 6;
-                visible = true;
-                M = 3;
-            }
-            else if (ATTACK == 1 && M == 2 && coop_state_ticks > 180)
+            else if (ATTACK == 1 && M == 2 && abs(speed) < 0.1)
             {
                 speed = 0;
                 M = 0;
                 ATTACK = -1;
-                coop_state_ticks = 0;
             }
         }
     }
@@ -621,7 +379,7 @@ function scrCoopOnBossAuthorityStep()
         coop_tgt_inst = tgt;
         coop_tgt_x = tgt.x;
         coop_tgt_y = tgt.y;
-        if (object_index == objChefnaquer || object_index == objSpierBlione)
+        if (object_index == objChefnaquer)
         {
             TARGET = tgt;
         }
