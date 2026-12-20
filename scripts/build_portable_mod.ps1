@@ -1,0 +1,259 @@
+﻿param(
+    [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo",
+    [switch]$RebuildGml
+)
+
+$ErrorActionPreference = "Stop"
+$ModRoot      = "c:\Antigravity\Wuppo-CoopMod"
+$VanillaWin   = Join-Path $ModRoot "backup\data.win.vanilla"
+$VanillaShaF  = Join-Path $ModRoot "backup\data.win.sha256"
+$LauncherSrc  = Join-Path $ModRoot "src\launcher"
+$BuildDir     = Join-Path $ModRoot "build"
+$ReleaseRoot  = Join-Path $ModRoot "release"
+$PkgName      = "Wuppo联机MOD_免安装绿色版"
+$PkgDir       = Join-Path $ReleaseRoot $PkgName
+$ZipPath      = Join-Path $ReleaseRoot ($PkgName + ".zip")
+$CscExe       = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+
+if (-not (Test-Path $CscExe)) {
+    $CscExe = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+}
+if (-not (Test-Path $CscExe)) {
+    throw "未找到 Windows 内置 .NET Framework 编译器 csc.exe"
+}
+if (-not (Test-Path $VanillaWin)) {
+    throw "未找到原版备份文件: $VanillaWin"
+}
+
+$ExpectedVanillaSha = (Get-Content $VanillaShaF -Raw).Trim().ToUpperInvariant()
+$ActualVanillaSha   = (Get-FileHash $VanillaWin -Algorithm SHA256).Hash.ToUpperInvariant()
+if ($ActualVanillaSha -ne $ExpectedVanillaSha) {
+    throw "backup\data.win.vanilla SHA256 校验异常！期望 $ExpectedVanillaSha，实际 $ActualVanillaSha"
+}
+
+New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
+New-Item -ItemType Directory -Path $ReleaseRoot -Force | Out-Null
+if (Test-Path $PkgDir) { Remove-Item -Path $PkgDir -Recurse -Force }
+New-Item -ItemType Directory -Path $PkgDir -Force | Out-Null
+
+# 1. 确定联机版 data.win 来源（若游戏目录当前被还原成了原版或显式传了 -RebuildGml，则自动编译一份到 build\patched_data.win）
+$PatchedWin = Join-Path $GameDir "data.win"
+$NeedBuildGml = $RebuildGml.IsPresent
+if (-not (Test-Path $PatchedWin)) {
+    $NeedBuildGml = $true
+} else {
+    $CurGameSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
+    if ($CurGameSha -eq $ExpectedVanillaSha) {
+        $NeedBuildGml = $true
+    }
+}
+
+if ($NeedBuildGml) {
+    Write-Host "[1/5] 正在从 src/phase2 编译最新联机版 data.win 到 build 目录..." -ForegroundColor Cyan
+    $PatchedWin = Join-Path $BuildDir "patched_data.win"
+    $CliExe   = Join-Path $ModRoot "tools\utmt-cli\UndertaleModCli.exe"
+    $PatchCsx = Join-Path $ModRoot "scripts\patch_phase2.csx"
+    $LogFile  = Join-Path $BuildDir "build_patch.log"
+    $cmdArgs  = '/c ""' + $CliExe + '" load "' + $VanillaWin + '" --scripts "' + $PatchCsx + '" --output "' + $PatchedWin + '" --overwrite --verbose > "' + $LogFile + '" 2>&1"'
+    $proc = Start-Process -FilePath "cmd.exe" -ArgumentList $cmdArgs -WindowStyle Hidden -PassThru
+    $proc.WaitForExit()
+    if ($proc.ExitCode -ne 0) {
+        Get-Content $LogFile -Tail 60
+        throw "编译联机版 data.win 失败 (ExitCode=$($proc.ExitCode))"
+    }
+} else {
+    Write-Host "[1/5] 使用已校验的联机版文件: $PatchedWin" -ForegroundColor Cyan
+}
+
+$PatchedSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
+Write-Host "      Vanilla SHA256 : $ActualVanillaSha"
+Write-Host "      Patched SHA256 : $PatchedSha"
+
+# 2. 编译并运行二进制差分生成器 DeltaBuilder.exe（内含 100% 字节级还原自检）
+Write-Host "[2/5] 正在编译并生成高压缩二进制差分补丁 coop.patch..." -ForegroundColor Cyan
+$DeltaBuilderExe = Join-Path $BuildDir "DeltaBuilder.exe"
+$DeltaCodecCs    = Join-Path $LauncherSrc "DeltaCodec.cs"
+$DeltaBuilderCs  = Join-Path $LauncherSrc "DeltaBuilderProgram.cs"
+$PatchFile       = Join-Path $BuildDir "coop.patch"
+
+& $CscExe /nologo /target:exe /optimize+ /out:$DeltaBuilderExe $DeltaCodecCs $DeltaBuilderCs
+if ($LASTEXITCODE -ne 0) { throw "编译 DeltaBuilder.exe 失败" }
+
+& $DeltaBuilderExe $VanillaWin $PatchedWin $PatchFile
+if ($LASTEXITCODE -ne 0) { throw "生成或自检 coop.patch 失败" }
+
+# 3. 生成高清 32 位透明通道图标 wuppo_coop.ico（提取 Wuppo 图标并叠加 2P+ 联机角标）
+Write-Host "[3/5] 正在生成启动器高清图标..." -ForegroundColor Cyan
+Add-Type -AssemblyName System.Drawing
+$IcoPath = Join-Path $BuildDir "wuppo_coop.ico"
+$BmpSize = 256
+$Bmp = New-Object System.Drawing.Bitmap($BmpSize, $BmpSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$G = [System.Drawing.Graphics]::FromImage($Bmp)
+$G.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+$G.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$G.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$G.Clear([System.Drawing.Color]::Transparent)
+
+$BgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+    (New-Object System.Drawing.Point(0, 0)),
+    (New-Object System.Drawing.Point($BmpSize, $BmpSize)),
+    [System.Drawing.Color]::FromArgb(255, 28, 40, 62),
+    [System.Drawing.Color]::FromArgb(255, 18, 25, 40)
+)
+$BorderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 76, 195, 255), 8)
+$G.FillEllipse($BgBrush, 10, 10, 236, 236)
+$G.DrawEllipse($BorderPen, 10, 10, 236, 236)
+
+$WuppoExePath = Join-Path $GameDir "Wuppo.exe"
+if (Test-Path $WuppoExePath) {
+    try {
+        $BaseIco = [System.Drawing.Icon]::ExtractAssociatedIcon($WuppoExePath)
+        if ($BaseIco -ne $null) {
+            $BaseBmp = $BaseIco.ToBitmap()
+            $G.DrawImage($BaseBmp, (New-Object System.Drawing.Rectangle(38, 30, 180, 180)))
+            $BaseBmp.Dispose()
+            $BaseIco.Dispose()
+        }
+    } catch { }
+}
+
+# 右下角绘制醒目的绿色 2-4P 胶囊角标
+$BadgeBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 38, 178, 122))
+$BadgePen   = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 5)
+$G.FillRectangle($BadgeBrush, 108, 174, 134, 62)
+$G.DrawRectangle($BadgePen, 108, 174, 134, 62)
+$FontBadge  = New-Object System.Drawing.Font("Microsoft YaHei UI", 26, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$TextBrush  = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+$Sf = New-Object System.Drawing.StringFormat
+$Sf.Alignment = [System.Drawing.StringAlignment]::Center
+$Sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+$G.DrawString("COOP", $FontBadge, $TextBrush, (New-Object System.Drawing.RectangleF(108, 175, 134, 62)), $Sf)
+
+$PngMs = New-Object System.IO.MemoryStream
+$Bmp.Save($PngMs, [System.Drawing.Imaging.ImageFormat]::Png)
+$PngBytes = $PngMs.ToArray()
+$PngMs.Dispose()
+$G.Dispose()
+$Bmp.Dispose()
+
+$IcoFs = [System.IO.File]::Create($IcoPath)
+$IcoBw = New-Object System.IO.BinaryWriter($IcoFs)
+$IcoBw.Write([uint16]0)     # Reserved
+$IcoBw.Write([uint16]1)     # Type = ICO
+$IcoBw.Write([uint16]1)     # Count = 1
+$IcoBw.Write([byte]0)       # Width 0 = 256
+$IcoBw.Write([byte]0)       # Height 0 = 256
+$IcoBw.Write([byte]0)       # ColorCount
+$IcoBw.Write([byte]0)       # Reserved
+$IcoBw.Write([uint16]1)     # Planes
+$IcoBw.Write([uint16]32)    # BitCount
+$IcoBw.Write([uint32]$PngBytes.Length)
+$IcoBw.Write([uint32]22)    # Offset
+$IcoBw.Write($PngBytes)
+$IcoBw.Close()
+$IcoFs.Close()
+
+# 4. 编译单文件免安装绿色启动器 Wuppo联机启动器.exe
+Write-Host "[4/5] 正在编译单文件绿色启动器 Wuppo联机启动器.exe..." -ForegroundColor Cyan
+$LauncherExe = Join-Path $PkgDir "Wuppo联机启动器.exe"
+$LauncherCs  = Join-Path $LauncherSrc "WuppoCoopLauncher.cs"
+$ResArg      = "/resource:$PatchFile,WuppoCoop.Patch"
+$IconArg     = "/win32icon:$IcoPath"
+
+& $CscExe /nologo /target:winexe /optimize+ /platform:anycpu `
+    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+    $IconArg $ResArg /out:$LauncherExe $DeltaCodecCs $LauncherCs
+if ($LASTEXITCODE -ne 0) { throw "编译 Wuppo联机启动器.exe 失败" }
+
+# 生成配套中文说明文档（UTF-8 with BOM，兼容所有 Windows 记事本）
+$ReadmePath = Join-Path $PkgDir "联机使用说明.txt"
+$ReadmeText = @"
+========================================================================
+   Wuppo: Definitive Edition（乌姆 / 巫波：决定版）2~4人在线联机 MOD
+                      【免安装绿色分享版 使用说明】
+========================================================================
+
+一、版本要求
+  • 支持 Steam 正版《Wuppo: Definitive Edition》(v1.0.65)。
+  • 免安装、零运行库依赖（支持所有 Windows 10 / Windows 11 电脑）。
+  • 默认采用【免覆盖启动】技术：不会修改你原有的 data.win 文件，
+    不破坏 Steam 文件完整性；平时直接从 Steam 启动依然是 100% 纯净原版！
+
+------------------------------------------------------------------------
+二、快速开始（只需 2 步）
+  1. 解压本压缩包到任意位置（放桌面、下载文件夹或游戏目录均可），
+     双击运行【Wuppo联机启动器.exe】。
+  2. 启动器会自动定位本机 Steam 安装的 Wuppo 目录，直接点击绿色按钮：
+     【▶ 启动联机版游戏（免覆盖原版）】即可进入联机版游戏！
+
+  ※ 如果你需要一个人开两个窗口测试，点击【👥 本机双开测试 (1P + 2P)】即可。
+
+------------------------------------------------------------------------
+三、如何和朋友联机（支持 2 ~ 4 人）
+  1. 异地联机准备：
+     • 同一个路由器/局域网下可直接填房主局域网 IP；
+     • 异地好友推荐使用免费虚拟局域网软件（如 Radmin LAN、ZeroTier、
+       Tailscale 等），双方加入同一虚拟网络后复制房主的虚拟局域网 IP 即可，
+       无需折腾路由器公网端口映射（注意放行 Windows 防火墙弹窗）。
+  2. 房主建房（1P）：
+     • 在标题画面点击【在线联机】，或在游戏内按【F8】（也可按 Esc -> 在线联机）；
+     • 点击【创建房间】（默认端口 25777）。
+  3. 好友加入（2P ~ 4P）：
+     • 打开【在线联机】菜单，输入房主 IP 地址与端口 25777，点击【加入房间】。
+
+------------------------------------------------------------------------
+四、联机特色功能与快捷键
+  • 区域小地图队友显示：按【Esc】打开区域小地图，可实时看到同区域队友所在的
+    房间位置与专属颜色标识。
+  • Boss 战倒地观战与救援：Boss 战中死亡不会直接读档，而是进入倒地观战状态；
+    存活队友靠近可救援复活，或击败 Boss 后全员自动起身；全队阵亡才会统一回档。
+  • 返回主菜单不断联：联机中途选择【返回标题画面】切换存档不会退出联机房间。
+
+  • 调试辅助热键（当前版本默认开启，按【Ctrl + Shift + F9】可随时开关/隐藏）：
+    - F6 / F7        ：传送到上一个 / 下一个 Boss 房（自动补齐潜水服/照明等前置道具）
+    - F9             ：快速自杀（测试 Boss 战倒地观战）
+    - F10            ：立刻满血复活并清除异常状态
+    - F11            ：重新进入当前房间（测试晚进房同步）
+    - Shift + F11    ：重置当前房间 Boss 进度并重新进入
+
+------------------------------------------------------------------------
+五、如何彻底卸载 / 还原
+  • 方式 A：打开【Wuppo联机启动器.exe】，点击【🧹 还原纯原版并清理】，
+    即可一键清除临时联机缓存文件（若曾设置过 Steam 默认启动也会自动恢复原版）。
+  • 方式 B：直接删除本启动器文件夹（以及游戏目录下的 data_coop.win）即可，
+    无任何注册表残留。
+========================================================================
+"@
+[System.IO.File]::WriteAllText($ReadmePath, $ReadmeText, (New-Object System.Text.UTF8Encoding($true)))
+
+# 5. 沙盒端到端实测校验（模拟全新玩家的原版目录，验证编译出的启动器单文件能否独立合成 100% 一致的 data_coop.win）
+Write-Host "[5/5] 正在执行沙盒端到端实测校验并打包 ZIP..." -ForegroundColor Cyan
+$SandboxDir = Join-Path $BuildDir "sandbox_verify"
+if (Test-Path $SandboxDir) { Remove-Item -Path $SandboxDir -Recurse -Force }
+New-Item -ItemType Directory -Path $SandboxDir -Force | Out-Null
+Copy-Item -Path $VanillaWin -Destination (Join-Path $SandboxDir "data.win") -Force
+[System.IO.File]::WriteAllBytes((Join-Path $SandboxDir "Wuppo.exe"), [byte[]](0x4D, 0x5A))
+
+$vProc = Start-Process -FilePath $LauncherExe -ArgumentList ('--verify-only "' + $SandboxDir + '"') -Wait -PassThru
+if ($vProc.ExitCode -ne 0) {
+    throw "沙盒端到端校验失败 (ExitCode=$($vProc.ExitCode))！启动器未能从原版 data.win 合成正确的 data_coop.win"
+}
+$SandboxCoopSha = (Get-FileHash (Join-Path $SandboxDir "data_coop.win") -Algorithm SHA256).Hash.ToUpperInvariant()
+if ($SandboxCoopSha -ne $PatchedSha) {
+    throw "沙盒合成文件 SHA256 不一致！期望 $PatchedSha，实际 $SandboxCoopSha"
+}
+Remove-Item -Path $SandboxDir -Recurse -Force
+
+if (Test-Path $ZipPath) { Remove-Item -Path $ZipPath -Force }
+Compress-Archive -Path $PkgDir -DestinationPath $ZipPath -CompressionLevel Optimal
+
+$ExeSizeKB = [Math]::Round((Get-Item $LauncherExe).Length / 1KB, 1)
+$ZipSizeKB = [Math]::Round((Get-Item $ZipPath).Length / 1KB, 1)
+$ZipSizeMB = [Math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
+
+Write-Host ""
+Write-Host "==========================================================" -ForegroundColor Green
+Write-Host " 免安装绿色分享版 MOD 打包与沙盒实测校验全部通过！" -ForegroundColor Green
+Write-Host " 启动器单文件 : $LauncherExe ($ExeSizeKB KB)" -ForegroundColor Green
+Write-Host " 分享压缩包   : $ZipPath ($ZipSizeKB KB / $ZipSizeMB MB)" -ForegroundColor Green
+Write-Host "==========================================================" -ForegroundColor Green

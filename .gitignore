@@ -1,4 +1,6 @@
 ﻿backup/
 decompiled/
 tools/
+build/
+release/
 *.log
