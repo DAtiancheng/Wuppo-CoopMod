@@ -746,26 +746,62 @@ function scrCoopExecuteLocalInstantKill()
         return "objSlabFnakkerBoss(双煞)";
     }
 
-    // 12. Fnakker Friends (rm_44_395)
-    if (instance_exists(objAllFnakkersAreAMiniBossController))
-    {
-        with (parFnak)
-        {
-            if (variable_instance_exists(id, "Hp") && (!variable_instance_exists(id, "violent") || violent))
-            {
-                Hp[1] = 0;
-                scrEnemyDie();
-            }
-        }
-        return "FnakkerFriends(友人团)";
-    }
-
-    // 13. Church Fnakkers / BramFight (rm_45_398)
+    // 12. Church Fnakkers / BramFight (rm_45_398)
     if (instance_exists(objBramFight))
     {
         with (objBramFight) { Hp[1] = 0; scrEnemyDie(); }
         return "objBramFight";
     }
+    if (room == rm_45_398 && (instance_exists(objDSFnakkerDrumcirkelChecker) || instance_exists(objFnakkerDrumcirkelController) || instance_exists(objFnakTrommel) || instance_exists(objFnakGnurk1)))
+    {
+        if (instance_exists(objFnakkerDrumcirkelController)) { with (objFnakkerDrumcirkelController) { instance_destroy(); } }
+        if (instance_exists(objFnakker1)) { with (objFnakker1) { Hp[1] = 0; scrEnemyDie(); } }
+        if (instance_exists(objFnakTrommel)) { with (objFnakTrommel) { Hp[1] = 0; scrEnemyDie(); } }
+        if (instance_exists(objFnakGnurk1)) { with (objFnakGnurk1) { Hp[1] = 0; scrEnemyDie(); } }
+        if (instance_exists(objAllFnakkersAreAMiniBossController))
+        {
+            scrCoopOnAllFnakkersMiniBossCleared();
+            with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
+        }
+        return "ChurchFnakkers(教堂鼓圈)";
+    }
+
+    // 13. Fnakker Friends (rm_44_395) & General AllFnakkers MiniBoss
+    if (instance_exists(objAllFnakkersAreAMiniBossController) || (room == rm_44_395 && instance_exists(objFnakkerVriendenCreator) && instance_exists(objFnakker1)))
+    {
+        if (room == rm_44_395 && instance_exists(objFnakkerVriendenCreator))
+        {
+            with (objFnakkerVriendenCreator)
+            {
+                if (STAGE < 5 && STAGE != -1)
+                {
+                    scrCancelAllDialoguesAndChoices();
+                    if (PARALYZE != -1 && instance_exists(PARALYZE))
+                    {
+                        with (PARALYZE) { instance_destroy(); }
+                        PARALYZE = -1;
+                    }
+                    with (objFnakdoorUp) { M = 1; }
+                    STAGE = 5;
+                }
+            }
+        }
+        with (parFnak)
+        {
+            if (object_index == objFnakker1 || (object_index != objFnakSlab1 && object_index != objFnakSlab2 && variable_instance_exists(id, "Hp") && (!variable_instance_exists(id, "violent") || violent)))
+            {
+                Hp[1] = 0;
+                scrEnemyDie();
+            }
+        }
+        if (instance_exists(objAllFnakkersAreAMiniBossController))
+        {
+            scrCoopOnAllFnakkersMiniBossCleared();
+            with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
+        }
+        return "FnakkerFriends(友人团)";
+    }
+
     if (instance_exists(objFnakTrommel) || instance_exists(objFnakGnurk1))
     {
         if (instance_exists(objFnakTrommel)) { with (objFnakTrommel) { Hp[1] = 0; scrEnemyDie(); } }
@@ -927,6 +963,11 @@ function scrCoopHandleDebugInstaKillPacket(arg0, arg1)
     var ktag = scrCoopExecuteLocalInstantKill();
     if (ktag != "none" && ktag != "in_title")
     {
+        if (scrCoopSameRoomCount() > 0 && scrCoopAmIRoomAuthority(rm_id))
+        {
+            scrCoopSendEnemySnapshotFullTcpNow();
+            scrCoopSendEnemySnapshotFullTcpNow();
+        }
         scrCoopShowDebugToast(scrCoopText("收到 P" + string(s_pid) + " 的 F3 秒杀指令 -> 已秒杀 " + ktag, "P" + string(s_pid) + " F3 InstaKill -> " + ktag));
     }
     return 1;
@@ -958,6 +999,11 @@ function scrCoopTriggerDebugInstantKill()
     }
     else
     {
+        if (is_online_same && scrCoopAmIRoomAuthority(my_rm))
+        {
+            scrCoopSendEnemySnapshotFullTcpNow();
+            scrCoopSendEnemySnapshotFullTcpNow();
+        }
         scrCoopShowDebugToast(scrCoopText("F3 秒杀成功 -> " + ktag, "F3 InstaKill -> " + ktag));
     }
     return 1;

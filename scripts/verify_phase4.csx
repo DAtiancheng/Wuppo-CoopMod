@@ -145,6 +145,7 @@ string[] checkCodes = {
     "gml_Object_objKnevisSuckin_Step_0",
     "gml_Object_objKnevisSuckin_Collision_objBoboGumball",
     "gml_Object_objChefnaquer_Step_0",
+    "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
     "gml_Object_objFnakker1_Step_0",
     "gml_Object_objFnakker1_Alarm_0",
     "gml_Object_objBlione1_Step_0",

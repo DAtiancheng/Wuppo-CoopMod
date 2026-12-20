@@ -13,9 +13,16 @@ function scrCoopEnemyGetSyncKind(arg0)
             case objFnakker1:
             case objFnakiant1:
             case objFnakled1:
+                if ((!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
+                {
+                    kind = 1;
+                }
+                break;
+
             case objFnakSlab1:
             case objFnakSlab2:
-                if ((!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
+                // 隔离 rm_44_395(友人团战后 STAGE 6..9 过场) 与 rm_38_402 中的非战斗剧情双煞 NPC，仅在双煞 Boss 房或实际敌对时作为小怪同步
+                if (room != rm_44_395 && room != rm_38_402 && ((room == rm_42_402) || (variable_instance_exists(id, "violent") && violent) || (variable_instance_exists(id, "Agressive") && Agressive)) && (!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
                 {
                     kind = 1;
                 }
@@ -868,6 +875,10 @@ function scrCoopPuppetStepEnemy()
     var kind = scrCoopEnemyGetSyncKind(id);
     if (kind == 6)
     {
+        if (!variable_instance_exists(id, "down"))
+        {
+            down = 0;
+        }
         dir = coop_net_dir;
         down = lerp(down, coop_net_p1, 0.45);
         downx = xstart + lengthdir_x(down, image_angle - 90);
@@ -915,6 +926,18 @@ function scrCoopPuppetStepEnemy()
 
     if (kind == 1)
     {
+        if (!variable_instance_exists(id, "A"))
+        {
+            A = 0;
+        }
+        if (!variable_instance_exists(id, "holdup"))
+        {
+            holdup = 0;
+        }
+        if (!variable_instance_exists(id, "special_ani_prog"))
+        {
+            special_ani_prog = 0;
+        }
         dir = coop_net_dir;
         wspeed = coop_net_vx;
         vsp = coop_net_vy;
@@ -927,6 +950,43 @@ function scrCoopPuppetStepEnemy()
         if (r_mv == 3 || r_mv == 3.5)
         {
             r_mv = 3.1;
+        }
+        else if (r_mv == 8)
+        {
+            r_mv = 8.1;
+        }
+        else if (r_mv == 9)
+        {
+            r_mv = (coop_net_dir < 0) ? 9.1 : 9.2;
+        }
+        else if (r_mv == 10)
+        {
+            r_mv = 10.1;
+        }
+        else if (r_mv == 33)
+        {
+            r_mv = 33.1;
+        }
+        var prev_net_mv = variable_instance_exists(id, "coop_last_net_mv") ? coop_last_net_mv : -999;
+        if (r_mv != prev_net_mv)
+        {
+            coop_last_net_mv = r_mv;
+            if (r_mv == 3.1 || r_mv == 8.1)
+            {
+                A = 40;
+            }
+            else if (r_mv == 5 || r_mv == 10.1 || r_mv == 20 || r_mv == 20.1 || r_mv == 33.1)
+            {
+                A = 20;
+            }
+            else if (r_mv == 9.1)
+            {
+                A = ang[5];
+            }
+            else if (r_mv == 9.2)
+            {
+                A = ang[4];
+            }
         }
         move = r_mv;
         TABLETARGET = -1;
@@ -945,7 +1005,12 @@ function scrCoopPuppetStepEnemy()
         free = (coop_net_flags & 1) ? 1 : 0;
         angry = (coop_net_flags & 2) ? 1 : 0;
         RUN = (coop_net_flags & 4) ? true : false;
-        move = coop_net_p1;
+        var r_bmv = coop_net_p1;
+        if (r_bmv == 7 && (!instance_exists(objBobo) || (variable_global_exists("coop_downed") && global.coop_downed)))
+        {
+            r_bmv = 1;
+        }
+        move = r_bmv;
         head = round(coop_net_p2);
         scrBlioneAnimations();
     }

@@ -1230,6 +1230,13 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "var baldmg = other.dmg;",
         "var baldmg = (other.dmg > 0) ? other.dmg : choose(1, 2, 3);"
     );
+
+    // --- Fnakker Friends / Church MiniBoss Wave Controller (rm_44_395 / rm_45_398) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
+        "if (DEAD >= TOTAL_FNAKKERS)\n{\n    instance_destroy();\n}",
+        "if (DEAD >= TOTAL_FNAKKERS)\n{\n    scrCoopOnAllFnakkersMiniBossCleared();\n    instance_destroy();\n}"
+    );
 }
 
 // ============================================================================
