@@ -1111,19 +1111,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
 
     if (b_obj == objMurkMask && !instance_exists(objMurkMask) && instance_exists(objMurk) && auth_hp1 > 0)
     {
-        with (objMurk)
-        {
-            if (!DEAD)
-            {
-                LIVE = true;
-                alarmSet(11, -1);
-                if (M == -1) { M = -0.1; }
-                var _saved_fsp_m = (variable_global_exists("coop_force_spawning_boss") && global.coop_force_spawning_boss);
-                global.coop_force_spawning_boss = true;
-                mask = instance_create(x, y, objMurkMask);
-                global.coop_force_spawning_boss = _saved_fsp_m;
-            }
-        }
+        scrCoopWakeUpMurkBoss(auth_hp1, auth_hp2);
     }
 
     with (b_obj)

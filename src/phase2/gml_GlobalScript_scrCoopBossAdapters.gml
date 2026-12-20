@@ -1046,6 +1046,110 @@ function scrCoopPickStoplightTarget()
     return scrCoopBossTgtInst();
 }
 
+function scrCoopWakeUpMurkBoss(arg0, arg1)
+{
+    var want_hp1 = arg0;
+    var want_hp2 = arg1;
+    if (!instance_exists(objMurk))
+    {
+        return 0;
+    }
+    var mk_inst = instance_find(objMurk, 0);
+    if (mk_inst.DEAD)
+    {
+        return 0;
+    }
+    var need_intro = (!variable_instance_exists(mk_inst, "coop_murk_intro_done") || !mk_inst.coop_murk_intro_done);
+
+    if (need_intro)
+    {
+        scrCancelAllDialoguesAndChoices();
+        scrCloseAllWindows();
+        scrShakeScreen(3);
+        scrMusicEvent(907);
+        scrSoundSpec(419);
+    }
+
+    with (mk_inst)
+    {
+        coop_murk_intro_done = true;
+        LIVE = true;
+        DEAD = false;
+        alarmSet(11, -1);
+        if (M == -1)
+        {
+            M = -0.1;
+            stretchmouthPlus = 3;
+            stretchmouth = max(stretchmouth, 10);
+            atk = -1;
+            warmup = false;
+        }
+        if (need_intro)
+        {
+            scrSound(0);
+            repeat (5)
+            {
+                scrDirtSplash((x + 42) - random(84), (y - 5) + random(10), random(10) - 5, random(-10) + 5, 0.25 + random(0.75), 4748938, 1, 100 + random(50));
+            }
+        }
+        if (!instance_exists(objMurkMask))
+        {
+            var _saved_fsp_mw = (variable_global_exists("coop_force_spawning_boss") && global.coop_force_spawning_boss);
+            global.coop_force_spawning_boss = true;
+            mask = instance_create(x, y, objMurkMask);
+            global.coop_force_spawning_boss = _saved_fsp_mw;
+        }
+    }
+
+    if (instance_exists(objDorstStore))
+    {
+        with (objDorstStore)
+        {
+            if (!RandomMovement)
+            {
+                alarmSet(9, 1);
+                scrNPCemotion(1);
+                dir = 1;
+                RandomMovement = true;
+                MOVE = -1;
+            }
+        }
+    }
+
+    if (instance_exists(objWum1))
+    {
+        with (objWum1)
+        {
+            if (object_index == objWum1 && (NoMotion || !RandomMovement))
+            {
+                NoMotion = false;
+                RandomMovement = true;
+                scrNPCemotion(1);
+                MOVE = -1;
+            }
+        }
+    }
+
+    if (instance_exists(objMurkMask))
+    {
+        var _mm = instance_find(objMurkMask, 0);
+        var _base_mk = (variable_instance_exists(_mm, "coop_base_hp2") && _mm.coop_base_hp2 > 0) ? _mm.coop_base_hp2 : _mm.Hp[2];
+        var _m_hp2 = (want_hp2 > 0) ? want_hp2 : max(1, round(_base_mk * max(1.0, scrCoopGetBossHpMultiplier())));
+        var _m_hp1 = (want_hp1 > 0) ? want_hp1 : _m_hp2;
+        scrCoopEnsureBossHPForInstance(_mm, _m_hp1, _m_hp2, "murk_wake");
+    }
+
+    if (need_intro && instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+    {
+        if (instance_exists(objDSparalyzeBoboAlarm))
+        {
+            with (objDSparalyzeBoboAlarm) { instance_destroy(); }
+        }
+        objBobo.PARALYZED = 0;
+    }
+    return 1;
+}
+
 function scrCoopFinalizeKingConeVictory(arg0)
 {
     if (room != rm_13_12)

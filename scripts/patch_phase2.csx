@@ -1034,7 +1034,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend("gml_Object_objMurk_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueuePrepend("gml_Object_objMurk_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
     group.QueuePrepend("gml_Object_objMurk_Alarm_11", "if (scrCoopIsBossPuppet()) { exit; }\n");
-    group.QueueAppend("gml_Object_objMurk_Alarm_11", "\nif (LIVE) { scrCoopSendBossSnapshotNow(true, 1); }\n");
+    group.QueueAppend("gml_Object_objMurk_Alarm_11", "\nif (LIVE) { coop_murk_intro_done = true; scrCoopSendBossSnapshotNow(true, 1); }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objMurk_Step_0",
         "if (objBobo.x < 586)",
