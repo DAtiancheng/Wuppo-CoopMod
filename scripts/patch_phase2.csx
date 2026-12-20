@@ -994,6 +994,14 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
 
     // --- Dustboss (rm_11_8) ---
+    group.QueuePrepend(
+        "gml_Object_objDustboss_Create_0",
+        "img = 0;\nFirstAttack = true;\nDustWall = -1;\ndiff_atk7 = 45;\ndiff_atk3 = 20;\nused_breft_only = true;\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objDUSTBALL_Collision_parBoboAtk",
+        "if (other.object_index == obj_coop_atk_dummy || (variable_instance_exists(other, \"coop_is_dummy\") && other.coop_is_dummy)) { exit; }\n"
+    );
     group.QueuePrepend("gml_Object_objDustboss_Alarm_5", "if (scrCoopIsBossPuppet()) { alarmSet(5, 60); exit; }\n");
     group.QueuePrepend("gml_Object_objDustboss_Alarm_6", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueueTrimmedLinesFindReplace(

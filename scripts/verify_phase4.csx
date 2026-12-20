@@ -112,6 +112,8 @@ string[] checkCodes = {
     "gml_Object_objSpierBlione_Alarm_11",
     "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
     "gml_Object_objSpierBlioneThrowStick_Create_0",
+    "gml_Object_objDustboss_Create_0",
+    "gml_Object_objDUSTBALL_Collision_parBoboAtk",
     "gml_Object_objDustboss_Step_0",
     "gml_Object_objDustboss_Alarm_6",
     "gml_Object_objKingCone_Create_0",

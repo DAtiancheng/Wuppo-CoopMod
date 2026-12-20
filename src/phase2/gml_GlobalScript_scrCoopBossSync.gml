@@ -154,163 +154,175 @@ function scrCoopSendBossSnapshotNow()
     {
         if (bkind == 1)
         {
-            if (twlkd) { form_flags = form_flags | 1; }
+            if (variable_instance_exists(id, "twlkd") && twlkd) { form_flags = form_flags | 1; }
             if (mask_index == sprNothing || Hp[1] <= -900) { form_flags = form_flags | 2; }
             if (allow_spawn) { form_flags = form_flags | 128; }
-            bvx = d_hspeed;
-            bvy = vsp;
-            b_sub_img = ind;
+            bvx = variable_instance_exists(id, "d_hspeed") ? d_hspeed : 0;
+            bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
+            b_sub_img = variable_instance_exists(id, "ind") ? ind : 0;
             b_dir = (image_yscale < 0) ? -1 : 1;
-            bp1 = move;
-            bp2 = BOUNCE_SCALE;
-            bp3 = ANGLE;
+            bp1 = variable_instance_exists(id, "move") ? move : 0;
+            bp2 = variable_instance_exists(id, "BOUNCE_SCALE") ? BOUNCE_SCALE : 1;
+            bp3 = variable_instance_exists(id, "ANGLE") ? ANGLE : 0;
             bp4 = ystart;
         }
         else if (bkind == 2)
         {
-            if (VISIBLE) { form_flags = form_flags | 1; }
-            if (BLIKSEM) { form_flags = form_flags | 2; }
-            if (DYING) { form_flags = form_flags | 4; }
-            bvx = HSP;
-            bvy = VSP;
-            b_sub_img = img;
-            b_dir = (dir < 0) ? -1 : 1;
-            bp1 = XSCALE;
-            bp2 = YSCALE;
-            bp3 = FLOAT;
-            bp4 = M;
-            bp5 = SHAKE;
-            bp6 = ani;
+            if (!variable_instance_exists(id, "VISIBLE") || VISIBLE) { form_flags = form_flags | 1; }
+            if (variable_instance_exists(id, "BLIKSEM") && BLIKSEM) { form_flags = form_flags | 2; }
+            if (variable_instance_exists(id, "DYING") && DYING) { form_flags = form_flags | 4; }
+            bvx = variable_instance_exists(id, "HSP") ? HSP : 0;
+            bvy = variable_instance_exists(id, "VSP") ? VSP : 0;
+            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "XSCALE") ? XSCALE : 1;
+            bp2 = variable_instance_exists(id, "YSCALE") ? YSCALE : 1;
+            bp3 = variable_instance_exists(id, "FLOAT") ? FLOAT : 1;
+            bp4 = variable_instance_exists(id, "M") ? M : 0;
+            bp5 = variable_instance_exists(id, "SHAKE") ? SHAKE : 0;
+            bp6 = variable_instance_exists(id, "ani") ? ani : 0;
         }
         else if (bkind == 3)
         {
             bvx = hspeed;
             bvy = vspeed;
-            b_sub_img = img;
-            b_dir = (DIR < 0) ? -1 : 1;
-            bp1 = SCALE;
-            bp2 = XSCALE;
-            bp3 = YSCALE;
-            bp4 = EYE_Yscale;
-            bp5 = MOVE;
-            bp6 = PD;
+            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
+            b_dir = (variable_instance_exists(id, "DIR") && DIR < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "SCALE") ? SCALE : 1;
+            bp2 = variable_instance_exists(id, "XSCALE") ? XSCALE : 1;
+            bp3 = variable_instance_exists(id, "YSCALE") ? YSCALE : 1;
+            bp4 = variable_instance_exists(id, "EYE_Yscale") ? EYE_Yscale : 0;
+            bp5 = variable_instance_exists(id, "MOVE") ? MOVE : 1;
+            bp6 = variable_instance_exists(id, "PD") ? PD : 0;
         }
         else if (bkind == 4)
         {
-            if (got_ultra) { form_flags = form_flags | 1; }
-            b_sub_img = ind;
-            b_dir = (dir < 0) ? -1 : 1;
-            bp1 = size;
-            bp2 = bodyA;
-            bp3 = bodyA2;
-            bp4 = face + (clamp(face_ind, 0, 9) * 0.1);
-            bp5 = clamp(round(door_ind), 0, 99) + (clamp(round(HEAT * 10), 0, 999) * 100);
-            bp6 = armlA;
+            if (variable_instance_exists(id, "got_ultra") && got_ultra) { form_flags = form_flags | 1; }
+            b_sub_img = variable_instance_exists(id, "ind") ? ind : 0;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "size") ? size : 1;
+            bp2 = variable_instance_exists(id, "bodyA") ? bodyA : 0;
+            bp3 = variable_instance_exists(id, "bodyA2") ? bodyA2 : 0;
+            var _kface = variable_instance_exists(id, "face") ? face : 529;
+            var _kfind = variable_instance_exists(id, "face_ind") ? face_ind : 0;
+            var _kdoor = variable_instance_exists(id, "door_ind") ? door_ind : 0;
+            var _kheat = variable_instance_exists(id, "HEAT") ? HEAT : 0.5;
+            bp4 = _kface + (clamp(_kfind, 0, 9) * 0.1);
+            bp5 = clamp(round(_kdoor), 0, 99) + (clamp(round(_kheat * 10), 0, 999) * 100);
+            bp6 = variable_instance_exists(id, "armlA") ? armlA : 0;
         }
         else if (bkind == 5)
         {
-            if (ANGRY) { form_flags = form_flags | 1; }
-            if (sleeping) { form_flags = form_flags | 2; }
-            form_flags = form_flags | ((clamp(round(light), 0, 7)) << 2);
-            b_sub_img = img;
-            b_dir = (dir < 0) ? -1 : 1;
-            bp1 = move;
-            bp2 = yplus;
-            bp3 = angL;
-            bp4 = angR;
-            bp5 = himgL;
-            bp6 = himgR;
+            if (variable_instance_exists(id, "ANGRY") && ANGRY) { form_flags = form_flags | 1; }
+            if (variable_instance_exists(id, "sleeping") && sleeping) { form_flags = form_flags | 2; }
+            var _tlight = variable_instance_exists(id, "light") ? light : 0;
+            form_flags = form_flags | ((clamp(round(_tlight), 0, 7)) << 2);
+            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "move") ? move : 0;
+            bp2 = variable_instance_exists(id, "yplus") ? yplus : 0;
+            bp3 = variable_instance_exists(id, "angL") ? angL : 0;
+            bp4 = variable_instance_exists(id, "angR") ? angR : 0;
+            bp5 = variable_instance_exists(id, "himgL") ? himgL : 0;
+            bp6 = variable_instance_exists(id, "himgR") ? himgR : 0;
         }
         else if (bkind == 6)
         {
-            if (violent) { form_flags = form_flags | 1; }
-            if (free) { form_flags = form_flags | 2; }
-            bvx = wspeed;
-            bvy = vsp;
-            b_sub_img = img[1];
-            b_dir = (dir < 0) ? -1 : 1;
-            bp1 = move;
-            bp2 = scale;
-            bp3 = duck;
+            if (variable_instance_exists(id, "violent") && violent) { form_flags = form_flags | 1; }
+            if (variable_instance_exists(id, "free") && free) { form_flags = form_flags | 2; }
+            bvx = variable_instance_exists(id, "wspeed") ? wspeed : 0;
+            bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
+            b_sub_img = variable_instance_exists(id, "img") ? img[1] : 0;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "move") ? move : 0;
+            bp2 = variable_instance_exists(id, "scale") ? scale : 1;
+            bp3 = variable_instance_exists(id, "duck") ? duck : 0;
         }
         else if (bkind == 7)
         {
-            if (angry) { form_flags = form_flags | 1; }
-            if (free) { form_flags = form_flags | 2; }
-            if (RUN) { form_flags = form_flags | 4; }
-            bvx = wspeed;
-            bvy = vsp;
-            b_sub_img = img;
-            b_dir = (dir < 0) ? -1 : 1;
-            bp1 = move;
-            bp2 = head;
-            bp3 = weapon;
+            if (variable_instance_exists(id, "angry") && angry) { form_flags = form_flags | 1; }
+            if (variable_instance_exists(id, "free") && free) { form_flags = form_flags | 2; }
+            if (variable_instance_exists(id, "RUN") && RUN) { form_flags = form_flags | 4; }
+            bvx = variable_instance_exists(id, "wspeed") ? wspeed : 0;
+            bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
+            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "move") ? move : 0;
+            bp2 = variable_instance_exists(id, "head") ? head : 0;
+            bp3 = variable_instance_exists(id, "weapon") ? weapon : 0;
         }
         else if (bkind == 8)
         {
             bvx = hspeed;
             bvy = vspeed;
-            b_sub_img = img;
+            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
             b_dir = 1;
-            bp1 = ATTACK;
-            bp2 = M;
+            bp1 = variable_instance_exists(id, "ATTACK") ? ATTACK : 0;
+            bp2 = variable_instance_exists(id, "M") ? M : 0;
         }
         else if (bkind == 9)
         {
-            if (INTRODUCTION) { form_flags = form_flags | 1; }
-            if (STARTED) { form_flags = form_flags | 2; }
-            if (DEAD) { form_flags = form_flags | 4; }
-            if (readyforEND) { form_flags = form_flags | 8; }
-            if (ANGRY) { form_flags = form_flags | 16; }
+            var _bk_dead = (variable_instance_exists(id, "DEAD") && DEAD);
+            if (variable_instance_exists(id, "INTRODUCTION") && INTRODUCTION) { form_flags = form_flags | 1; }
+            if (variable_instance_exists(id, "STARTED") && STARTED) { form_flags = form_flags | 2; }
+            if (_bk_dead) { form_flags = form_flags | 4; }
+            if (variable_instance_exists(id, "readyforEND") && readyforEND) { form_flags = form_flags | 8; }
+            if (variable_instance_exists(id, "ANGRY") && ANGRY) { form_flags = form_flags | 16; }
             if (instance_exists(objBKrockdoor)) { form_flags = form_flags | 32; }
-            if (prepBlaf > 0) { form_flags = form_flags | 64; }
-            form_flags = form_flags | ((clamp(round(FootTurn), 1, 4) & 7) << 8);
+            if (variable_instance_exists(id, "prepBlaf") && prepBlaf > 0) { form_flags = form_flags | 64; }
+            var _bk_ft = variable_instance_exists(id, "FootTurn") ? FootTurn : 1;
+            form_flags = form_flags | ((clamp(round(_bk_ft), 1, 4) & 7) << 8);
             if (instance_exists(objBKrock))
             {
                 b_hp1 = objBKrock.Hp[1];
                 b_hp2 = objBKrock.Hp[2];
                 b_img_idx = objBKrock.image_index;
             }
-            else if (DEAD)
+            else if (_bk_dead)
             {
                 b_hp1 = 0;
                 b_hp2 = 150;
                 b_img_idx = 4;
             }
-            bvx = (d_hspeed != 0) ? d_hspeed : (x - xprevious);
-            bvy = (d_vspeed != 0) ? d_vspeed : (y - yprevious);
-            b_sub_img = clamp(round(img[1]), 0, 9) + (clamp(round(img[2]), 0, 9) * 10);
-            b_ang = ANGLE;
-            b_dir = (dir < 0) ? -1 : 1;
-            bp1 = M;
-            bp2 = UPPP;
-            bp3 = mouthAng1;
-            bp4 = mouthAng2;
-            bp5 = UPPPspd;
-            bp6 = feetGoUnder;
+            var _dhx = variable_instance_exists(id, "d_hspeed") ? d_hspeed : 0;
+            var _dvy = variable_instance_exists(id, "d_vspeed") ? d_vspeed : 0;
+            bvx = (_dhx != 0) ? _dhx : (x - xprevious);
+            bvy = (_dvy != 0) ? _dvy : (y - yprevious);
+            b_sub_img = variable_instance_exists(id, "img") ? (clamp(round(img[1]), 0, 9) + (clamp(round(img[2]), 0, 9) * 10)) : 0;
+            b_ang = variable_instance_exists(id, "ANGLE") ? ANGLE : 0;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "M") ? M : 7.2;
+            bp2 = variable_instance_exists(id, "UPPP") ? UPPP : 0;
+            bp3 = variable_instance_exists(id, "mouthAng1") ? mouthAng1 : 0;
+            bp4 = variable_instance_exists(id, "mouthAng2") ? mouthAng2 : 0;
+            bp5 = variable_instance_exists(id, "UPPPspd") ? UPPPspd : 0;
+            bp6 = variable_instance_exists(id, "feetGoUnder") ? feetGoUnder : 0;
         }
         else if (bkind == 10)
         {
-            if (LIVE) { form_flags = form_flags | 1; }
-            if (DEAD) { form_flags = form_flags | 2; }
-            if (warmup) { form_flags = form_flags | 4; }
+            var _mk_dead = (variable_instance_exists(id, "DEAD") && DEAD);
+            if (variable_instance_exists(id, "LIVE") && LIVE) { form_flags = form_flags | 1; }
+            if (_mk_dead) { form_flags = form_flags | 2; }
+            if (variable_instance_exists(id, "warmup") && warmup) { form_flags = form_flags | 4; }
             if (instance_exists(objMurkMask))
             {
                 b_hp1 = objMurkMask.Hp[1];
                 b_hp2 = objMurkMask.Hp[2];
             }
-            else if (DEAD)
+            else if (_mk_dead)
             {
                 b_hp1 = 0;
                 b_hp2 = 60;
             }
-            b_sub_img = clamp(round(img), 0, 9) + (clamp(round(eyes), 0, 9) * 10);
-            bp1 = M;
-            bp2 = down;
-            bp3 = stretchmouth;
-            bp4 = pot_y;
-            bp5 = heath;
-            bp6 = wiggle_a;
+            var _mk_img = variable_instance_exists(id, "img") ? img : 0;
+            var _mk_eyes = variable_instance_exists(id, "eyes") ? eyes : 0;
+            b_sub_img = clamp(round(_mk_img), 0, 9) + (clamp(round(_mk_eyes), 0, 9) * 10);
+            bp1 = variable_instance_exists(id, "M") ? M : -1;
+            bp2 = variable_instance_exists(id, "down") ? down : 53;
+            bp3 = variable_instance_exists(id, "stretchmouth") ? stretchmouth : 0;
+            bp4 = variable_instance_exists(id, "pot_y") ? pot_y : 0;
+            bp5 = variable_instance_exists(id, "heath") ? heath : 0;
+            bp6 = variable_instance_exists(id, "wiggle_a") ? wiggle_a : 0;
         }
         if (instance_exists(objBossHP))
         {
@@ -983,6 +995,11 @@ function scrCoopPuppetStepBoss()
         if (!variable_instance_exists(id, "fly")) { fly = y + lengthdir_y(-dir * -40, bodyA); }
         if (!variable_instance_exists(id, "frx")) { frx = x + lengthdir_x(-dir * 40, bodyA); }
         if (!variable_instance_exists(id, "fry")) { fry = y + lengthdir_y(-dir * 40, bodyA); }
+    }
+    else if (object_index == objDustboss)
+    {
+        if (!variable_instance_exists(id, "img")) { img = 0; }
+        if (!variable_instance_exists(id, "DustWall")) { DustWall = -1; }
     }
     if (!variable_instance_exists(id, "coop_boss_has_net") || !coop_boss_has_net)
     {
