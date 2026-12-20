@@ -20,11 +20,37 @@ foreach (var oname in checkObjects)
     Console.WriteLine($"[Verify-P4] Object {oname} (ID={Data.GameObjects.IndexOf(obj)}, Persist={obj.Persistent}, Vis={obj.Visible}, Parent={parentName}, Spr={obj.Sprite?.Name?.Content ?? "none"}) -> {totalEvents} events");
 }
 
+string[] coopGlobalScripts = {
+    "gml_GlobalScript_scrCoopCore",
+    "gml_GlobalScript_scrCoopMenuDraw",
+    "gml_GlobalScript_scrCoopMinimap",
+    "gml_GlobalScript_scrCoopDebug",
+    "gml_GlobalScript_scrCoopCombat",
+    "gml_GlobalScript_scrCoopEnemies",
+    "gml_GlobalScript_scrCoopBossRegistry",
+    "gml_GlobalScript_scrCoopBossSync",
+    "gml_GlobalScript_scrCoopBossDeathRevive",
+    "gml_GlobalScript_scrCoopBossAdapters"
+};
+foreach (var gsName in coopGlobalScripts)
+{
+    var gsCode = Data.Code.ByName(gsName);
+    if (gsCode is null) throw new Exception("Missing GlobalScript code: " + gsName);
+    if (!Data.GlobalInitScripts.Any(gi => gi.Code == gsCode))
+    {
+        throw new Exception("GlobalScript not registered in GlobalInitScripts: " + gsName);
+    }
+    Console.WriteLine($"[Verify-P4] Verified GlobalInitScript: {gsName}");
+}
+
 string[] checkCodes = {
     "gml_GlobalScript_scrCoopCore",
     "gml_GlobalScript_scrCoopMenuDraw",
+    "gml_GlobalScript_scrCoopMinimap",
+    "gml_GlobalScript_scrCoopDebug",
     "gml_GlobalScript_scrCoopCombat",
     "gml_GlobalScript_scrCoopEnemies",
+    "gml_GlobalScript_scrCoopBossRegistry",
     "gml_GlobalScript_scrCoopBossSync",
     "gml_GlobalScript_scrCoopBossDeathRevive",
     "gml_GlobalScript_scrCoopBossAdapters",

@@ -13,7 +13,25 @@ EnsureDataLoaded();
 string modRoot = @"c:\Antigravity\Wuppo-CoopMod";
 string srcDir = Path.Combine(modRoot, "src", "phase2");
 
-Console.WriteLine("[WuppoCoop-Phase3] Starting automated patch on " + Data.GeneralInfo?.DisplayName?.Content);
+string[] coopGlobalScripts = new[]
+{
+    "gml_GlobalScript_scrCoopCore",
+    "gml_GlobalScript_scrCoopMenuDraw",
+    "gml_GlobalScript_scrCoopMinimap",
+    "gml_GlobalScript_scrCoopDebug",
+    "gml_GlobalScript_scrCoopCombat",
+    "gml_GlobalScript_scrCoopEnemies",
+    "gml_GlobalScript_scrCoopBossRegistry",
+    "gml_GlobalScript_scrCoopBossSync",
+    "gml_GlobalScript_scrCoopBossDeathRevive",
+    "gml_GlobalScript_scrCoopBossAdapters"
+};
+
+Console.WriteLine("[WuppoCoop-Phase4] Starting automated modular patch on " + Data.GeneralInfo?.DisplayName?.Content);
+
+// ============================================================================
+// Asset & Source Helpers
+// ============================================================================
 
 UndertaleGameObject EnsureObject(string name, bool persistent, bool visible, int depth, string spriteName = null, string parentName = null)
 {
@@ -45,7 +63,7 @@ UndertaleGameObject EnsureObject(string name, bool persistent, bool visible, int
             }
         }
         Data.GameObjects.Add(obj);
-        Console.WriteLine($"[WuppoCoop-Phase3] Created object '{name}' (ID={Data.GameObjects.IndexOf(obj)}, Persistent={persistent})");
+        Console.WriteLine($"[WuppoCoop-Phase4] Created object '{name}' (ID={Data.GameObjects.IndexOf(obj)}, Persistent={persistent})");
     }
     else
     {
@@ -55,11 +73,6 @@ UndertaleGameObject EnsureObject(string name, bool persistent, bool visible, int
     }
     return obj;
 }
-
-var objCoopManager = EnsureObject("objCoopManager",      persistent: true, visible: false, depth: -1000);
-var objCoopMenu    = EnsureObject("objCoopMenu",         persistent: true, visible: true,  depth: -1500);
-var objRemoteWum   = EnsureObject("obj_remote_wum",      persistent: true, visible: true,  depth: 0, spriteName: "sprBoboMask");
-var objAtkDummy    = EnsureObject("obj_coop_atk_dummy",  persistent: true, visible: false, depth: 0, spriteName: "sprNothing", parentName: "parBoboAtk");
 
 string ReadSrc(string fileName)
 {
@@ -71,6 +84,1096 @@ string ReadSrc(string fileName)
     return File.ReadAllText(p, Encoding.UTF8);
 }
 
+// ============================================================================
+// 1. Co-op GlobalScripts & Custom Objects Registration
+// ============================================================================
+
+void RegisterCoopScriptsAndObjects(CodeImportGroup group)
+{
+    var objCoopManager = EnsureObject("objCoopManager",     persistent: true, visible: false, depth: -1000);
+    var objCoopMenu    = EnsureObject("objCoopMenu",        persistent: true, visible: true,  depth: -1500);
+    var objRemoteWum   = EnsureObject("obj_remote_wum",     persistent: true, visible: true,  depth: 0, spriteName: "sprBoboMask");
+    var objAtkDummy    = EnsureObject("obj_coop_atk_dummy", persistent: true, visible: false, depth: 0, spriteName: "sprNothing", parentName: "parBoboAtk");
+
+    foreach (string gsName in coopGlobalScripts)
+    {
+        group.QueueReplace(gsName, ReadSrc(gsName + ".gml"));
+    }
+
+    // objCoopManager events
+    group.QueueReplace(objCoopManager.EventHandlerFor(EventType.Create, Data), ReadSrc("objCoopManager_Create_0.gml"));
+    group.QueueReplace(objCoopManager.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, Data), ReadSrc("objCoopManager_Step_0.gml"));
+    group.QueueReplace(objCoopManager.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.EndStep, Data), ReadSrc("objCoopManager_Step_2.gml"));
+    group.QueueReplace(objCoopManager.EventHandlerFor(EventType.Other, (uint)EventSubtypeOther.RoomStart, Data), ReadSrc("objCoopManager_Other_4.gml"));
+    group.QueueReplace(objCoopManager.EventHandlerFor(EventType.Other, (uint)EventSubtypeOther.AsyncNetworking, Data), ReadSrc("objCoopManager_Other_68.gml"));
+    group.QueueReplace(objCoopManager.EventHandlerFor(EventType.CleanUp, Data), ReadSrc("objCoopManager_CleanUp_0.gml"));
+
+    // objCoopMenu events
+    group.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Create, Data), ReadSrc("objCoopMenu_Create_0.gml"));
+    group.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, Data), ReadSrc("objCoopMenu_Step_0.gml"));
+    group.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.Draw, Data), ReadSrc("objCoopMenu_Draw_0.gml"));
+    group.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Destroy, Data), ReadSrc("objCoopMenu_Destroy_0.gml"));
+
+    // obj_remote_wum & obj_coop_atk_dummy events
+    group.QueueReplace(objRemoteWum.EventHandlerFor(EventType.Create, Data), ReadSrc("obj_remote_wum_Create_0.gml"));
+    group.QueueReplace(objRemoteWum.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, Data), ReadSrc("obj_remote_wum_Step_0.gml"));
+    group.QueueReplace(objRemoteWum.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.Draw, Data), ReadSrc("obj_remote_wum_Draw_0.gml"));
+    group.QueueReplace(objRemoteWum.EventHandlerFor(EventType.CleanUp, Data), ReadSrc("obj_remote_wum_CleanUp_0.gml"));
+
+    group.QueueReplace(objAtkDummy.EventHandlerFor(EventType.Create, Data), ReadSrc("obj_coop_atk_dummy_Create_0.gml"));
+}
+
+// ============================================================================
+// 2. Core Lifecycle, Non-Pausing Esc System & Room/Lift Safety Hooks
+// ============================================================================
+
+void ApplyCoreHooks(CodeImportGroup group)
+{
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSYSTEM_Step_0",
+        "instance_create(x, y, objControllerConnectionChecker);",
+        "instance_create(x, y, objControllerConnectionChecker);\n    scrCoopLog(\"[objSYSTEM] Step_0 state 3->4 spawning objCoopManager\");\n    instance_create_depth(0, 0, -1000, objCoopManager);"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPause_Create_0",
+        "instance_activate_object(objMinimap);",
+        "instance_activate_object(objMinimap);\ninstance_activate_object(objCoopManager);\ninstance_activate_object(objCoopMenu);\ninstance_activate_object(obj_remote_wum);\ninstance_activate_object(obj_coop_atk_dummy);"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPause_Step_0",
+        "else if (!obj_exists(79) && !obj_exists(96) && !obj_exists(65) && !obj_exists(71) && !obj_exists(1171) && !obj_exists(1178))",
+        "else if (!obj_exists(79) && !obj_exists(96) && !obj_exists(65) && !obj_exists(71) && !obj_exists(1171) && !obj_exists(1178) && !instance_exists(objCoopMenu))"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPause_Alarm_0",
+        "if ((instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + obj_exists(1178)) == 0)",
+        "if ((instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + instance_number(objCoopMenu) + obj_exists(1178)) == 0)"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objController_Step_0",
+        "if (obj_exists(97) || obj_exists(95) || obj_exists(71) || obj_exists(96) || obj_exists(1171))",
+        "if (obj_exists(97) || obj_exists(95) || obj_exists(71) || obj_exists(96) || obj_exists(1171) || instance_exists(objCoopMenu) || (variable_global_exists(\"coop_suppress_pause\") && global.coop_suppress_pause > 0))"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objController_Step_2",
+        "if (!window_has_focus())",
+        "scrCoopZeroUnfocusedInput();\nif (!window_has_focus())"
+    );
+
+    // Live Non-Pausing Esc Menu in Co-op
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPause_Create_0",
+        "vxv = global.view0_left;",
+        "coop_live_pause = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0);\nif (coop_live_pause)\n{\n    depth = -9999;\n    vxv = global.view0_left;\n    vyv = global.view0_top;\n    pauseSurf = -1;\n    resizePauseSurf = -1;\n    blur_surface = -1;\n    LASTFRAME = -1;\n    PREV_ROOM = room;\n    ResumeGame = false;\n    alarmSet(0, 1);\n    white_alpha = 0;\n    CAMX = global.view0_left;\n    CAMY = global.view0_top;\n    CAMW = global.view0_width;\n    CAMH = global.view0_height;\n    time = 0;\n    do_blur = false;\n    exit;\n}\nvxv = global.view0_left;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPause_Create_0",
+        "instance_activate_object(objLightNshader);",
+        "instance_activate_object(objLightNshader);\ninstance_activate_object(objCoopManager);"
+    );
+
+    group.QueuePrepend(
+        "gml_Object_objPause_Step_0",
+        "if (variable_instance_exists(id, \"coop_live_pause\") && coop_live_pause)\n{\n    if (ResumeGame)\n    {\n        instance_destroy();\n        exit;\n    }\n    var _any_sub = instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + instance_number(objMultiplayerSelectControllers) + instance_number(objSwitchMultiplayerControls) + instance_number(objCoopMenu);\n    if (_any_sub == 0)\n    {\n        if (time > 6 && (global.pressPause || global.pressCancelMenu || keyboard_check_pressed(vk_escape)))\n        {\n            instance_destroy();\n            exit;\n        }\n        if (CheckAlarm(0) == -1)\n        {\n            alarmSet(0, 1);\n        }\n    }\n    time += 1;\n    exit;\n}\n"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPause_Step_0",
+        "if (CheckAlarm(0) == -1)\n    {\n        alarmSet(0, 1);\n    }",
+        "if (!instance_exists(objCoopMenu) && CheckAlarm(0) == -1)\n    {\n        alarmSet(0, 1);\n    }"
+    );
+
+    group.QueuePrepend(
+        "gml_Object_objPause_Alarm_0",
+        "if (instance_exists(objCoopMenu)) { exit; }\nif (variable_instance_exists(id, \"coop_live_pause\") && coop_live_pause)\n{\n    if ((instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + instance_number(objMultiplayerSelectControllers) + instance_number(objSwitchMultiplayerControls) + instance_number(objCoopMenu)) == 0)\n    {\n        instance_create(x, y, objPauseGameWindow);\n    }\n    exit;\n}\n"
+    );
+
+    group.QueuePrepend(
+        "gml_Object_objPause_Draw_0",
+        "if (variable_instance_exists(id, \"coop_live_pause\") && coop_live_pause)\n{\n    if (white_alpha < 0.32)\n    {\n        white_alpha += (global.DELTA * 0.02);\n    }\n    draw_set_kolor_optimalised(0);\n    draw_set_alpha_optimalised(white_alpha);\n    draw_rectangle(global.view0_left - 32, global.view0_top - 32, global.view0_right + 32, global.view0_bottom + 32, false);\n    draw_set_alpha_optimalised(1);\n    exit;\n}\n"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objController_Step_2",
+        "if (objPause.time < 600)",
+        "if ((!variable_instance_exists(objPause, \"coop_live_pause\") || !objPause.coop_live_pause) && objPause.time < 600)"
+    );
+
+    group.QueuePrepend(
+        "gml_Object_objDSloadgame_Alarm_0",
+        "if (instance_exists(objPause) && variable_instance_exists(objPause, \"coop_live_pause\") && objPause.coop_live_pause)\n{\n    with (objPause) { ResumeGame = true; }\n}\n"
+    );
+
+    // Keep Co-op room alive on Return to Title Screen
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrRestartToTitleScreen",
+        "audio_stop_sync_group(global.odio_group[0]);",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && instance_exists(objCoopManager))\n    {\n        scrCoopSoftReturnToTitleScreen();\n        exit;\n    }\n    audio_stop_sync_group(global.odio_group[0]);"
+    );
+
+    // Wumhouse elevator shaft crush & #1337 room-change coordinate self-heal guards
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTheLift_Step_0",
+        "if (point_distance(0, lift_y, 0, lift_yto) < 100)",
+        "scrCoopGuardLiftCrush(id, lift_vsp);\n    if (point_distance(0, lift_y, 0, lift_yto) < 100)"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrRoomChange",
+        "objCamera.ROOMSWAPDIRECTION = arg0;",
+        "if (scrCoopPreRoomChangeGuard(arg0))\n    {\n        exit;\n    }\n    objCamera.ROOMSWAPDIRECTION = arg0;"
+    );
+}
+
+// ============================================================================
+// 3. Menu, HUD Status Bar, World Nametags & Bobo Avatar Rendering Hooks
+// ============================================================================
+
+void ApplyMenuAndHudHooks(CodeImportGroup group)
+{
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMenuWindow_Create_0",
+        "y = (0.5 * global.view_height) + 38;",
+        "scrCoopInsertMainMenu();\ny = (0.5 * global.view_height) + 38;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMenuWindow_Create_0",
+        "gotIcons = -1;",
+        "scrCoopAdjustMainMenuLayout();\ngotIcons = -1;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrTitleScreenAction",
+        "case \"Options\":",
+        "case \"Online Coop\":\n            with (objTitleScreen)\n            {\n                instance_create_depth(0.5 * global.view0_width, 0.5 * global.view0_height, -1500, objCoopMenu);\n            }\n            break;\n        case \"Options\":"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPauseGameWindow_Create_0",
+        "switch (choices)",
+        "scrCoopInsertPauseMenu();\nswitch (choices)"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPauseGameWindow_Create_0",
+        "gotIcons = -1;",
+        "scrCoopAdjustPauseMenuLayout();\ngotIcons = -1;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objPauseGameWindow_Step_0",
+        "if (ACTION >= 0)\n{",
+        "if (ACTION >= 0)\n{\n    if (scrCoopHandlePauseAction())\n    {\n        exit;\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawChoiceWindow",
+        "draw_sprite_ext(windowsprite, windowimg, X, Y, scale[1], scale[1], 0, c_white, 1);",
+        "scrCoopDrawChoiceWindowBg(windowsprite, windowimg, X, Y, scale[1]);"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawGui",
+        "var curxg = global.CursorXgui;\n    var curyg = global.CursorYgui;",
+        "var curxg = global.CursorXgui;\n    var curyg = global.CursorYgui;\n    with (objCoopManager)\n    {\n        scrCoopWorldNametagsDraw();\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawGui",
+        "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }",
+        "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }\n    with (objCoopManager)\n    {\n        scrCoopHudDraw();\n    }\n    with (objCoopMenu)\n    {\n        scrCoopMenuDraw();\n    }"
+    );
+
+    // Local & Remote Bobo Avatar / Hat / Cosmetic Color Rendering
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrGetItemPosition",
+        "case objBobo:",
+        "case objBobo:\n        case obj_remote_wum:"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
+        "var belAngle = (vsp * 10) + (wspeed * -10) + wepAdObj.angle;",
+        "var belAngle = (vsp * 10) + (wspeed * -10) + (wepAdObjExists ? wepAdObj.angle : 0);"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
+        "if (obj_exists(229))\n            {\n                ipox = scrGetItemPosition(8, 1, arg[0], arg[1]);\n                with (objBoboBirdukus)\n                {\n                    scrDrawBoboBirdukus(ipox[0], ipox[1]);\n                }\n            }",
+        "ipox = scrGetItemPosition(8, 1, arg[0], arg[1]);\n            scrCoopDrawBirdukus(id, ipox[0], ipox[1]);"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
+        "var ttecelr = global.denksnavelcolor;",
+        "var ttecelr = (object_index == obj_remote_wum) ? ((curItemCol > 0 && curItemCol != 16777215) ? curItemCol : 255) : global.denksnavelcolor;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
+        "draw_sprite_ext(sprHalloweenGhost, ghost_img, drawX, drawY + UD012, tSCEL * dir, tSCEL - UD205, Ang124, col[1], 1);",
+        "draw_sprite_ext(sprHalloweenGhost, ghost_img, drawX, drawY + UD012, tSCEL * dir, tSCEL - UD205, Ang124, (variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? 16777215 : col[1], 1);"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
+        "if (obj_exists(126))",
+        "if (object_index == objBobo && obj_exists(126))"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Draw_0",
+        "scrBoboDraw();",
+        "var _coop_saved_c1 = col[1];\n    if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && global.coop_color_idx > 0)\n    {\n        col[1] = merge_colour(col[1], scrCoopGetColorValue(global.coop_color_idx), 0.65);\n    }\n    scrBoboDraw();\n    col[1] = _coop_saved_c1;"
+    );
+}
+
+// ============================================================================
+// 4. Area Minimap Teammate Icons Hook
+// ============================================================================
+
+void ApplyMinimapHooks(CodeImportGroup group)
+{
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrMinimapDrawArea",
+        "var al2 = array_length_1d(tarray_draw_pois2);",
+        "scrCoopDrawMinimapPeers(drax, dray, width, height, getarea, area_colour, icon_color);\n    var al2 = array_length_1d(tarray_draw_pois2);"
+    );
+}
+
+// ============================================================================
+// 5. Debug Diagnostics & Release Mode Hook (Hotkeys controlled via COOP_DEBUG_HOTKEYS in scrCoopDebug)
+// ============================================================================
+
+void ApplyDebugHooks(CodeImportGroup group)
+{
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSYSTEM_Create_0",
+        "global.last_loadgame_playtimeS = 0;",
+        "global.last_loadgame_playtimeS = 0;\ngml_release_mode(false);\nscrCoopLog(\"[objSYSTEM] Create_0 finished! platform=\" + string(global.GAME_PLATFORM_STATE));"
+    );
+}
+
+// ============================================================================
+// 6. Combat, Projectiles, Damage Forwarding & Unique Weapon Deduplication Hooks
+// ============================================================================
+
+void ApplyCombatAndLootHooks(CodeImportGroup group)
+{
+    // Remote visual projectiles pop on contact, block dummy/out-of-phase Boss hits, and enforce Boss projectile destruction
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGetHit",
+        "var isBoboBullet = false;",
+        "if (!scrCoopAllowLocalHitOnTarget(arg[0], arg[1]))\n    {\n        exit;\n    }\n    var isBoboBullet = false;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGetHit",
+        "if (destroyOther)",
+        "if (gotHit && isBoboBullet && instance_exists(arg[0]) && scrCoopIsBossInstance(arg[0]))\n    {\n        destroyOther = true;\n    }\n    if (destroyOther)"
+    );
+
+    // Forward authoritative local damage to all same-room peers over TCP
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGotHit",
+        "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n    }",
+        "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n        scrCoopOnLocalEnemyDamaged(arg[0], arg[1], ZeDamage, arg[3], arg[4]);\n    }"
+    );
+
+    // Gumgumgun & Shockgun projectiles (objBoboGumball & child objBoboShockball)
+    group.QueuePrepend(
+        "gml_Object_objBoboGumball_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n{\n    if (glow) { scrLightBlast(x, y, 1, image_blend); }\n    if (fire) { scrSoundSpecPitch(223, false, 0.8 + random(0.2), 0.9 + random(0.2)); }\n    exit;\n}\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objBoboGumball_Alarm_0",
+        "\nvar _coop_pf = (fire ? 1 : 0) | (glow ? 2 : 0) | (in_water ? 4 : 0);\nvar _coop_pt = (object_index == objBoboShockball) ? 4 : 1;\nscrCoopSendProjectile(_coop_pt, x, y, Xspd, Yspd, cGRAV, image_blend, sprite_index, image_xscale, _coop_pf);\n"
+    );
+
+    // Bazooka gumball (objBoboBazGumball) + prevent remote cluster AOE double damage
+    group.QueuePrepend(
+        "gml_Object_objBoboBazGumball_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n{\n    if (glow) { scrLightBlast(x, y, 1, image_blend); }\n    if (fire) { scrSoundSpecPitch(223, false, 0.8 + random(0.2), 0.9 + random(0.2)); }\n    exit;\n}\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objBoboBazGumball_Alarm_0",
+        "\nvar _coop_bf = (fire ? 1 : 0) | (glow ? 2 : 0) | (in_water ? 4 : 0) | (clamp(round(cluster), 0, 15) << 4);\nscrCoopSendProjectile(2, x, y, Xspd, Yspd, cGRAV, image_blend, sprite_index, image_xscale, _coop_bf);\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBoboBazGumball_Destroy_0",
+        "var tras = scrCreateBoboAtkAllEnemiesOnce(3 + irandom(3) + round(1.5 * cluster), 15, 3);\n                    tras.image_blend = tcolllrrr;",
+        "if (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n                    {\n                        var tras = scrCreateBoboAtkAllEnemiesOnce(3 + irandom(3) + round(1.5 * cluster), 15, 3);\n                        tras.image_blend = tcolllrrr;\n                    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBoboBazGumball_Destroy_0",
+        "t = instance_create(x, y, objBoboGumball);\n                if (instance_exists(t))\n                {",
+        "t = instance_create(x, y, objBoboGumball);\n                if (instance_exists(t))\n                {\n                    if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n                    {\n                        t.coop_is_remote = true;\n                    }"
+    );
+
+    // Bucket / Ultrabucket water shot (objBoboBluswaterShot3)
+    group.QueuePrepend(
+        "gml_Object_objBoboBluswaterShot3_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n{\n    visible = true;\n    alarmSet(3, 2 + random(48));\n    exit;\n}\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objBoboBluswaterShot3_Alarm_0",
+        "\nscrCoopSendProjectile(3, x, y, Xspd, Yspd, cGRAV, image_blend, sprite_index, image_xscale, 0);\n"
+    );
+
+    // Newspaper shot (objBoboKrantShot), Popo melee hat (objBoboPopoATK), Gum trap (objBoboTrap1)
+    group.QueueAppend(
+        "gml_Object_objBoboKrantShot_Alarm_0",
+        "\nif (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n{\n    scrCoopSendProjectile(5, x, y, Tx, Ty, 0.5, image_blend, sprite_index, image_xscale, 0);\n}\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objBoboPopoATK_Create_0",
+        "\nif (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n{\n    scrCoopSendProjectile(6, x, y, image_angle, 0, 0, image_blend, sprite_index, image_xscale, 0);\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Alarm_1",
+        "var i = instance_create(x, y, objBoboTrap1);\n                        i.vsp = -3;",
+        "var i = instance_create(x, y, objBoboTrap1);\n                        i.vsp = -3;\n                        scrCoopSendProjectile(7, i.x, i.y, 0, -3, 0.5, 16777215, sprBoboTrap1, 1, 0);"
+    );
+
+    // Teammate hurt floating damage numbers (scrBoboHurt, scrBoboHurtSmall, objBobo_Alarm_0 heat/poison)
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboHurt",
+        "Hp[1] -= damage;\n        scrDmg(damage, 1);",
+        "Hp[1] -= damage;\n        scrDmg(damage, 1);\n        scrCoopSendPlayerHurt(damage, 1);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboHurtSmall",
+        "var damage = arg0;\n            Hp[1] -= damage;",
+        "var damage = arg0;\n            Hp[1] -= damage;\n            if (damage > 0) { scrCoopSendPlayerHurt(damage, 0); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Alarm_0",
+        "Hp[1] -= heath_dmg;",
+        "Hp[1] -= heath_dmg;\n            scrCoopSendPlayerHurt(heath_dmg, 0);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Alarm_0",
+        "Hp[1] -= poison_dmg;",
+        "Hp[1] -= poison_dmg;\n            scrCoopSendPlayerHurt(poison_dmg, 0);"
+    );
+
+    // Unique single-weapon pickup & save load deduplication
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objWehaPickup_Collision_parPlayer",
+        "if (WEAPON != 500)",
+        "if (variable_instance_exists(id, \"coop_picked_once\") && coop_picked_once)\n        {\n            instance_destroy();\n            exit;\n        }\n        if (WEAPON != 500)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objWehaPickup_Collision_parPlayer",
+        "scrAddItemToInventory(WEAPON, col2, quantity);",
+        "coop_picked_once = true;\n            scrAddItemToInventory(WEAPON, col2, quantity);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrAddItemToInventory",
+        "var maxQ = 99;",
+        "var maxQ = scrCoopIsUniqueSingleWeapon(arg[0]) ? 1 : 99;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrAddItemToInventory",
+        "if (!success)",
+        "if (!success && maxQ == 1)\n    {\n        for (var _uqi = 0; _uqi <= global.totalweha; _uqi += 1)\n        {\n            if (objBobo.wep[_uqi] == arg[0] && objBobo.wepCol[_uqi] == arg[1])\n            {\n                objBobo.wepQ[_uqi] = 1;\n                if (objBobo.curItem == arg[0] && objBobo.curItemQ > 1) { objBobo.curItemQ = 1; }\n                scrBoboCheckGotItemVariables();\n                return _uqi;\n            }\n        }\n    }\n    if (!success)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrLoadGame2",
+        "BOBO.wepQ[i] = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"wehaQ\" + string(i), 1);",
+        "BOBO.wepQ[i] = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"wehaQ\" + string(i), 1);\n        if (BOBO.wep[i] >= 0 && scrCoopIsUniqueSingleWeapon(BOBO.wep[i]) && BOBO.wepQ[i] > 1)\n        {\n            BOBO.wepQ[i] = 1;\n        }"
+    );
+}
+
+// ============================================================================
+// 7. Room Authority & Regular Enemy Puppet Hooks
+// ============================================================================
+
+void ApplyRegularEnemyHooks(CodeImportGroup group)
+{
+    // Combat Fnakkers (objFnakker1, objFnakiant1 via inheritance, objFnakled1, objFnakSlab1, objFnakSlab2)
+    foreach (string fnakStep in new[] {
+        "gml_Object_objFnakker1_Step_0",
+        "gml_Object_objFnakled1_Step_0",
+        "gml_Object_objFnakSlab1_Step_0",
+        "gml_Object_objFnakSlab2_Step_0"
+    })
+    {
+        group.QueuePrepend(fnakStep, "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
+    }
+    group.QueuePrepend(
+        "gml_Object_objFnakker1_Alarm_0",
+        "if (scrCoopIsEnemyPuppet()) { alarmSet(0, 10); if (img[1] < 3) { img[1] += 1; } else { img[1] = 0; } depth = 1 - (0.00001 * y); exit; }\n"
+    );
+    group.QueuePrepend("gml_Object_objFnakker1_Alarm_3", "if (scrCoopIsEnemyPuppet()) { alarmSet(3, 60); exit; }\n");
+    foreach (string fnakAiAlarm in new[] {
+        "gml_Object_objFnakker1_Alarm_1",
+        "gml_Object_objFnakker1_Alarm_2",
+        "gml_Object_objFnakker1_Alarm_5",
+        "gml_Object_objFnakker1_Alarm_6"
+    })
+    {
+        group.QueuePrepend(fnakAiAlarm, "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    }
+
+    // Combat/Wandering Bliones (objBlione1 when CONVERSATION == "")
+    group.QueuePrepend("gml_Object_objBlione1_Step_0", "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
+    group.QueuePrepend(
+        "gml_Object_objBlione1_Alarm_0",
+        "if (scrCoopIsEnemyPuppet()) { alarmSet(0, 10); if (img < 3) { img += 1; } else { img = 0; } HPdisp2 = HPdisp; HPdisp = 10 - round(10 * (Hp[1] / max(1, Hp[2]))); exit; }\n"
+    );
+    group.QueuePrepend("gml_Object_objBlione1_Alarm_9", "if (scrCoopIsEnemyPuppet()) { alarmSet(9, 60); exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Alarm_2", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Alarm_10", "if (scrCoopIsEnemyPuppet()) { alarmSet(10, 120); exit; }\n");
+
+    // Sewer Vermin & Overworld Mobs
+    foreach (string mobStep in new[] {
+        "gml_Object_objKnijp_Step_0",
+        "gml_Object_objWaterKnijp_Step_0",
+        "gml_Object_objKnef_Step_0",
+        "gml_Object_objKnefWater_Step_0",
+        "gml_Object_objKnelf_Step_0",
+        "gml_Object_objKregp_Step_0",
+        "gml_Object_objBulga_Step_0",
+        "gml_Object_objMuilkruip_Step_0",
+        "gml_Object_objOldTwnKneft1_Step_0",
+        "gml_Object_objWaterKneft_Step_0",
+        "gml_Object_objWorm1_Step_0"
+    })
+    {
+        group.QueuePrepend(mobStep, "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
+    }
+
+    foreach (string spitAlarm2 in new[] {
+        "gml_Object_objKnef_Alarm_2",
+        "gml_Object_objKnefWater_Alarm_2",
+        "gml_Object_objKnelf_Alarm_2",
+        "gml_Object_objBulga_Alarm_2",
+        "gml_Object_objMuilkruip_Alarm_2"
+    })
+    {
+        group.QueuePrepend(spitAlarm2, "if (scrCoopIsEnemyPuppet()) { alarmSet(2, 120); move = 0; exit; }\n");
+    }
+
+    group.QueuePrepend("gml_Object_objBulga_Alarm_4", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBulga_Create_0",
+        "selfDestructProg = 0;",
+        "selfDestructProg = 0;\nangle2 = 0;"
+    );
+    group.QueuePrepend(
+        "gml_Object_objOldTwnKneft1_Alarm_0",
+        "if (scrCoopIsEnemyPuppet()) { img += 1; if (img >= 4) { img = 0; } alarmSet(0, 10); exit; }\n"
+    );
+    group.QueuePrepend("gml_Object_objOldTwnKneft1_Alarm_5", "if (scrCoopIsEnemyPuppet()) { alarmSet(5, 120); exit; }\n");
+    group.QueuePrepend("gml_Object_objOldTwnKneft1_Alarm_6", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objWaterKneft_Alarm_1", "if (scrCoopIsEnemyPuppet()) { alarmSet(1, 30); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objWaterKneft_Create_0",
+        "rapidfire = 0;",
+        "rapidfire = 0;\nUD = 0;"
+    );
+    group.QueuePrepend("gml_Object_objWorm1_Alarm_2", "if (scrCoopIsEnemyPuppet()) { alarmSet(2, 90); exit; }\n");
+    group.QueuePrepend("gml_Object_objWorm1_Alarm_3", "if (scrCoopIsEnemyPuppet()) { alarmSet(3, 90); exit; }\n");
+
+    // Krenktorium floating ghost (objSpom)
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpom_Step_0",
+        "scrCollisionBoboLightKrenktoriumGetHit(0, 1);",
+        "scrCollisionBoboLightKrenktoriumGetHit(0, 1);\nif (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }"
+    );
+
+    // Sewer Vermin Arena wave spawner (objVerminCreator) — only Room Authority spawns waves
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objVerminCreator_Alarm_0",
+        "alarmSet(0, 1);",
+        "alarmSet(0, 1);\nif (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIRoomAuthority(scrCoopGetActualRoom())) { exit; }"
+    );
+
+    // Sync Fnakker thrown rocks (objFnakRock & child objFnakiantRock) from Room Authority
+    group.QueuePrepend(
+        "gml_Object_objFnakRock_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { exit; }\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objFnakRock_Alarm_0",
+        "\nif (!FRIENDLY) { scrCoopSendEnemyProj(object_index, x, y, hspeed, vspeed, gravity, sprite_index, AngPlus); }\n"
+    );
+}
+
+// ============================================================================
+// 8. Boss Common Lifecycle, HP Scaling, Arena Lock & Death-to-Spectate Hooks
+// ============================================================================
+
+void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
+{
+    // Boss HP Bar & Dynamic Co-op HP Scaling
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossHPupdate",
+        "if (object_index == objMiniBlendbjick && HPdisplay == -1)",
+        "if (!variable_instance_exists(id, \"HPdisplay\"))\n    {\n        HPdisplay = -1;\n    }\n    if (object_index == objMiniBlendbjick && HPdisplay == -1)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossInitialize",
+        "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }",
+        "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }\n    scrBossHPupdate();\n    if (object_index != objFishyboss)\n    {\n        scrCoopOnLocalBossTriggered();\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossInitialize",
+        "Hp[2] = arg[0];\n    if (arg[1] == -1)\n    {\n        Hp[1] = Hp[2];\n    }\n    else\n    {\n        Hp[1] = arg[1];\n    }",
+        "Hp[2] = arg[0];\n    if (arg[1] == -1)\n    {\n        Hp[1] = Hp[2];\n    }\n    else\n    {\n        Hp[1] = arg[1];\n    }\n    arg[2] = scrCoopApplyBossInitScaling(arg[0], arg[1], arg[2]);"
+    );
+
+    // Cross-Save Boss Kill Broadcast
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBosskill",
+        "var bigboss = false;",
+        "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n    {\n        exit;\n    }\n    var bigboss = false;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBosskill",
+        "scrMinimapUpdate();",
+        "if (object_index == objBKrock) { global.RVAR[4] = 1; }\n    scrCoopOnLocalBossKilled(object_index, bossid);\n    scrMinimapUpdate();"
+    );
+
+    // Common Boss Puppet / Authority Step Dispatch (must run before per-Boss Step_0 edits)
+    group.QueuePrepend("gml_Object_objMiniBlendbjick_Step_0", "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
+
+    foreach (string bossStep in new[] {
+        "gml_Object_objFishyboss_Step_0",
+        "gml_Object_objBlendbjick_Step_0",
+        "gml_Object_objBlafknoft_Step_0",
+        "gml_Object_objMurk_Step_0",
+        "gml_Object_objDustboss_Step_0",
+        "gml_Object_objKingCone_Step_0",
+        "gml_Object_objChefnaquer_Step_0",
+        "gml_Object_objHarft_Step_0"
+    })
+    {
+        group.QueuePrepend(bossStep, "if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
+    }
+    group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
+    group.QueuePrepend("gml_Object_objTLWF_Step_0", "if (scrCoopIsBossPuppet() && ANGRY) { scrCoopPuppetStepBoss(); exit; }\nif (ANGRY) { scrCoopOnBossAuthorityStep(); }\n");
+
+    // Boss Arena Boundary Lockdown & Vertical Fall Rescue
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
+        "if (objBobo.x > (room_width - 24))",
+        "if (scrCoopClampBossArenaBobo())\n    {\n        exit;\n    }\n    if (objBobo.x > (room_width - 24))"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBobo_Other_1",
+        "if (scrCoopIsBossArenaLocked()) { scrCoopClampBossArenaBobo(); exit; }\nif (PARALYZED && DEAD == 0 && (!variable_global_exists(\"coop_downed\") || !global.coop_downed) && !is_message()) { PARALYZED = 0; }\n"
+    );
+
+    // Co-op Boss Downed / Spectate / Teammate Rescue / Party Wipe & Camera Follow
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDead",
+        "if (visible == true)",
+        "if (scrCoopInterceptBoboDead())\n    {\n        exit;\n    }\n    if (visible == true)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objCamera_Step_2",
+        "var targx = objBobo.x;\n        var targy = objBobo.y;",
+        "var targx = instance_exists(objBobo) ? objBobo.x : x;\n        var targy = instance_exists(objBobo) ? objBobo.y : y;\n        if (variable_global_exists(\"coop_downed\") && global.coop_downed)\n        {\n            var _coop_spec = scrCoopGetSpectateTarget();\n            if (_coop_spec != noone && instance_exists(_coop_spec))\n            {\n                targx = _coop_spec.x;\n                targy = _coop_spec.y;\n            }\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objCamera_Step_2",
+        "if (TARG == objBobo.id)",
+        "if (instance_exists(objBobo) && TARG == objBobo.id)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objCamera_Step_2",
+        "if (diab)\n{\n    if (diab)",
+        "if (instance_exists(objPause) || instance_exists(objCoopMenu) || !instance_exists(objBobo))\n{\n    diab = 0;\n}\nif (diab)\n{\n    if (diab)"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBossCameraMini_Step_0",
+        "if (!instance_exists(objBobo))\n{\n    if (BOSS_INSTANCE != -1 && !instance_exists(BOSS_INSTANCE)) { instance_destroy(); }\n    exit;\n}\nif (variable_global_exists(\"coop_downed\") && global.coop_downed)\n{\n    var _bspec = scrCoopGetSpectateTarget();\n    if (_bspec != noone && instance_exists(_bspec))\n    {\n        x = _bspec.x;\n        y = lerp(y, 230 + (_bspec.y * 0.12), 0.15);\n        if (BOSS_INSTANCE != -1 && !instance_exists(BOSS_INSTANCE)) { instance_destroy(); }\n        exit;\n    }\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBossCameraV2_Step_1",
+        "var objlist = [121, 560, 584, 734];",
+        "var _bcv2_p = 121;\nif (variable_global_exists(\"coop_downed\") && global.coop_downed)\n{\n    var _bcv2_sp = scrCoopGetSpectateTarget();\n    if (_bcv2_sp != noone && instance_exists(_bcv2_sp)) { _bcv2_p = _bcv2_sp; }\n}\nvar objlist = [_bcv2_p, 560, 584, 734];"
+    );
+}
+
+// ============================================================================
+// 9. Per-Boss AI Aggro, Projectile Sync & Arena/Dialogue Adapters
+// ============================================================================
+
+void ApplyBossAdapterHooks(CodeImportGroup group)
+{
+    // --- Fishyboss (rm_15_12 / rm_22_12) ---
+    group.QueueAppend("gml_Object_objFishyboss_Create_0", "\nscrCoopOnLocalBossTriggered();\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Step_0",
+        "ANGLE = point_direction(x, y, objBobo.x, objBobo.y) - 90;",
+        "ANGLE = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY()) - 90;"
+    );
+    group.QueuePrepend("gml_Object_objFishyboss_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 60); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_0",
+        "if (objBobo.x < x)",
+        "if (scrCoopBossTgtX() < x)"
+    );
+    group.QueuePrepend("gml_Object_objFishyboss_Alarm_1", "if (scrCoopIsBossPuppet()) { alarmSet(1, 10); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_1",
+        "atk.direction = point_direction(x, y, objBobo.x, objBobo.y);",
+        "atk.direction = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY());"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_1",
+        "with (atk)\n        {\n            deltamove_convert();\n        }",
+        "scrCoopSendBossProj(objFishyBossBlop, atk.x, atk.y, atk.hspeed, atk.vspeed, atk.gravity);\n        with (atk)\n        {\n            deltamove_convert();\n        }"
+    );
+    group.QueuePrepend(
+        "gml_Object_objFishyboss_Alarm_2",
+        "if (variable_instance_exists(id, \"coop_boss_loot_done\") && coop_boss_loot_done)\n{\n    Hp[1] = -1000;\n    mask_index = sprNothing;\n    exit;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_2",
+        "if (!global.bossmode_active)\n    {\n        gift = instance_create(x, y - 12, objWehaPickup);",
+        "if (!global.bossmode_active && variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n    {\n        scrCoopSpawnFishyBossLoot();\n    }\n    else if (!global.bossmode_active)\n    {\n        coop_boss_loot_done = true;\n        gift = instance_create(x, y - 12, objWehaPickup);"
+    );
+
+    // --- Blendbjick & MiniBlendbjick (rm_19_12) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjick_Step_0",
+        "var BOBOx = objBobo.x;",
+        "var BOBOx = scrCoopBossTgtX();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjick_Step_0",
+        "i1.dir = -dir;\n        i1.spd = 18;",
+        "i1.dir = -dir;\n        i1.spd = 18;\n        scrCoopSendBossProj(objBlendbjickShockwave, x43, groundy, -dir, 18, 0);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMiniBlendbjick_Step_0",
+        "var BOBOx = objBobo.x;",
+        "var BOBOx = scrCoopAnyLivingTargetX(x);"
+    );
+    group.QueuePrepend("gml_Object_objBlendbjick_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 10); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjick_Alarm_0",
+        "instance_create(xx, yy, objBlendbjickBliksem);",
+        "instance_create(xx, yy, objBlendbjickBliksem);\n        scrCoopSendBossProj(objBlendbjickBliksem, xx, yy, 0, 0, 0);"
+    );
+    group.QueuePrepend("gml_Object_objBlendbjick_Alarm_1", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlendbjick_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjick_Create_0",
+        "if (global.Quest[5] == 0 || global.boss[3])",
+        "if ((global.Quest[5] == 0 || global.boss[3]) && (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjick_Create_0",
+        "alarmSet(10, 240);",
+        "if (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss)\n{\n    if (instance_exists(objBobo)) { objBobo.PARALYZED = false; }\n}\nelse\n{\n    alarmSet(10, 240);\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjickMask_Step_1",
+        "var ot = instance_nearest(x, y, parBoboAtk);",
+        "var ot = collision_rectangle(bbox_left - 2, bbox_top - 2, bbox_right + 2, bbox_bottom + 2, parBoboAtk, percise, true);\n    if (ot == noone || ot <= 0 || !instance_exists(ot))\n    {\n        ot = instance_nearest(x, y, parBoboAtk);\n    }\n    if (ot == noone || ot <= 0 || !instance_exists(ot) || ot.object_index == obj_coop_atk_dummy)\n    {\n        exit;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjickMask_Step_1",
+        "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);",
+        "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);\n            if (VISIBLE && instance_exists(ot) && object_is_ancestor(ot.object_index, parBoboAtkProjectile))\n            {\n                with (ot)\n                {\n                    plop = 1;\n                    instance_destroy();\n                }\n            }"
+    );
+
+    // --- KingCone (rm_13_12) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Create_0",
+        "PARALYZE = -1;",
+        "PARALYZE = -1;\nfla = sit * dir * 90;\nfra = sit * dir * 90;\nflx = x + lengthdir_x(-dir * -40, bodyA);\nfly = y + lengthdir_y(-dir * -40, bodyA);\nfrx = x + lengthdir_x(-dir * 40, bodyA);\nfry = y + lengthdir_y(-dir * 40, bodyA);"
+    );
+    group.QueuePrepend("gml_Object_objKingCone_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 10); exit; }\n");
+    group.QueuePrepend("gml_Object_objKingCone_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
+        "var pdb = abs(objBobo.x - x);",
+        "var pdb = abs(scrCoopBossTgtX() - x);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
+        "instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                scrSound(4);",
+        "var _kct1 = instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                if (instance_exists(_kct1)) { scrCoopSendBossProj(objKC_tongue, _kct1.x, _kct1.y, _kct1.image_angle, _kct1.B, 0); }\n                scrSound(4);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
+        "ATKreadyIn = 180;\n            scrSound(5);",
+        "if (instance_exists(t)) { scrCoopSendBossProj(objKC_tongue, t.x, t.y, t.image_angle, t.B, 1); }\n            ATKreadyIn = 180;\n            scrSound(5);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "if (((objBobo.x > (x + 80) || x < 240) && dir == -1) || ((objBobo.x < (x - 80) || x > 500) && dir == 1))",
+        "var _kc_tx = scrCoopBossTgtX();\n    if (((_kc_tx > (x + 80) || x < 240) && dir == -1) || ((_kc_tx < (x - 80) || x > 500) && dir == 1))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "if (objBobo.x > (x + 50))\n        {\n            dir = 1;\n        }\n        else if (objBobo.x < (x - 50))",
+        "if (scrCoopBossTgtX() > (x + 50))\n        {\n            dir = 1;\n        }\n        else if (scrCoopBossTgtX() < (x - 50))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "angstart = point_direction(mouthX, mouthY, objBobo.x, objBobo.y) + (dir * 40);\n                var atk = irandom(3);\n                var tDIR = sign(objBobo.x - x);",
+        "var _kcx = scrCoopBossTgtX();\n                var _kcy = scrCoopBossTgtY();\n                angstart = point_direction(mouthX, mouthY, _kcx, _kcy) + (dir * 40);\n                var atk = irandom(3);\n                var tDIR = sign(_kcx - x);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "angstart = point_direction(mouthX, mouthY, objBobo.x, objBobo.y);",
+        "angstart = point_direction(mouthX, mouthY, _kcx, _kcy);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "angstart = point_direction(mouthX, mouthY, objBobo.x, objBobo.y) - (tDIR * 40);",
+        "angstart = point_direction(mouthX, mouthY, _kcx, _kcy) - (tDIR * 40);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "var tmult = abs(x - objBobo.x) * 0.003;",
+        "var tmult = abs(x - _kcx) * 0.003;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "t.direction = point_direction(mouthX, mouthY, objBobo.x + lengthdir_x(300, ultra_aanval_ammo * 30), (objBobo.y - 300) + lengthdir_y(200, ultra_aanval_ammo * 20));",
+        "t.direction = point_direction(mouthX, mouthY, scrCoopBossTgtX() + lengthdir_x(300, ultra_aanval_ammo * 30), (scrCoopBossTgtY() - 300) + lengthdir_y(200, ultra_aanval_ammo * 20));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "bullet_at += 1;",
+        "bullet_at += 1;\n                    scrCoopSendBossProj(objKCSpitIce, t.x, t.y, t.hspeed, t.vspeed, t.gravity);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKingCone_Step_0",
+        "t.hspeed *= 0.7;",
+        "t.hspeed *= 0.7;\n                scrCoopSendBossProj(objKCSpitIce, t.x, t.y, t.hspeed, t.vspeed, t.gravity - 10);"
+    );
+
+    // --- Stoplight / TLWF (rm_2_12) ---
+    group.QueuePrepend("gml_Object_objTLWF_Alarm_1", "if (scrCoopIsBossPuppet() && ANGRY) { alarmSet(1, 30); exit; }\n");
+    group.QueuePrepend("gml_Object_objTLWF_Alarm_3", "if (scrCoopIsBossPuppet() && ANGRY) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWFfist_Step_0",
+        "targx = objBobo.x;\n    targy = objBobo.y;",
+        "if (!variable_instance_exists(id, \"coop_fixed_targ\") || !coop_fixed_targ)\n    {\n        targx = scrCoopAnyLivingTargetX(x);\n        targy = scrCoopAnyLivingTargetY(y);\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "leftX = 112;\n    rightX = 496;",
+        "leftX = 112;\n    rightX = 496;\n    var _tl_tgt = scrCoopBossTgtInst();\n    var _tl_tx = instance_exists(_tl_tgt) ? _tl_tgt.x : x;\n    var _tl_ty = instance_exists(_tl_tgt) ? _tl_tgt.y : y;\n    var _tl_moving = instance_exists(_tl_tgt) && (abs(_tl_tgt.wspeed) > 0.5 || (_tl_tgt.move <= 2 && abs(_tl_tgt.fhsp) >= 1));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "if (move == 2 || (x > 256 && x < 320 && point_distance(x, y, objBobo.x, objBobo.y) < 50))\n            {\n                if (objBobo.x > bbox_right)\n                {\n                    AI_SIDE = -1;\n                }\n                else if (objBobo.x < bbox_left)\n                {\n                    AI_SIDE = 1;\n                }\n            }",
+        "if (move == 2 || (x > 256 && x < 320 && point_distance(x, y, _tl_tx, _tl_ty) < 50))\n            {\n                if (_tl_tx > bbox_right)\n                {\n                    AI_SIDE = -1;\n                }\n                else if (_tl_tx < bbox_left)\n                {\n                    AI_SIDE = 1;\n                }\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "if (hand == 1 && CheckAlarm(2) == -1 && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))\n                {\n                    if (objBobo.x > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (objBobo.x < (x - 10))\n                    {\n                        dir = -1;\n                    }",
+        "if (hand == 1 && CheckAlarm(2) == -1 && _tl_moving)\n                {\n                    if (_tl_tx > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (_tl_tx < (x - 10))\n                    {\n                        dir = -1;\n                    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "if (objBobo.x > (x + 5))\n            {\n                dir = 1;\n            }\n            else if (objBobo.x < (x - 5))\n            {\n                dir = -1;\n            }",
+        "if (_tl_tx > (x + 5))\n            {\n                dir = 1;\n            }\n            else if (_tl_tx < (x - 5))\n            {\n                dir = -1;\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))",
+        "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && _tl_moving)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "if (point_distance(x, y, objBobo.x, objBobo.y) < 56 && move == 0 && abs(image_angle) < 15)",
+        "if (point_distance(x, y, _tl_tx, _tl_ty) < 56 && move == 0 && abs(image_angle) < 15)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "move = 5;\n        instance_create(x, y, objTLWFfist);\n        ani = 0;",
+        "move = 5;\n        instance_create(x, y, objTLWFfist);\n        scrCoopSendBossProj(objTLWFfist, x, y, _tl_tx, _tl_ty, 1);\n        ani = 0;"
+    );
+
+    // --- Chefnaquer (rm_43_394) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquer_Step_0",
+        "if (objBobo.y <= 261)",
+        "if ((instance_exists(TARGET) ? TARGET.y : objBobo.y) <= 261)"
+    );
+    group.QueuePrepend("gml_Object_objChefnaquer_Alarm_4", "if (scrCoopIsBossPuppet()) { exit; }\n");
+
+    // --- SpierBlione & rm_18_9 Door ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
+        "TARGET = 121;",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0)\n            {\n                var _sbt = scrCoopBossTgtInst();\n                TARGET = (_sbt != id && instance_exists(_sbt)) ? _sbt : 121;\n            }\n            else\n            {\n                TARGET = 121;\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_11",
+        "objBlione1.angry = true;",
+        "if (instance_exists(objBlione1))\n    {\n        with (objBlione1) { angry = true; }\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_1",
+        "if (objSpierBlioneHuis1.x > x)",
+        "if (instance_exists(objSpierBlioneHuis1) && objSpierBlioneHuis1.x > x)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_2",
+        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
+        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendBossProj(objBlioneSlash, x, y, dir, 30 * dir, 0);"
+    );
+    group.QueuePrepend(
+        "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
+        "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
+        "if (objBobo.x < (x - 16))\n            {\n                dir = -1;\n            }\n            else if (objBobo.x > (x + 16))\n            {\n                dir = 1;\n            }",
+        "var _dsb_tx = scrCoopBossTgtX();\n            if (_dsb_tx < (x - 16))\n            {\n                dir = -1;\n            }\n            else if (_dsb_tx > (x + 16))\n            {\n                dir = 1;\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
+        "var ttt = instance_create(x, y, objSpierBlioneThrowStick);\n                ttt.depth = -15;",
+        "var ttt = instance_create(x, y, objSpierBlioneThrowStick);\n                ttt.depth = -15;\n                scrCoopSendBossProj(objSpierBlioneThrowStick, x, y, ttt.targx, ttt.targy, ttt.circle_direction);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlioneThrowStick_Create_0",
+        "targx = objBobo.x + (sign(objBobo.x - x) * wider);\ntargy = objBobo.y + higher;",
+        "var _sb_tx = scrCoopAnyLivingTargetX(x);\nvar _sb_ty = scrCoopAnyLivingTargetY(y);\ntargx = _sb_tx + (sign(_sb_tx - x) * wider);\ntargy = _sb_ty + higher;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlioneThrowStick_Create_0",
+        "if (objBobo.x > x)",
+        "if (_sb_tx > x)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFG18_9_Create_0",
+        "if (global.boss[2])",
+        "if (scrCoopCanOpenFG18_9())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFG18_9_Alarm_0",
+        "if (global.boss[2])",
+        "if (scrCoopCanOpenFG18_9())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFG18_9_Alarm_0",
+        "alarmSet(0, 180);",
+        "alarmSet(0, 35);"
+    );
+
+    // --- Dustboss (rm_11_8) ---
+    group.QueuePrepend("gml_Object_objDustboss_Alarm_5", "if (scrCoopIsBossPuppet()) { alarmSet(5, 60); exit; }\n");
+    group.QueuePrepend("gml_Object_objDustboss_Alarm_6", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDustboss_Alarm_6",
+        "AMMO -= 1;",
+        "AMMO -= 1;\n    if (instance_exists(biebel))\n    {\n        var _db2_hx = (AMMO > 0 && global.difficulty_style == 0) ? clamp(biebel.d_hspeed, -4, 4) : biebel.d_hspeed;\n        scrCoopSendBossProj(objDustbossatk2, biebel.x, biebel.y, _db2_hx, biebel.d_vspeed, biebel.d_gravity);\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDustboss_Step_0",
+        "PD = point_direction(x, y, objBobo.x, objBobo.y);\nif (y >= ystart)\n{\n    if (objBobo.x > x)",
+        "PD = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY());\nif (y >= ystart)\n{\n    if (scrCoopBossTgtX() > x)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDustboss_Step_0",
+        "scrSound(1);\n        scrShakeScreen();",
+        "scrCoopSendBossProj(objDustbossatk1, x, 396, maxdist, 0, 0);\n        scrSound(1);\n        scrShakeScreen();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDustboss_Step_0",
+        "instance_create((x - (100 * SCALE)) + random(200 * SCALE), y - (10 * SCALE) - random(250 * SCALE), objDustbossatk3);",
+        "var _db3 = instance_create((x - (100 * SCALE)) + random(200 * SCALE), y - (10 * SCALE) - random(250 * SCALE), objDustbossatk3);\n            if (instance_exists(_db3))\n            {\n                scrCoopSendBossProj(objDustbossatk3, _db3.x, _db3.y, _db3.d_hspeed, _db3.d_vspeed, _db3.d_gravity);\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDustbossatk2_Create_0",
+        "move_towards_point(objBobo.x, objBobo.y, 4);",
+        "var _db_tx = instance_exists(objDustboss) ? objDustboss.x : x;\nvar _db_ty = instance_exists(objDustboss) ? objDustboss.y : y;\nif (instance_exists(objDustboss))\n{\n    with (objDustboss) { _db_tx = scrCoopBossTgtX(); _db_ty = scrCoopBossTgtY(); }\n}\nelse if (instance_exists(objBobo))\n{\n    _db_tx = objBobo.x; _db_ty = objBobo.y;\n}\nmove_towards_point(_db_tx, _db_ty, 4);"
+    );
+
+    // --- Murk (rm_8_205 cauldron Boss) ---
+    group.QueuePrepend("gml_Object_objMurk_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objMurk_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
+    group.QueuePrepend("gml_Object_objMurk_Alarm_11", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueueAppend("gml_Object_objMurk_Alarm_11", "\nif (LIVE) { scrCoopSendBossSnapshotNow(true, 1); }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMurk_Step_0",
+        "if (objBobo.x < 586)",
+        "if (scrCoopBossTgtX() < 586)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMurk_Step_0",
+        "b.speed = b.ALL_MULT * (bspd - random(3));",
+        "b.speed = b.ALL_MULT * (bspd - random(3));\n                        scrCoopSendBossProj(objMurkShot, b.x, b.y, b.hspeed, b.vspeed, b.gravity);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMurk_Step_0",
+        "b.vspeed -= 2;\n                        b.hspeed *= 1.1;",
+        "b.vspeed -= 2;\n                        b.hspeed *= 1.1;\n                        scrCoopSendBossProj(objMurkShot, b.x, b.y, b.hspeed, b.vspeed, b.gravity);"
+    );
+
+    // --- Blafknoft (rm_9_13 underground rock giant) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Create_0",
+        "if (global.boss[4] == 1)",
+        "if (global.boss[4] == 1 && (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Create_0",
+        "scrForceBoboWalkToX(1252);",
+        "if (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss)\n    {\n        scrForceBoboWalkToX(1252);\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "var tt = instance_create(ox, oy, objBKbigRock);\n                with (tt)\n                {\n                    var ddd = scrBulletAngled(9299, 50, objBobo.x + tt_xoff[ttat], objBobo.y + tt_yoff[ttat], 0, 0, ttgrav);",
+        "var _bk_tx = scrCoopBossTgtX();\n                var _bk_ty = scrCoopBossTgtY();\n                var tt = instance_create(ox, oy, objBKbigRock);\n                with (tt)\n                {\n                    var ddd = scrBulletAngled(9299, 50, _bk_tx + tt_xoff[ttat], _bk_ty + tt_yoff[ttat], 0, 0, ttgrav);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "maxHspd = 6;\n                    deltamove_convert();",
+        "maxHspd = 6;\n                    scrCoopSendBossProj(objBKbigRock, x, y, hspeed, vspeed, gravity);\n                    deltamove_convert();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "if ((dir == 1 && objBobo.x < x && x > 480) || (dir == -1 && objBobo.x > x && x < 1064))",
+        "var _bk_ax = scrCoopBossTgtX();\n    if ((dir == 1 && _bk_ax < x && x > 480) || (dir == -1 && _bk_ax > x && x < 1064))"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBlafknoft_Alarm_0",
+        "if (scrCoopIsBossPuppet())\n{\n    img[1] = (img[1] + 1) mod 4;\n    alarmSet(0, (prepBlaf > 0) ? 6 : 8);\n    if (floor(M) == 9)\n    {\n        var _pwox = x + lengthdir_x(100, ANGLE + 90) + lengthdir_x(dir * 150, ANGLE);\n        var _pwoy = y + lengthdir_y(100, ANGLE + 90) + lengthdir_y(dir * 150, ANGLE);\n        instance_create(_pwox, _pwoy, objBlafknoftWave);\n    }\n    exit;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_0",
+        "var tt = instance_create(ox + lengthdir_x(80, current_time * 33), oy + lengthdir_y(55, current_time * 13), objBKbigRock);\n                with (tt)\n                {\n                    image_xscale *= 0.5;\n                    image_yscale *= 0.5;\n                    var ddd = scrBulletAngled(1999, 50, objBobo.x + lengthdir_x(80, current_time * 34), objBobo.y + lengthdir_x(200, current_time * 88), 0, 0, ttgrav);",
+        "var _bka_tx = scrCoopBossTgtX();\n                var _bka_ty = scrCoopBossTgtY();\n                var tt = instance_create(ox + lengthdir_x(80, current_time * 33), oy + lengthdir_y(55, current_time * 13), objBKbigRock);\n                with (tt)\n                {\n                    image_xscale *= 0.5;\n                    image_yscale *= 0.5;\n                    var ddd = scrBulletAngled(1999, 50, _bka_tx + lengthdir_x(80, current_time * 34), _bka_ty + lengthdir_x(200, current_time * 88), 0, 0, ttgrav);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_0",
+        "maxHspd = 8;\n                    deltamove_convert();",
+        "maxHspd = 8;\n                    scrCoopSendBossProj(objBKbigRock, x, y, hspeed, vspeed, gravity);\n                    deltamove_convert();"
+    );
+    group.QueuePrepend("gml_Object_objBlafknoft_Alarm_1", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_1",
+        "scrBossInitialize(Hp[2], Hp[1]);",
+        "objBlafknoft.INTRODUCTION = true;\n        scrBossInitialize(Hp[2], Hp[1]);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_1",
+        "scrBossCameraCreate();",
+        "scrBossCameraCreate();\n    scrCoopSendBossSnapshotNow(true, 1);"
+    );
+    foreach (string bkAiAlarm in new[] {
+        "gml_Object_objBlafknoft_Alarm_2",
+        "gml_Object_objBlafknoft_Alarm_3",
+        "gml_Object_objBlafknoft_Alarm_4",
+        "gml_Object_objBlafknoft_Alarm_5",
+        "gml_Object_objBlafknoft_Alarm_6",
+        "gml_Object_objBlafknoft_Alarm_7",
+        "gml_Object_objBlafknoft_Alarm_9",
+        "gml_Object_objBlafknoft_Collision_objBlock1"
+    })
+    {
+        group.QueuePrepend(bkAiAlarm, "if (scrCoopIsBossPuppet()) { exit; }\n");
+    }
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_4",
+        "if ((x > 700 && dir == 1 && y < (objBobo.y - 16)) || (objBobo.x < x && dir == 1) || (objBobo.x > x && dir == -1) || (x < 700 && dir == -1 && y < (objBobo.y - 16)))",
+        "var _bk4_tx = scrCoopBossTgtX();\nvar _bk4_ty = scrCoopBossTgtY();\nif ((x > 700 && dir == 1 && y < (_bk4_ty - 16)) || (_bk4_tx < x && dir == 1) || (_bk4_tx > x && dir == -1) || (x < 700 && dir == -1 && y < (_bk4_ty - 16)))"
+    );
+    group.QueuePrepend("gml_Object_objBlafknoft_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
+    group.QueuePrepend(
+        "gml_Object_objBlafknoft_Destroy_0",
+        "if (variable_instance_exists(id, \"SPITOUTBOBO\") && SPITOUTBOBO && instance_exists(objBobo) && (!variable_global_exists(\"coop_downed\") || !global.coop_downed))\n{\n    SPITOUTBOBO = false;\n    objBobo.visible = true;\n}\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBlafknoftFoot_Step_0",
+        "if (instance_exists(objBlafknoft))\n{\n    var _bkf_pup = false;\n    with (objBlafknoft) { _bkf_pup = scrCoopIsBossPuppet(); }\n    if (_bkf_pup) { exit; }\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
+        "var imgprev = image_index;",
+        "var _coop_restore_bvis = false;\n    var imgprev = image_index;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
+        "objBlafknoft.HPdown01 = 1 - (Hp[1] / Hp[2]);",
+        "objBlafknoft.HPdown01 = 1 - (Hp[1] / Hp[2]);\n        if (variable_global_exists(\"coop_downed\") && global.coop_downed && instance_exists(objBobo) && !objBobo.visible && !objBlafknoft.SPITOUTBOBO)\n        {\n            objBobo.visible = true;\n            _coop_restore_bvis = true;\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
+        "scrBossRunTimerStop();",
+        "if (_coop_restore_bvis && instance_exists(objBobo)) { objBobo.visible = false; _coop_restore_bvis = false; }\n            scrBossRunTimerStop();\n            objBlafknoft.coop_bk_imploded = true;\n            scrCoopSendBossSnapshotNow(true, 0);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
+        "if (image_index != imgprev)",
+        "if (_coop_restore_bvis && instance_exists(objBobo)) { objBobo.visible = false; }\n    if (image_index != imgprev)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
+        "alarmSet(1, 88);",
+        "alarmSet(1, 88);\n                    scrCoopSendBossSnapshotNow(true, 0);"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBKrock_Collision_parBoboAtk",
+        "if (other.object_index == obj_coop_atk_dummy || (variable_instance_exists(other, \"coop_is_dummy\") && other.coop_is_dummy))\n{\n    other.x = -99999;\n    other.y = -99999;\n    exit;\n}\nif (variable_instance_exists(other, \"coop_is_remote\") && other.coop_is_remote)\n{\n    with (other) { plop = 1; instance_destroy(); }\n    exit;\n}\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBKrock_Collision_objBlioneSlash",
+        "if (instance_exists(objBlafknoft))\n{\n    var _bks_pup = false;\n    with (objBlafknoft) { _bks_pup = scrCoopIsBossPuppet(); }\n    if (_bks_pup)\n    {\n        if (other.mask_index != sprNothing)\n        {\n            scrParticle(other.x + (other.image_xscale * 32), other.y, 39, 8);\n            other.mask_index = sprNothing;\n            scrSoundSpecPitch1(37, false, 0.5 - random(0.1), 1 - random(0.1));\n        }\n        exit;\n    }\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBKrock_Collision_objBlioneSlash",
+        "scrBKhpDown();",
+        "scrBKhpDown();\n    if (instance_exists(objBossHP)) { scrBossHPupdate(); }"
+    );
+    group.QueueAppend(
+        "gml_Object_objSpierBlione2_blafknoft_Step_0",
+        "\nif (room == rm_9_13 && !instance_exists(objBlafknoft))\n{\n    global.RVAR[4] = 1;\n    MOVE = 0;\n    angry = 0;\n    if (move == 8)\n    {\n        Hp[1] = Hp[2];\n        move = 0;\n    }\n    if (INTRO == 100 && alarm[11] <= 0)\n    {\n        alarmSet(11, 30);\n    }\n}\n"
+    );
+}
+
+// ============================================================================
+// 10. GlobalInitScripts Registration Verification
+// ============================================================================
+
+void EnsureGlobalInitRegistration()
+{
+    foreach (string gsName in coopGlobalScripts)
+    {
+        var gsCode = Data.Code.ByName(gsName);
+        if (gsCode is null)
+        {
+            throw new Exception("GlobalScript code entry was not created: " + gsName);
+        }
+        bool inGlobalInit = Data.GlobalInitScripts.Any(gi => gi.Code == gsCode);
+        if (!inGlobalInit)
+        {
+            Data.GlobalInitScripts.Add(new UndertaleGlobalInit() { Code = gsCode });
+            Console.WriteLine($"[WuppoCoop-Phase4] Registered {gsName} into GlobalInitScripts.");
+        }
+        else
+        {
+            Console.WriteLine($"[WuppoCoop-Phase4] Verified {gsName} is in GlobalInitScripts.");
+        }
+    }
+}
+
+// ============================================================================
+// Main Patch Pipeline Execution
+// ============================================================================
+
 CodeImportGroup importGroup = new(Data)
 {
     AutoCreateAssets = true,
@@ -78,1004 +1181,19 @@ CodeImportGroup importGroup = new(Data)
     MainThreadAction = MainThreadAction
 };
 
-// 1. GlobalScripts
-importGroup.QueueReplace("gml_GlobalScript_scrCoopCore", ReadSrc("gml_GlobalScript_scrCoopCore.gml"));
-importGroup.QueueReplace("gml_GlobalScript_scrCoopMenuDraw", ReadSrc("gml_GlobalScript_scrCoopMenuDraw.gml"));
-importGroup.QueueReplace("gml_GlobalScript_scrCoopCombat", ReadSrc("gml_GlobalScript_scrCoopCombat.gml"));
-importGroup.QueueReplace("gml_GlobalScript_scrCoopEnemies", ReadSrc("gml_GlobalScript_scrCoopEnemies.gml"));
-importGroup.QueueReplace("gml_GlobalScript_scrCoopBossSync", ReadSrc("gml_GlobalScript_scrCoopBossSync.gml"));
-importGroup.QueueReplace("gml_GlobalScript_scrCoopBossDeathRevive", ReadSrc("gml_GlobalScript_scrCoopBossDeathRevive.gml"));
-importGroup.QueueReplace("gml_GlobalScript_scrCoopBossAdapters", ReadSrc("gml_GlobalScript_scrCoopBossAdapters.gml"));
-
-// 2. objCoopManager events
-importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.Create, Data), ReadSrc("objCoopManager_Create_0.gml"));
-importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, Data), ReadSrc("objCoopManager_Step_0.gml"));
-importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.EndStep, Data), ReadSrc("objCoopManager_Step_2.gml"));
-importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.Other, (uint)EventSubtypeOther.RoomStart, Data), ReadSrc("objCoopManager_Other_4.gml"));
-importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.Other, (uint)EventSubtypeOther.AsyncNetworking, Data), ReadSrc("objCoopManager_Other_68.gml"));
-importGroup.QueueReplace(objCoopManager.EventHandlerFor(EventType.CleanUp, Data), ReadSrc("objCoopManager_CleanUp_0.gml"));
-
-// 3. objCoopMenu events
-importGroup.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Create, Data), ReadSrc("objCoopMenu_Create_0.gml"));
-importGroup.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, Data), ReadSrc("objCoopMenu_Step_0.gml"));
-importGroup.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.Draw, Data), ReadSrc("objCoopMenu_Draw_0.gml"));
-importGroup.QueueReplace(objCoopMenu.EventHandlerFor(EventType.Destroy, Data), ReadSrc("objCoopMenu_Destroy_0.gml"));
-
-// 4. obj_remote_wum & obj_coop_atk_dummy events
-importGroup.QueueReplace(objRemoteWum.EventHandlerFor(EventType.Create, Data), ReadSrc("obj_remote_wum_Create_0.gml"));
-importGroup.QueueReplace(objRemoteWum.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, Data), ReadSrc("obj_remote_wum_Step_0.gml"));
-importGroup.QueueReplace(objRemoteWum.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.Draw, Data), ReadSrc("obj_remote_wum_Draw_0.gml"));
-importGroup.QueueReplace(objRemoteWum.EventHandlerFor(EventType.CleanUp, Data), ReadSrc("obj_remote_wum_CleanUp_0.gml"));
-
-importGroup.QueueReplace(objAtkDummy.EventHandlerFor(EventType.Create, Data), ReadSrc("obj_coop_atk_dummy_Create_0.gml"));
-
-// 5. Phase 2 Core & Native UI Hooks
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSYSTEM_Create_0",
-    "global.last_loadgame_playtimeS = 0;",
-    "global.last_loadgame_playtimeS = 0;\ngml_release_mode(false);\nscrCoopLog(\"[objSYSTEM] Create_0 finished! platform=\" + string(global.GAME_PLATFORM_STATE));"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSYSTEM_Step_0",
-    "instance_create(x, y, objControllerConnectionChecker);",
-    "instance_create(x, y, objControllerConnectionChecker);\n    scrCoopLog(\"[objSYSTEM] Step_0 state 3->4 spawning objCoopManager\");\n    instance_create_depth(0, 0, -1000, objCoopManager);"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPause_Create_0",
-    "instance_activate_object(objMinimap);",
-    "instance_activate_object(objMinimap);\ninstance_activate_object(objCoopManager);\ninstance_activate_object(objCoopMenu);\ninstance_activate_object(obj_remote_wum);\ninstance_activate_object(obj_coop_atk_dummy);"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPause_Step_0",
-    "else if (!obj_exists(79) && !obj_exists(96) && !obj_exists(65) && !obj_exists(71) && !obj_exists(1171) && !obj_exists(1178))",
-    "else if (!obj_exists(79) && !obj_exists(96) && !obj_exists(65) && !obj_exists(71) && !obj_exists(1171) && !obj_exists(1178) && !instance_exists(objCoopMenu))"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPause_Alarm_0",
-    "if ((instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + obj_exists(1178)) == 0)",
-    "if ((instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + instance_number(objCoopMenu) + obj_exists(1178)) == 0)"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objController_Step_0",
-    "if (obj_exists(97) || obj_exists(95) || obj_exists(71) || obj_exists(96) || obj_exists(1171))",
-    "if (obj_exists(97) || obj_exists(95) || obj_exists(71) || obj_exists(96) || obj_exists(1171) || instance_exists(objCoopMenu) || (variable_global_exists(\"coop_suppress_pause\") && global.coop_suppress_pause > 0))"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objController_Step_2",
-    "if (!window_has_focus())",
-    "scrCoopZeroUnfocusedInput();\nif (!window_has_focus())"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objMenuWindow_Create_0",
-    "y = (0.5 * global.view_height) + 38;",
-    "scrCoopInsertMainMenu();\ny = (0.5 * global.view_height) + 38;"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objMenuWindow_Create_0",
-    "gotIcons = -1;",
-    "scrCoopAdjustMainMenuLayout();\ngotIcons = -1;"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrTitleScreenAction",
-    "case \"Options\":",
-    "case \"Online Coop\":\n            with (objTitleScreen)\n            {\n                instance_create_depth(0.5 * global.view0_width, 0.5 * global.view0_height, -1500, objCoopMenu);\n            }\n            break;\n        case \"Options\":"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPauseGameWindow_Create_0",
-    "switch (choices)",
-    "scrCoopInsertPauseMenu();\nswitch (choices)"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPauseGameWindow_Create_0",
-    "gotIcons = -1;",
-    "scrCoopAdjustPauseMenuLayout();\ngotIcons = -1;"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPauseGameWindow_Step_0",
-    "if (ACTION >= 0)\n{",
-    "if (ACTION >= 0)\n{\n    if (scrCoopHandlePauseAction())\n    {\n        exit;\n    }"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrDrawChoiceWindow",
-    "draw_sprite_ext(windowsprite, windowimg, X, Y, scale[1], scale[1], 0, c_white, 1);",
-    "scrCoopDrawChoiceWindowBg(windowsprite, windowimg, X, Y, scale[1]);"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrDrawGui",
-    "var curxg = global.CursorXgui;\n    var curyg = global.CursorYgui;",
-    "var curxg = global.CursorXgui;\n    var curyg = global.CursorYgui;\n    with (objCoopManager)\n    {\n        scrCoopWorldNametagsDraw();\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrDrawGui",
-    "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }",
-    "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }\n    with (objCoopManager)\n    {\n        scrCoopHudDraw();\n    }\n    with (objCoopMenu)\n    {\n        scrCoopMenuDraw();\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrMinimapDrawArea",
-    "var al2 = array_length_1d(tarray_draw_pois2);",
-    "scrCoopDrawMinimapPeers(drax, dray, width, height, getarea, area_colour, icon_color);\n    var al2 = array_length_1d(tarray_draw_pois2);"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrGetItemPosition",
-    "case objBobo:",
-    "case objBobo:\n        case obj_remote_wum:"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDraw",
-    "var belAngle = (vsp * 10) + (wspeed * -10) + wepAdObj.angle;",
-    "var belAngle = (vsp * 10) + (wspeed * -10) + (wepAdObjExists ? wepAdObj.angle : 0);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDraw",
-    "if (obj_exists(229))\n            {\n                ipox = scrGetItemPosition(8, 1, arg[0], arg[1]);\n                with (objBoboBirdukus)\n                {\n                    scrDrawBoboBirdukus(ipox[0], ipox[1]);\n                }\n            }",
-    "ipox = scrGetItemPosition(8, 1, arg[0], arg[1]);\n            scrCoopDrawBirdukus(id, ipox[0], ipox[1]);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDraw",
-    "var ttecelr = global.denksnavelcolor;",
-    "var ttecelr = (object_index == obj_remote_wum) ? ((curItemCol > 0 && curItemCol != 16777215) ? curItemCol : 255) : global.denksnavelcolor;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDraw",
-    "draw_sprite_ext(sprHalloweenGhost, ghost_img, drawX, drawY + UD012, tSCEL * dir, tSCEL - UD205, Ang124, col[1], 1);",
-    "draw_sprite_ext(sprHalloweenGhost, ghost_img, drawX, drawY + UD012, tSCEL * dir, tSCEL - UD205, Ang124, (variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? 16777215 : col[1], 1);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDraw",
-    "if (obj_exists(126))",
-    "if (object_index == objBobo && obj_exists(126))"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBobo_Draw_0",
-    "scrBoboDraw();",
-    "var _coop_saved_c1 = col[1];\n    if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && global.coop_color_idx > 0)\n    {\n        col[1] = merge_colour(col[1], scrCoopGetColorValue(global.coop_color_idx), 0.65);\n    }\n    scrBoboDraw();\n    col[1] = _coop_saved_c1;"
-);
-
-// 6. Phase 3 Co-op Combat Hooks (Projectiles + Damage Forwarding + Boss HP Sync & Scaling)
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBossHPupdate",
-    "if (object_index == objMiniBlendbjick && HPdisplay == -1)",
-    "if (!variable_instance_exists(id, \"HPdisplay\"))\n    {\n        HPdisplay = -1;\n    }\n    if (object_index == objMiniBlendbjick && HPdisplay == -1)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBossInitialize",
-    "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }",
-    "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }\n    scrBossHPupdate();\n    if (object_index != objFishyboss)\n    {\n        scrCoopOnLocalBossTriggered();\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBossInitialize",
-    "Hp[2] = arg[0];\n    if (arg[1] == -1)\n    {\n        Hp[1] = Hp[2];\n    }\n    else\n    {\n        Hp[1] = arg[1];\n    }",
-    "Hp[2] = arg[0];\n    if (arg[1] == -1)\n    {\n        Hp[1] = Hp[2];\n    }\n    else\n    {\n        Hp[1] = arg[1];\n    }\n    arg[2] = scrCoopApplyBossInitScaling(arg[0], arg[1], arg[2]);"
-);
-
-// 6b. Remote visual projectiles pop on contact, block dummy/out-of-phase Boss hits, and enforce Boss projectile destruction & hit cooldown
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrEnemyGetHit",
-    "var isBoboBullet = false;",
-    "if (!scrCoopAllowLocalHitOnTarget(arg[0], arg[1]))\n    {\n        exit;\n    }\n    var isBoboBullet = false;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrEnemyGetHit",
-    "if (destroyOther)",
-    "if (gotHit && isBoboBullet && instance_exists(arg[0]) && scrCoopIsBossInstance(arg[0]))\n    {\n        destroyOther = true;\n    }\n    if (destroyOther)"
-);
-
-// 6c. Forward authoritative local damage to all same-room peers over TCP
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrEnemyGotHit",
-    "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n    }",
-    "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n        scrCoopOnLocalEnemyDamaged(arg[0], arg[1], ZeDamage, arg[3], arg[4]);\n    }"
-);
-
-// 6d. Gumgumgun & Shockgun projectiles (objBoboGumball & child objBoboShockball)
-importGroup.QueuePrepend(
-    "gml_Object_objBoboGumball_Alarm_0",
-    "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n{\n    if (glow) { scrLightBlast(x, y, 1, image_blend); }\n    if (fire) { scrSoundSpecPitch(223, false, 0.8 + random(0.2), 0.9 + random(0.2)); }\n    exit;\n}\n"
-);
-importGroup.QueueAppend(
-    "gml_Object_objBoboGumball_Alarm_0",
-    "\nvar _coop_pf = (fire ? 1 : 0) | (glow ? 2 : 0) | (in_water ? 4 : 0);\nvar _coop_pt = (object_index == objBoboShockball) ? 4 : 1;\nscrCoopSendProjectile(_coop_pt, x, y, Xspd, Yspd, cGRAV, image_blend, sprite_index, image_xscale, _coop_pf);\n"
-);
-
-// 6e. Bazooka gumball (objBoboBazGumball) + prevent remote cluster AOE double damage
-importGroup.QueuePrepend(
-    "gml_Object_objBoboBazGumball_Alarm_0",
-    "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n{\n    if (glow) { scrLightBlast(x, y, 1, image_blend); }\n    if (fire) { scrSoundSpecPitch(223, false, 0.8 + random(0.2), 0.9 + random(0.2)); }\n    exit;\n}\n"
-);
-importGroup.QueueAppend(
-    "gml_Object_objBoboBazGumball_Alarm_0",
-    "\nvar _coop_bf = (fire ? 1 : 0) | (glow ? 2 : 0) | (in_water ? 4 : 0) | (clamp(round(cluster), 0, 15) << 4);\nscrCoopSendProjectile(2, x, y, Xspd, Yspd, cGRAV, image_blend, sprite_index, image_xscale, _coop_bf);\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBoboBazGumball_Destroy_0",
-    "var tras = scrCreateBoboAtkAllEnemiesOnce(3 + irandom(3) + round(1.5 * cluster), 15, 3);\n                    tras.image_blend = tcolllrrr;",
-    "if (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n                    {\n                        var tras = scrCreateBoboAtkAllEnemiesOnce(3 + irandom(3) + round(1.5 * cluster), 15, 3);\n                        tras.image_blend = tcolllrrr;\n                    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBoboBazGumball_Destroy_0",
-    "t = instance_create(x, y, objBoboGumball);\n                if (instance_exists(t))\n                {",
-    "t = instance_create(x, y, objBoboGumball);\n                if (instance_exists(t))\n                {\n                    if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n                    {\n                        t.coop_is_remote = true;\n                    }"
-);
-
-// 6f. Bucket / Ultrabucket water shot (objBoboBluswaterShot3)
-importGroup.QueuePrepend(
-    "gml_Object_objBoboBluswaterShot3_Alarm_0",
-    "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n{\n    visible = true;\n    alarmSet(3, 2 + random(48));\n    exit;\n}\n"
-);
-importGroup.QueueAppend(
-    "gml_Object_objBoboBluswaterShot3_Alarm_0",
-    "\nscrCoopSendProjectile(3, x, y, Xspd, Yspd, cGRAV, image_blend, sprite_index, image_xscale, 0);\n"
-);
-
-// 6g. Newspaper shot (objBoboKrantShot), Popo melee hat (objBoboPopoATK), Gum trap (objBoboTrap1)
-importGroup.QueueAppend(
-    "gml_Object_objBoboKrantShot_Alarm_0",
-    "\nif (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n{\n    scrCoopSendProjectile(5, x, y, Tx, Ty, 0.5, image_blend, sprite_index, image_xscale, 0);\n}\n"
-);
-importGroup.QueueAppend(
-    "gml_Object_objBoboPopoATK_Create_0",
-    "\nif (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n{\n    scrCoopSendProjectile(6, x, y, image_angle, 0, 0, image_blend, sprite_index, image_xscale, 0);\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBobo_Alarm_1",
-    "var i = instance_create(x, y, objBoboTrap1);\n                        i.vsp = -3;",
-    "var i = instance_create(x, y, objBoboTrap1);\n                        i.vsp = -3;\n                        scrCoopSendProjectile(7, i.x, i.y, 0, -3, 0.5, 16777215, sprBoboTrap1, 1, 0);"
-);
-
-// 6h. Sync teammate hurt floating damage numbers (scrBoboHurt, scrBoboHurtSmall, objBobo_Alarm_0 heat/poison)
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboHurt",
-    "Hp[1] -= damage;\n        scrDmg(damage, 1);",
-    "Hp[1] -= damage;\n        scrDmg(damage, 1);\n        scrCoopSendPlayerHurt(damage, 1);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboHurtSmall",
-    "var damage = arg0;\n            Hp[1] -= damage;",
-    "var damage = arg0;\n            Hp[1] -= damage;\n            if (damage > 0) { scrCoopSendPlayerHurt(damage, 0); }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBobo_Alarm_0",
-    "Hp[1] -= heath_dmg;",
-    "Hp[1] -= heath_dmg;\n            scrCoopSendPlayerHurt(heath_dmg, 0);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBobo_Alarm_0",
-    "Hp[1] -= poison_dmg;",
-    "Hp[1] -= poison_dmg;\n            scrCoopSendPlayerHurt(poison_dmg, 0);"
-);
-
-// 7. Phase 4 Room Authority + Regular Enemy Puppet Mode Hooks
-// 7a. Combat Fnakkers (objFnakker1, objFnakiant1 via inheritance, objFnakled1, objFnakSlab1, objFnakSlab2)
-foreach (string fnakStep in new[] {
-    "gml_Object_objFnakker1_Step_0",
-    "gml_Object_objFnakled1_Step_0",
-    "gml_Object_objFnakSlab1_Step_0",
-    "gml_Object_objFnakSlab2_Step_0"
-})
-{
-    importGroup.QueuePrepend(fnakStep, "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
-}
-importGroup.QueuePrepend(
-    "gml_Object_objFnakker1_Alarm_0",
-    "if (scrCoopIsEnemyPuppet()) { alarmSet(0, 10); if (img[1] < 3) { img[1] += 1; } else { img[1] = 0; } depth = 1 - (0.00001 * y); exit; }\n"
-);
-importGroup.QueuePrepend("gml_Object_objFnakker1_Alarm_3", "if (scrCoopIsEnemyPuppet()) { alarmSet(3, 60); exit; }\n");
-foreach (string fnakAiAlarm in new[] {
-    "gml_Object_objFnakker1_Alarm_1",
-    "gml_Object_objFnakker1_Alarm_2",
-    "gml_Object_objFnakker1_Alarm_5",
-    "gml_Object_objFnakker1_Alarm_6"
-})
-{
-    importGroup.QueuePrepend(fnakAiAlarm, "if (scrCoopIsEnemyPuppet()) { exit; }\n");
-}
-
-// 7b. Combat/Wandering Bliones (objBlione1 when CONVERSATION == "")
-importGroup.QueuePrepend("gml_Object_objBlione1_Step_0", "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
-importGroup.QueuePrepend(
-    "gml_Object_objBlione1_Alarm_0",
-    "if (scrCoopIsEnemyPuppet()) { alarmSet(0, 10); if (img < 3) { img += 1; } else { img = 0; } HPdisp2 = HPdisp; HPdisp = 10 - round(10 * (Hp[1] / max(1, Hp[2]))); exit; }\n"
-);
-importGroup.QueuePrepend("gml_Object_objBlione1_Alarm_9", "if (scrCoopIsEnemyPuppet()) { alarmSet(9, 60); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objBlione1_Alarm_2", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
-importGroup.QueuePrepend("gml_Object_objBlione1_Alarm_10", "if (scrCoopIsEnemyPuppet()) { alarmSet(10, 120); exit; }\n");
-
-// 7c. Sewer Vermin & Overworld Mobs (Knijp, WaterKnijp, Knef, KnefWater, Knelf, Kregp, Bulga, Muilkruip, OldTwnKneft1, WaterKneft, Worm1)
-foreach (string mobStep in new[] {
-    "gml_Object_objKnijp_Step_0",
-    "gml_Object_objWaterKnijp_Step_0",
-    "gml_Object_objKnef_Step_0",
-    "gml_Object_objKnefWater_Step_0",
-    "gml_Object_objKnelf_Step_0",
-    "gml_Object_objKregp_Step_0",
-    "gml_Object_objBulga_Step_0",
-    "gml_Object_objMuilkruip_Step_0",
-    "gml_Object_objOldTwnKneft1_Step_0",
-    "gml_Object_objWaterKneft_Step_0",
-    "gml_Object_objWorm1_Step_0"
-})
-{
-    importGroup.QueuePrepend(mobStep, "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
-}
-
-foreach (string spitAlarm2 in new[] {
-    "gml_Object_objKnef_Alarm_2",
-    "gml_Object_objKnefWater_Alarm_2",
-    "gml_Object_objKnelf_Alarm_2",
-    "gml_Object_objBulga_Alarm_2",
-    "gml_Object_objMuilkruip_Alarm_2"
-})
-{
-    importGroup.QueuePrepend(spitAlarm2, "if (scrCoopIsEnemyPuppet()) { alarmSet(2, 120); move = 0; exit; }\n");
-}
-
-importGroup.QueuePrepend("gml_Object_objBulga_Alarm_4", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
-importGroup.QueuePrepend(
-    "gml_Object_objOldTwnKneft1_Alarm_0",
-    "if (scrCoopIsEnemyPuppet()) { img += 1; if (img >= 4) { img = 0; } alarmSet(0, 10); exit; }\n"
-);
-importGroup.QueuePrepend("gml_Object_objOldTwnKneft1_Alarm_5", "if (scrCoopIsEnemyPuppet()) { alarmSet(5, 120); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objOldTwnKneft1_Alarm_6", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
-importGroup.QueuePrepend("gml_Object_objWaterKneft_Alarm_1", "if (scrCoopIsEnemyPuppet()) { alarmSet(1, 30); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objWorm1_Alarm_2", "if (scrCoopIsEnemyPuppet()) { alarmSet(2, 90); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objWorm1_Alarm_3", "if (scrCoopIsEnemyPuppet()) { alarmSet(3, 90); exit; }\n");
-
-// 7d. Krenktorium floating ghost (objSpom)
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpom_Step_0",
-    "scrCollisionBoboLightKrenktoriumGetHit(0, 1);",
-    "scrCollisionBoboLightKrenktoriumGetHit(0, 1);\nif (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }"
-);
-
-// 7e. Sewer Vermin Arena wave spawner (objVerminCreator) — only Room Authority spawns waves
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objVerminCreator_Alarm_0",
-    "alarmSet(0, 1);",
-    "alarmSet(0, 1);\nif (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIRoomAuthority(scrCoopGetActualRoom())) { exit; }"
-);
-
-// 7f. Sync Fnakker thrown rocks (objFnakRock & child objFnakiantRock) from Room Authority
-importGroup.QueuePrepend(
-    "gml_Object_objFnakRock_Alarm_0",
-    "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { exit; }\n"
-);
-importGroup.QueueAppend(
-    "gml_Object_objFnakRock_Alarm_0",
-    "\nif (!FRIENDLY) { scrCoopSendEnemyProj(object_index, x, y, hspeed, vspeed, gravity, sprite_index, AngPlus); }\n"
-);
-
-// 8. Boss Puppet State/Form Sync & Late-Joiner Full-Snapshot Hooks
-importGroup.QueuePrepend("gml_Object_objMiniBlendbjick_Step_0", "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
-
-foreach (string bossStep in new[] {
-    "gml_Object_objFishyboss_Step_0",
-    "gml_Object_objBlendbjick_Step_0",
-    "gml_Object_objBlafknoft_Step_0",
-    "gml_Object_objMurk_Step_0",
-    "gml_Object_objDustboss_Step_0",
-    "gml_Object_objKingCone_Step_0",
-    "gml_Object_objChefnaquer_Step_0",
-    "gml_Object_objHarft_Step_0"
-})
-{
-    importGroup.QueuePrepend(bossStep, "if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
-}
-importGroup.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
-importGroup.QueuePrepend("gml_Object_objTLWF_Step_0", "if (scrCoopIsBossPuppet() && ANGRY) { scrCoopPuppetStepBoss(); exit; }\nif (ANGRY) { scrCoopOnBossAuthorityStep(); }\n");
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFishyboss_Step_0",
-    "ANGLE = point_direction(x, y, objBobo.x, objBobo.y) - 90;",
-    "ANGLE = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY()) - 90;"
-);
-importGroup.QueuePrepend("gml_Object_objFishyboss_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 60); exit; }\n");
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFishyboss_Alarm_0",
-    "if (objBobo.x < x)",
-    "if (scrCoopBossTgtX() < x)"
-);
-importGroup.QueuePrepend("gml_Object_objFishyboss_Alarm_1", "if (scrCoopIsBossPuppet()) { alarmSet(1, 10); exit; }\n");
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFishyboss_Alarm_1",
-    "atk.direction = point_direction(x, y, objBobo.x, objBobo.y);",
-    "atk.direction = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY());"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFishyboss_Alarm_1",
-    "with (atk)\n        {\n            deltamove_convert();\n        }",
-    "scrCoopSendBossProj(objFishyBossBlop, atk.x, atk.y, atk.hspeed, atk.vspeed, atk.gravity);\n        with (atk)\n        {\n            deltamove_convert();\n        }"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objFishyboss_Alarm_2",
-    "if (variable_instance_exists(id, \"coop_boss_loot_done\") && coop_boss_loot_done)\n{\n    Hp[1] = -1000;\n    mask_index = sprNothing;\n    exit;\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFishyboss_Alarm_2",
-    "if (!global.bossmode_active)\n    {\n        gift = instance_create(x, y - 12, objWehaPickup);",
-    "if (!global.bossmode_active && variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n    {\n        scrCoopSpawnFishyBossLoot();\n    }\n    else if (!global.bossmode_active)\n    {\n        coop_boss_loot_done = true;\n        gift = instance_create(x, y - 12, objWehaPickup);"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjick_Step_0",
-    "var BOBOx = objBobo.x;",
-    "var BOBOx = scrCoopBossTgtX();"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objMiniBlendbjick_Step_0",
-    "var BOBOx = objBobo.x;",
-    "var BOBOx = scrCoopAnyLivingTargetX(x);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
-    "var pdb = abs(objBobo.x - x);",
-    "var pdb = abs(scrCoopBossTgtX() - x);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWFfist_Step_0",
-    "targx = objBobo.x;\n    targy = objBobo.y;",
-    "if (!variable_instance_exists(id, \"coop_fixed_targ\") || !coop_fixed_targ)\n    {\n        targx = scrCoopAnyLivingTargetX(x);\n        targy = scrCoopAnyLivingTargetY(y);\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objChefnaquer_Step_0",
-    "if (objBobo.y <= 261)",
-    "if ((instance_exists(TARGET) ? TARGET.y : objBobo.y) <= 261)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpierBlione_Step_0",
-    "TARGET = 121;",
-    "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0)\n            {\n                var _sbt = scrCoopBossTgtInst();\n                TARGET = (_sbt != id && instance_exists(_sbt)) ? _sbt : 121;\n            }\n            else\n            {\n                TARGET = 121;\n            }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpierBlione_Alarm_11",
-    "objBlione1.angry = true;",
-    "if (instance_exists(objBlione1))\n    {\n        with (objBlione1) { angry = true; }\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpierBlione_Alarm_1",
-    "if (objSpierBlioneHuis1.x > x)",
-    "if (instance_exists(objSpierBlioneHuis1) && objSpierBlioneHuis1.x > x)"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
-    "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
-    "if (objBobo.x < (x - 16))\n            {\n                dir = -1;\n            }\n            else if (objBobo.x > (x + 16))\n            {\n                dir = 1;\n            }",
-    "var _dsb_tx = scrCoopBossTgtX();\n            if (_dsb_tx < (x - 16))\n            {\n                dir = -1;\n            }\n            else if (_dsb_tx > (x + 16))\n            {\n                dir = 1;\n            }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpierBlioneThrowStick_Create_0",
-    "targx = objBobo.x + (sign(objBobo.x - x) * wider);\ntargy = objBobo.y + higher;",
-    "var _sb_tx = scrCoopAnyLivingTargetX(x);\nvar _sb_ty = scrCoopAnyLivingTargetY(y);\ntargx = _sb_tx + (sign(_sb_tx - x) * wider);\ntargy = _sb_ty + higher;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpierBlioneThrowStick_Create_0",
-    "if (objBobo.x > x)",
-    "if (_sb_tx > x)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDustboss_Step_0",
-    "PD = point_direction(x, y, objBobo.x, objBobo.y);\nif (y >= ystart)\n{\n    if (objBobo.x > x)",
-    "PD = point_direction(x, y, scrCoopBossTgtX(), scrCoopBossTgtY());\nif (y >= ystart)\n{\n    if (scrCoopBossTgtX() > x)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDustbossatk2_Create_0",
-    "move_towards_point(objBobo.x, objBobo.y, 4);",
-    "var _db_tx = instance_exists(objDustboss) ? objDustboss.x : x;\nvar _db_ty = instance_exists(objDustboss) ? objDustboss.y : y;\nif (instance_exists(objDustboss))\n{\n    with (objDustboss) { _db_tx = scrCoopBossTgtX(); _db_ty = scrCoopBossTgtY(); }\n}\nelse if (instance_exists(objBobo))\n{\n    _db_tx = objBobo.x; _db_ty = objBobo.y;\n}\nmove_towards_point(_db_tx, _db_ty, 4);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "if (((objBobo.x > (x + 80) || x < 240) && dir == -1) || ((objBobo.x < (x - 80) || x > 500) && dir == 1))",
-    "var _kc_tx = scrCoopBossTgtX();\n    if (((_kc_tx > (x + 80) || x < 240) && dir == -1) || ((_kc_tx < (x - 80) || x > 500) && dir == 1))"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "if (objBobo.x > (x + 50))\n        {\n            dir = 1;\n        }\n        else if (objBobo.x < (x - 50))",
-    "if (scrCoopBossTgtX() > (x + 50))\n        {\n            dir = 1;\n        }\n        else if (scrCoopBossTgtX() < (x - 50))"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "angstart = point_direction(mouthX, mouthY, objBobo.x, objBobo.y) + (dir * 40);\n                var atk = irandom(3);\n                var tDIR = sign(objBobo.x - x);",
-    "var _kcx = scrCoopBossTgtX();\n                var _kcy = scrCoopBossTgtY();\n                angstart = point_direction(mouthX, mouthY, _kcx, _kcy) + (dir * 40);\n                var atk = irandom(3);\n                var tDIR = sign(_kcx - x);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "angstart = point_direction(mouthX, mouthY, objBobo.x, objBobo.y);",
-    "angstart = point_direction(mouthX, mouthY, _kcx, _kcy);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "angstart = point_direction(mouthX, mouthY, objBobo.x, objBobo.y) - (tDIR * 40);",
-    "angstart = point_direction(mouthX, mouthY, _kcx, _kcy) - (tDIR * 40);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "var tmult = abs(x - objBobo.x) * 0.003;",
-    "var tmult = abs(x - _kcx) * 0.003;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "t.direction = point_direction(mouthX, mouthY, objBobo.x + lengthdir_x(300, ultra_aanval_ammo * 30), (objBobo.y - 300) + lengthdir_y(200, ultra_aanval_ammo * 20));",
-    "t.direction = point_direction(mouthX, mouthY, scrCoopBossTgtX() + lengthdir_x(300, ultra_aanval_ammo * 30), (scrCoopBossTgtY() - 300) + lengthdir_y(200, ultra_aanval_ammo * 20));"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "leftX = 112;\n    rightX = 496;",
-    "leftX = 112;\n    rightX = 496;\n    var _tl_tgt = scrCoopBossTgtInst();\n    var _tl_tx = instance_exists(_tl_tgt) ? _tl_tgt.x : x;\n    var _tl_ty = instance_exists(_tl_tgt) ? _tl_tgt.y : y;\n    var _tl_moving = instance_exists(_tl_tgt) && (abs(_tl_tgt.wspeed) > 0.5 || (_tl_tgt.move <= 2 && abs(_tl_tgt.fhsp) >= 1));"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "if (move == 2 || (x > 256 && x < 320 && point_distance(x, y, objBobo.x, objBobo.y) < 50))\n            {\n                if (objBobo.x > bbox_right)\n                {\n                    AI_SIDE = -1;\n                }\n                else if (objBobo.x < bbox_left)\n                {\n                    AI_SIDE = 1;\n                }\n            }",
-    "if (move == 2 || (x > 256 && x < 320 && point_distance(x, y, _tl_tx, _tl_ty) < 50))\n            {\n                if (_tl_tx > bbox_right)\n                {\n                    AI_SIDE = -1;\n                }\n                else if (_tl_tx < bbox_left)\n                {\n                    AI_SIDE = 1;\n                }\n            }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "if (hand == 1 && CheckAlarm(2) == -1 && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))\n                {\n                    if (objBobo.x > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (objBobo.x < (x - 10))\n                    {\n                        dir = -1;\n                    }",
-    "if (hand == 1 && CheckAlarm(2) == -1 && _tl_moving)\n                {\n                    if (_tl_tx > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (_tl_tx < (x - 10))\n                    {\n                        dir = -1;\n                    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "if (objBobo.x > (x + 5))\n            {\n                dir = 1;\n            }\n            else if (objBobo.x < (x - 5))\n            {\n                dir = -1;\n            }",
-    "if (_tl_tx > (x + 5))\n            {\n                dir = 1;\n            }\n            else if (_tl_tx < (x - 5))\n            {\n                dir = -1;\n            }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))",
-    "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && _tl_moving)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "if (point_distance(x, y, objBobo.x, objBobo.y) < 56 && move == 0 && abs(image_angle) < 15)",
-    "if (point_distance(x, y, _tl_tx, _tl_ty) < 56 && move == 0 && abs(image_angle) < 15)"
-);
-
-importGroup.QueuePrepend("gml_Object_objBlendbjick_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 10); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objBlendbjick_Alarm_1", "if (scrCoopIsBossPuppet()) { exit; }\n");
-importGroup.QueuePrepend("gml_Object_objBlendbjick_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
-
-importGroup.QueuePrepend("gml_Object_objDustboss_Alarm_5", "if (scrCoopIsBossPuppet()) { alarmSet(5, 60); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objDustboss_Alarm_6", "if (scrCoopIsBossPuppet()) { exit; }\n");
-
-importGroup.QueuePrepend("gml_Object_objKingCone_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 10); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objKingCone_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
-
-importGroup.QueuePrepend("gml_Object_objTLWF_Alarm_1", "if (scrCoopIsBossPuppet() && ANGRY) { alarmSet(1, 30); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objTLWF_Alarm_3", "if (scrCoopIsBossPuppet() && ANGRY) { exit; }\n");
-
-importGroup.QueuePrepend("gml_Object_objChefnaquer_Alarm_4", "if (scrCoopIsBossPuppet()) { exit; }\n");
-
-// 8a-mk. Murk (rm_8_205 cauldron Boss: objMurk + objMurkMask + objMurkShot)
-importGroup.QueuePrepend("gml_Object_objMurk_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
-importGroup.QueuePrepend("gml_Object_objMurk_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
-importGroup.QueuePrepend("gml_Object_objMurk_Alarm_11", "if (scrCoopIsBossPuppet()) { exit; }\n");
-importGroup.QueueAppend("gml_Object_objMurk_Alarm_11", "\nif (LIVE) { scrCoopSendBossSnapshotNow(true, 1); }\n");
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objMurk_Step_0",
-    "if (objBobo.x < 586)",
-    "if (scrCoopBossTgtX() < 586)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objMurk_Step_0",
-    "b.speed = b.ALL_MULT * (bspd - random(3));",
-    "b.speed = b.ALL_MULT * (bspd - random(3));\n                        scrCoopSendBossProj(objMurkShot, b.x, b.y, b.hspeed, b.vspeed, b.gravity);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objMurk_Step_0",
-    "b.vspeed -= 2;\n                        b.hspeed *= 1.1;",
-    "b.vspeed -= 2;\n                        b.hspeed *= 1.1;\n                        scrCoopSendBossProj(objMurkShot, b.x, b.y, b.hspeed, b.vspeed, b.gravity);"
-);
-
-// 8a-bk. Blafknoft (rm_9_13 underground rock giant: objBlafknoft + objBKrock + feet)
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Create_0",
-    "if (global.boss[4] == 1)",
-    "if (global.boss[4] == 1 && (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss))"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Create_0",
-    "scrForceBoboWalkToX(1252);",
-    "if (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss)\n    {\n        scrForceBoboWalkToX(1252);\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Step_0",
-    "var tt = instance_create(ox, oy, objBKbigRock);\n                with (tt)\n                {\n                    var ddd = scrBulletAngled(9299, 50, objBobo.x + tt_xoff[ttat], objBobo.y + tt_yoff[ttat], 0, 0, ttgrav);",
-    "var _bk_tx = scrCoopBossTgtX();\n                var _bk_ty = scrCoopBossTgtY();\n                var tt = instance_create(ox, oy, objBKbigRock);\n                with (tt)\n                {\n                    var ddd = scrBulletAngled(9299, 50, _bk_tx + tt_xoff[ttat], _bk_ty + tt_yoff[ttat], 0, 0, ttgrav);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Step_0",
-    "maxHspd = 6;\n                    deltamove_convert();",
-    "maxHspd = 6;\n                    scrCoopSendBossProj(objBKbigRock, x, y, hspeed, vspeed, gravity);\n                    deltamove_convert();"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Step_0",
-    "if ((dir == 1 && objBobo.x < x && x > 480) || (dir == -1 && objBobo.x > x && x < 1064))",
-    "var _bk_ax = scrCoopBossTgtX();\n    if ((dir == 1 && _bk_ax < x && x > 480) || (dir == -1 && _bk_ax > x && x < 1064))"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objBlafknoft_Alarm_0",
-    "if (scrCoopIsBossPuppet())\n{\n    img[1] = (img[1] + 1) mod 4;\n    alarmSet(0, (prepBlaf > 0) ? 6 : 8);\n    if (floor(M) == 9)\n    {\n        var _pwox = x + lengthdir_x(100, ANGLE + 90) + lengthdir_x(dir * 150, ANGLE);\n        var _pwoy = y + lengthdir_y(100, ANGLE + 90) + lengthdir_y(dir * 150, ANGLE);\n        instance_create(_pwox, _pwoy, objBlafknoftWave);\n    }\n    exit;\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Alarm_0",
-    "var tt = instance_create(ox + lengthdir_x(80, current_time * 33), oy + lengthdir_y(55, current_time * 13), objBKbigRock);\n                with (tt)\n                {\n                    image_xscale *= 0.5;\n                    image_yscale *= 0.5;\n                    var ddd = scrBulletAngled(1999, 50, objBobo.x + lengthdir_x(80, current_time * 34), objBobo.y + lengthdir_x(200, current_time * 88), 0, 0, ttgrav);",
-    "var _bka_tx = scrCoopBossTgtX();\n                var _bka_ty = scrCoopBossTgtY();\n                var tt = instance_create(ox + lengthdir_x(80, current_time * 33), oy + lengthdir_y(55, current_time * 13), objBKbigRock);\n                with (tt)\n                {\n                    image_xscale *= 0.5;\n                    image_yscale *= 0.5;\n                    var ddd = scrBulletAngled(1999, 50, _bka_tx + lengthdir_x(80, current_time * 34), _bka_ty + lengthdir_x(200, current_time * 88), 0, 0, ttgrav);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Alarm_0",
-    "maxHspd = 8;\n                    deltamove_convert();",
-    "maxHspd = 8;\n                    scrCoopSendBossProj(objBKbigRock, x, y, hspeed, vspeed, gravity);\n                    deltamove_convert();"
-);
-importGroup.QueuePrepend("gml_Object_objBlafknoft_Alarm_1", "if (scrCoopIsBossPuppet()) { exit; }\n");
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Alarm_1",
-    "scrBossInitialize(Hp[2], Hp[1]);",
-    "objBlafknoft.INTRODUCTION = true;\n        scrBossInitialize(Hp[2], Hp[1]);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Alarm_1",
-    "scrBossCameraCreate();",
-    "scrBossCameraCreate();\n    scrCoopSendBossSnapshotNow(true, 1);"
-);
-foreach (string bkAiAlarm in new[] {
-    "gml_Object_objBlafknoft_Alarm_2",
-    "gml_Object_objBlafknoft_Alarm_3",
-    "gml_Object_objBlafknoft_Alarm_4",
-    "gml_Object_objBlafknoft_Alarm_5",
-    "gml_Object_objBlafknoft_Alarm_6",
-    "gml_Object_objBlafknoft_Alarm_7",
-    "gml_Object_objBlafknoft_Alarm_9",
-    "gml_Object_objBlafknoft_Collision_objBlock1"
-})
-{
-    importGroup.QueuePrepend(bkAiAlarm, "if (scrCoopIsBossPuppet()) { exit; }\n");
-}
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlafknoft_Alarm_4",
-    "if ((x > 700 && dir == 1 && y < (objBobo.y - 16)) || (objBobo.x < x && dir == 1) || (objBobo.x > x && dir == -1) || (x < 700 && dir == -1 && y < (objBobo.y - 16)))",
-    "var _bk4_tx = scrCoopBossTgtX();\nvar _bk4_ty = scrCoopBossTgtY();\nif ((x > 700 && dir == 1 && y < (_bk4_ty - 16)) || (_bk4_tx < x && dir == 1) || (_bk4_tx > x && dir == -1) || (x < 700 && dir == -1 && y < (_bk4_ty - 16)))"
-);
-importGroup.QueuePrepend("gml_Object_objBlafknoft_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
-importGroup.QueuePrepend(
-    "gml_Object_objBlafknoft_Destroy_0",
-    "if (variable_instance_exists(id, \"SPITOUTBOBO\") && SPITOUTBOBO && instance_exists(objBobo) && (!variable_global_exists(\"coop_downed\") || !global.coop_downed))\n{\n    SPITOUTBOBO = false;\n    objBobo.visible = true;\n}\n"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objBlafknoftFoot_Step_0",
-    "if (instance_exists(objBlafknoft))\n{\n    var _bkf_pup = false;\n    with (objBlafknoft) { _bkf_pup = scrCoopIsBossPuppet(); }\n    if (_bkf_pup) { exit; }\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBKhpDown",
-    "var imgprev = image_index;",
-    "var _coop_restore_bvis = false;\n    var imgprev = image_index;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBKhpDown",
-    "objBlafknoft.HPdown01 = 1 - (Hp[1] / Hp[2]);",
-    "objBlafknoft.HPdown01 = 1 - (Hp[1] / Hp[2]);\n        if (variable_global_exists(\"coop_downed\") && global.coop_downed && instance_exists(objBobo) && !objBobo.visible && !objBlafknoft.SPITOUTBOBO)\n        {\n            objBobo.visible = true;\n            _coop_restore_bvis = true;\n        }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBKhpDown",
-    "scrBossRunTimerStop();",
-    "if (_coop_restore_bvis && instance_exists(objBobo)) { objBobo.visible = false; _coop_restore_bvis = false; }\n            scrBossRunTimerStop();\n            objBlafknoft.coop_bk_imploded = true;\n            scrCoopSendBossSnapshotNow(true, 0);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBKhpDown",
-    "if (image_index != imgprev)",
-    "if (_coop_restore_bvis && instance_exists(objBobo)) { objBobo.visible = false; }\n    if (image_index != imgprev)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBKhpDown",
-    "alarmSet(1, 88);",
-    "alarmSet(1, 88);\n                    scrCoopSendBossSnapshotNow(true, 0);"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objBKrock_Collision_parBoboAtk",
-    "if (other.object_index == obj_coop_atk_dummy || (variable_instance_exists(other, \"coop_is_dummy\") && other.coop_is_dummy))\n{\n    other.x = -99999;\n    other.y = -99999;\n    exit;\n}\nif (variable_instance_exists(other, \"coop_is_remote\") && other.coop_is_remote)\n{\n    with (other) { plop = 1; instance_destroy(); }\n    exit;\n}\n"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objBKrock_Collision_objBlioneSlash",
-    "if (instance_exists(objBlafknoft))\n{\n    var _bks_pup = false;\n    with (objBlafknoft) { _bks_pup = scrCoopIsBossPuppet(); }\n    if (_bks_pup)\n    {\n        if (other.mask_index != sprNothing)\n        {\n            scrParticle(other.x + (other.image_xscale * 32), other.y, 39, 8);\n            other.mask_index = sprNothing;\n            scrSoundSpecPitch1(37, false, 0.5 - random(0.1), 1 - random(0.1));\n        }\n        exit;\n    }\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBKrock_Collision_objBlioneSlash",
-    "scrBKhpDown();",
-    "scrBKhpDown();\n    if (instance_exists(objBossHP)) { scrBossHPupdate(); }"
-);
-importGroup.QueueAppend(
-    "gml_Object_objSpierBlione2_blafknoft_Step_0",
-    "\nif (room == rm_9_13 && !instance_exists(objBlafknoft))\n{\n    global.RVAR[4] = 1;\n    MOVE = 0;\n    angry = 0;\n    if (move == 8)\n    {\n        Hp[1] = Hp[2];\n        move = 0;\n    }\n    if (INTRO == 100 && alarm[11] <= 0)\n    {\n        alarmSet(11, 30);\n    }\n}\n"
-);
-
-// 8b. Cross-Save Boss Trigger Sync (ensures Boss spawns on all same-room peers even if one save already defeated it)
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBosskill",
-    "var bigboss = false;",
-    "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n    {\n        exit;\n    }\n    var bigboss = false;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBosskill",
-    "scrMinimapUpdate();",
-    "if (object_index == objBKrock) { global.RVAR[4] = 1; }\n    scrCoopOnLocalBossKilled(object_index, bossid);\n    scrMinimapUpdate();"
-);
-importGroup.QueueAppend("gml_Object_objFishyboss_Create_0", "\nscrCoopOnLocalBossTriggered();\n");
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjick_Create_0",
-    "if (global.Quest[5] == 0 || global.boss[3])",
-    "if ((global.Quest[5] == 0 || global.boss[3]) && (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss))"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjick_Create_0",
-    "alarmSet(10, 240);",
-    "if (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss)\n{\n    if (instance_exists(objBobo)) { objBobo.PARALYZED = false; }\n}\nelse\n{\n    alarmSet(10, 240);\n}"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjickMask_Step_1",
-    "var ot = instance_nearest(x, y, parBoboAtk);",
-    "var ot = collision_rectangle(bbox_left - 2, bbox_top - 2, bbox_right + 2, bbox_bottom + 2, parBoboAtk, percise, true);\n    if (ot == noone || ot <= 0 || !instance_exists(ot))\n    {\n        ot = instance_nearest(x, y, parBoboAtk);\n    }\n    if (ot == noone || ot <= 0 || !instance_exists(ot) || ot.object_index == obj_coop_atk_dummy)\n    {\n        exit;\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjickMask_Step_1",
-    "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);",
-    "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);\n            if (VISIBLE && instance_exists(ot) && object_is_ancestor(ot.object_index, parBoboAtkProjectile))\n            {\n                with (ot)\n                {\n                    plop = 1;\n                    instance_destroy();\n                }\n            }"
-);
-
-// 9. Boss Arena Boundary Lockdown (prevent leaving Boss room mid-fight, rescue vertical pit falls, and clear orphaned PARALYZED on room exit)
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFG18_9_Create_0",
-    "if (global.boss[2])",
-    "if (scrCoopCanOpenFG18_9())"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFG18_9_Alarm_0",
-    "if (global.boss[2])",
-    "if (scrCoopCanOpenFG18_9())"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objFG18_9_Alarm_0",
-    "alarmSet(0, 180);",
-    "alarmSet(0, 35);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
-    "if (objBobo.x > (room_width - 24))",
-    "if (scrCoopClampBossArenaBobo())\n    {\n        exit;\n    }\n    if (objBobo.x > (room_width - 24))"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objBobo_Other_1",
-    "if (scrCoopIsBossArenaLocked()) { scrCoopClampBossArenaBobo(); exit; }\nif (PARALYZED && DEAD == 0 && (!variable_global_exists(\"coop_downed\") || !global.coop_downed) && !is_message()) { PARALYZED = 0; }\n"
-);
-
-// 10. LiliesTogether-Style Co-op Downed / Spectate / Teammate Rescue / Party Wipe
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrBoboDead",
-    "if (visible == true)",
-    "if (scrCoopInterceptBoboDead())\n    {\n        exit;\n    }\n    if (visible == true)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objCamera_Step_2",
-    "var targx = objBobo.x;\n        var targy = objBobo.y;",
-    "var targx = instance_exists(objBobo) ? objBobo.x : x;\n        var targy = instance_exists(objBobo) ? objBobo.y : y;\n        if (variable_global_exists(\"coop_downed\") && global.coop_downed)\n        {\n            var _coop_spec = scrCoopGetSpectateTarget();\n            if (_coop_spec != noone && instance_exists(_coop_spec))\n            {\n                targx = _coop_spec.x;\n                targy = _coop_spec.y;\n            }\n        }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objCamera_Step_2",
-    "if (TARG == objBobo.id)",
-    "if (instance_exists(objBobo) && TARG == objBobo.id)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objCamera_Step_2",
-    "if (diab)\n{\n    if (diab)",
-    "if (instance_exists(objPause) || instance_exists(objCoopMenu) || !instance_exists(objBobo))\n{\n    diab = 0;\n}\nif (diab)\n{\n    if (diab)"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objBossCameraMini_Step_0",
-    "if (!instance_exists(objBobo))\n{\n    if (BOSS_INSTANCE != -1 && !instance_exists(BOSS_INSTANCE)) { instance_destroy(); }\n    exit;\n}\nif (variable_global_exists(\"coop_downed\") && global.coop_downed)\n{\n    var _bspec = scrCoopGetSpectateTarget();\n    if (_bspec != noone && instance_exists(_bspec))\n    {\n        x = _bspec.x;\n        y = lerp(y, 230 + (_bspec.y * 0.12), 0.15);\n        if (BOSS_INSTANCE != -1 && !instance_exists(BOSS_INSTANCE)) { instance_destroy(); }\n        exit;\n    }\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBossCameraV2_Step_1",
-    "var objlist = [121, 560, 584, 734];",
-    "var _bcv2_p = 121;\nif (variable_global_exists(\"coop_downed\") && global.coop_downed)\n{\n    var _bcv2_sp = scrCoopGetSpectateTarget();\n    if (_bcv2_sp != noone && instance_exists(_bcv2_sp)) { _bcv2_p = _bcv2_sp; }\n}\nvar objlist = [_bcv2_p, 560, 584, 734];"
-);
-
-// 11. LiliesTogether-Style Live Non-Pausing Esc Menu in Co-op
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPause_Create_0",
-    "vxv = global.view0_left;",
-    "coop_live_pause = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0);\nif (coop_live_pause)\n{\n    depth = -9999;\n    vxv = global.view0_left;\n    vyv = global.view0_top;\n    pauseSurf = -1;\n    resizePauseSurf = -1;\n    blur_surface = -1;\n    LASTFRAME = -1;\n    PREV_ROOM = room;\n    ResumeGame = false;\n    alarmSet(0, 1);\n    white_alpha = 0;\n    CAMX = global.view0_left;\n    CAMY = global.view0_top;\n    CAMW = global.view0_width;\n    CAMH = global.view0_height;\n    time = 0;\n    do_blur = false;\n    exit;\n}\nvxv = global.view0_left;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPause_Create_0",
-    "instance_activate_object(objLightNshader);",
-    "instance_activate_object(objLightNshader);\ninstance_activate_object(objCoopManager);"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objPause_Step_0",
-    "if (variable_instance_exists(id, \"coop_live_pause\") && coop_live_pause)\n{\n    if (ResumeGame)\n    {\n        instance_destroy();\n        exit;\n    }\n    var _any_sub = instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + instance_number(objMultiplayerSelectControllers) + instance_number(objSwitchMultiplayerControls) + instance_number(objCoopMenu);\n    if (_any_sub == 0)\n    {\n        if (time > 6 && (global.pressPause || global.pressCancelMenu || keyboard_check_pressed(vk_escape)))\n        {\n            instance_destroy();\n            exit;\n        }\n        if (CheckAlarm(0) == -1)\n        {\n            alarmSet(0, 1);\n        }\n    }\n    time += 1;\n    exit;\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objPause_Step_0",
-    "if (CheckAlarm(0) == -1)\n    {\n        alarmSet(0, 1);\n    }",
-    "if (!instance_exists(objCoopMenu) && CheckAlarm(0) == -1)\n    {\n        alarmSet(0, 1);\n    }"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objPause_Alarm_0",
-    "if (instance_exists(objCoopMenu)) { exit; }\nif (variable_instance_exists(id, \"coop_live_pause\") && coop_live_pause)\n{\n    if ((instance_number(objPauseGameWindow) + instance_number(parChoiceWindow) + instance_number(objINVoptions) + instance_number(objProgressWindow) + instance_number(objOptionsDE) + instance_number(objMultiplayerSelectControllers) + instance_number(objSwitchMultiplayerControls) + instance_number(objCoopMenu)) == 0)\n    {\n        instance_create(x, y, objPauseGameWindow);\n    }\n    exit;\n}\n"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objPause_Draw_0",
-    "if (variable_instance_exists(id, \"coop_live_pause\") && coop_live_pause)\n{\n    if (white_alpha < 0.32)\n    {\n        white_alpha += (global.DELTA * 0.02);\n    }\n    draw_set_kolor_optimalised(0);\n    draw_set_alpha_optimalised(white_alpha);\n    draw_rectangle(global.view0_left - 32, global.view0_top - 32, global.view0_right + 32, global.view0_bottom + 32, false);\n    draw_set_alpha_optimalised(1);\n    exit;\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objController_Step_2",
-    "if (objPause.time < 600)",
-    "if ((!variable_instance_exists(objPause, \"coop_live_pause\") || !objPause.coop_live_pause) && objPause.time < 600)"
-);
-importGroup.QueuePrepend(
-    "gml_Object_objDSloadgame_Alarm_0",
-    "if (instance_exists(objPause) && variable_instance_exists(objPause, \"coop_live_pause\") && objPause.coop_live_pause)\n{\n    with (objPause) { ResumeGame = true; }\n}\n"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrRestartToTitleScreen",
-    "audio_stop_sync_group(global.odio_group[0]);",
-    "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && instance_exists(objCoopManager))\n    {\n        scrCoopSoftReturnToTitleScreen();\n        exit;\n    }\n    audio_stop_sync_group(global.odio_group[0]);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTheLift_Step_0",
-    "if (point_distance(0, lift_y, 0, lift_yto) < 100)",
-    "scrCoopGuardLiftCrush(id, lift_vsp);\n    if (point_distance(0, lift_y, 0, lift_yto) < 100)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrRoomChange",
-    "objCamera.ROOMSWAPDIRECTION = arg0;",
-    "if (scrCoopPreRoomChangeGuard(arg0))\n    {\n        exit;\n    }\n    objCamera.ROOMSWAPDIRECTION = arg0;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Create_0",
-    "PARALYZE = -1;",
-    "PARALYZE = -1;\nfla = sit * dir * 90;\nfra = sit * dir * 90;\nflx = x + lengthdir_x(-dir * -40, bodyA);\nfly = y + lengthdir_y(-dir * -40, bodyA);\nfrx = x + lengthdir_x(-dir * 40, bodyA);\nfry = y + lengthdir_y(-dir * 40, bodyA);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBulga_Create_0",
-    "selfDestructProg = 0;",
-    "selfDestructProg = 0;\nangle2 = 0;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objWaterKneft_Create_0",
-    "rapidfire = 0;",
-    "rapidfire = 0;\nUD = 0;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDustboss_Alarm_6",
-    "AMMO -= 1;",
-    "AMMO -= 1;\n    if (instance_exists(biebel))\n    {\n        var _db2_hx = (AMMO > 0 && global.difficulty_style == 0) ? clamp(biebel.d_hspeed, -4, 4) : biebel.d_hspeed;\n        scrCoopSendBossProj(objDustbossatk2, biebel.x, biebel.y, _db2_hx, biebel.d_vspeed, biebel.d_gravity);\n    }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDustboss_Step_0",
-    "scrSound(1);\n        scrShakeScreen();",
-    "scrCoopSendBossProj(objDustbossatk1, x, 396, maxdist, 0, 0);\n        scrSound(1);\n        scrShakeScreen();"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDustboss_Step_0",
-    "instance_create((x - (100 * SCALE)) + random(200 * SCALE), y - (10 * SCALE) - random(250 * SCALE), objDustbossatk3);",
-    "var _db3 = instance_create((x - (100 * SCALE)) + random(200 * SCALE), y - (10 * SCALE) - random(250 * SCALE), objDustbossatk3);\n            if (instance_exists(_db3))\n            {\n                scrCoopSendBossProj(objDustbossatk3, _db3.x, _db3.y, _db3.d_hspeed, _db3.d_vspeed, _db3.d_gravity);\n            }"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "bullet_at += 1;",
-    "bullet_at += 1;\n                    scrCoopSendBossProj(objKCSpitIce, t.x, t.y, t.hspeed, t.vspeed, t.gravity);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objKingCone_Step_0",
-    "t.hspeed *= 0.7;",
-    "t.hspeed *= 0.7;\n                scrCoopSendBossProj(objKCSpitIce, t.x, t.y, t.hspeed, t.vspeed, t.gravity - 10);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
-    "instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                scrSound(4);",
-    "var _kct1 = instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                if (instance_exists(_kct1)) { scrCoopSendBossProj(objKC_tongue, _kct1.x, _kct1.y, _kct1.image_angle, _kct1.B, 0); }\n                scrSound(4);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
-    "ATKreadyIn = 180;\n            scrSound(5);",
-    "if (instance_exists(t)) { scrCoopSendBossProj(objKC_tongue, t.x, t.y, t.image_angle, t.B, 1); }\n            ATKreadyIn = 180;\n            scrSound(5);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjick_Step_0",
-    "i1.dir = -dir;\n        i1.spd = 18;",
-    "i1.dir = -dir;\n        i1.spd = 18;\n        scrCoopSendBossProj(objBlendbjickShockwave, x43, groundy, -dir, 18, 0);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objBlendbjick_Alarm_0",
-    "instance_create(xx, yy, objBlendbjickBliksem);",
-    "instance_create(xx, yy, objBlendbjickBliksem);\n        scrCoopSendBossProj(objBlendbjickBliksem, xx, yy, 0, 0, 0);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objTLWF_Step_0",
-    "move = 5;\n        instance_create(x, y, objTLWFfist);\n        ani = 0;",
-    "move = 5;\n        instance_create(x, y, objTLWFfist);\n        scrCoopSendBossProj(objTLWFfist, x, y, _tl_tx, _tl_ty, 1);\n        ani = 0;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objSpierBlione_Alarm_2",
-    "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
-    "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendBossProj(objBlioneSlash, x, y, dir, 30 * dir, 0);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
-    "var ttt = instance_create(x, y, objSpierBlioneThrowStick);\n                ttt.depth = -15;",
-    "var ttt = instance_create(x, y, objSpierBlioneThrowStick);\n                ttt.depth = -15;\n                scrCoopSendBossProj(objSpierBlioneThrowStick, x, y, ttt.targx, ttt.targy, ttt.circle_direction);"
-);
-
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objWehaPickup_Collision_parPlayer",
-    "if (WEAPON != 500)",
-    "if (variable_instance_exists(id, \"coop_picked_once\") && coop_picked_once)\n        {\n            instance_destroy();\n            exit;\n        }\n        if (WEAPON != 500)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_Object_objWehaPickup_Collision_parPlayer",
-    "scrAddItemToInventory(WEAPON, col2, quantity);",
-    "coop_picked_once = true;\n            scrAddItemToInventory(WEAPON, col2, quantity);"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrAddItemToInventory",
-    "var maxQ = 99;",
-    "var maxQ = scrCoopIsUniqueSingleWeapon(arg[0]) ? 1 : 99;"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrAddItemToInventory",
-    "if (!success)",
-    "if (!success && maxQ == 1)\n    {\n        for (var _uqi = 0; _uqi <= global.totalweha; _uqi += 1)\n        {\n            if (objBobo.wep[_uqi] == arg[0] && objBobo.wepCol[_uqi] == arg[1])\n            {\n                objBobo.wepQ[_uqi] = 1;\n                if (objBobo.curItem == arg[0] && objBobo.curItemQ > 1) { objBobo.curItemQ = 1; }\n                scrBoboCheckGotItemVariables();\n                return _uqi;\n            }\n        }\n    }\n    if (!success)"
-);
-importGroup.QueueTrimmedLinesFindReplace(
-    "gml_GlobalScript_scrLoadGame2",
-    "BOBO.wepQ[i] = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"wehaQ\" + string(i), 1);",
-    "BOBO.wepQ[i] = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"wehaQ\" + string(i), 1);\n        if (BOBO.wep[i] >= 0 && scrCoopIsUniqueSingleWeapon(BOBO.wep[i]) && BOBO.wepQ[i] > 1)\n        {\n            BOBO.wepQ[i] = 1;\n        }"
-);
+RegisterCoopScriptsAndObjects(importGroup);
+ApplyCoreHooks(importGroup);
+ApplyMenuAndHudHooks(importGroup);
+ApplyMinimapHooks(importGroup);
+ApplyDebugHooks(importGroup);
+ApplyCombatAndLootHooks(importGroup);
+ApplyRegularEnemyHooks(importGroup);
+ApplyBossCommonAndReviveHooks(importGroup);
+ApplyBossAdapterHooks(importGroup);
 
 Console.WriteLine("[WuppoCoop-Phase4] Compiling and linking all GML changes...");
 importGroup.Import();
 
-foreach (string gsName in new[] {
-    "gml_GlobalScript_scrCoopCore",
-    "gml_GlobalScript_scrCoopMenuDraw",
-    "gml_GlobalScript_scrCoopCombat",
-    "gml_GlobalScript_scrCoopEnemies",
-    "gml_GlobalScript_scrCoopBossSync",
-    "gml_GlobalScript_scrCoopBossDeathRevive",
-    "gml_GlobalScript_scrCoopBossAdapters"
-})
-{
-    var gsCode = Data.Code.ByName(gsName);
-    if (gsCode is null)
-    {
-        throw new Exception("GlobalScript code entry was not created: " + gsName);
-    }
-    bool inGlobalInit = Data.GlobalInitScripts.Any(gi => gi.Code == gsCode);
-    if (!inGlobalInit)
-    {
-        Data.GlobalInitScripts.Add(new UndertaleGlobalInit() { Code = gsCode });
-        Console.WriteLine($"[WuppoCoop-Phase4] Registered {gsName} into GlobalInitScripts.");
-    }
-    else
-    {
-        Console.WriteLine($"[WuppoCoop-Phase4] Verified {gsName} is in GlobalInitScripts.");
-    }
-}
+EnsureGlobalInitRegistration();
 
 Console.WriteLine("[WuppoCoop-Phase4] Patch completed successfully!");
