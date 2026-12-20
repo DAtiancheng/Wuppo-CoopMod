@@ -891,7 +891,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
         "leftX = 112;\n    rightX = 496;",
-        "leftX = 112;\n    rightX = 496;\n    var _tl_tgt = scrCoopBossTgtInst();\n    var _tl_tx = instance_exists(_tl_tgt) ? _tl_tgt.x : x;\n    var _tl_ty = instance_exists(_tl_tgt) ? _tl_tgt.y : y;\n    var _tl_moving = instance_exists(_tl_tgt) && (abs(_tl_tgt.wspeed) > 0.5 || (_tl_tgt.move <= 2 && abs(_tl_tgt.fhsp) >= 1));"
+        "leftX = 112;\n    rightX = 496;\n    var _tl_tgt = scrCoopPickStoplightTarget();\n    var _tl_tx = instance_exists(_tl_tgt) ? _tl_tgt.x : x;\n    var _tl_ty = instance_exists(_tl_tgt) ? _tl_tgt.y : y;\n    var _tl_moving = instance_exists(_tl_tgt) && (abs(_tl_tgt.wspeed) > 0.5 || (_tl_tgt.move <= 2 && variable_instance_exists(_tl_tgt, \"fhsp\") && abs(_tl_tgt.fhsp) >= 1));"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",

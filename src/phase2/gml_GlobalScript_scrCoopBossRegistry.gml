@@ -145,7 +145,10 @@ function scrCoopBossGetSyncKind(arg0)
                 break;
 
             case objTLWF:
-                bkind = 5;
+                if ((variable_instance_exists(id, "ANGRY") && ANGRY) || instance_exists(objBossHP))
+                {
+                    bkind = 5;
+                }
                 break;
 
             case objChefnaquer:
@@ -275,7 +278,11 @@ function scrCoopFindActiveSyncBoss()
     if (instance_exists(objMurk)) { return instance_find(objMurk, 0); }
     if (instance_exists(objDustboss)) { return instance_find(objDustboss, 0); }
     if (instance_exists(objKingCone)) { return instance_find(objKingCone, 0); }
-    if (instance_exists(objTLWF)) { return instance_find(objTLWF, 0); }
+    if (instance_exists(objTLWF))
+    {
+        var tl = instance_find(objTLWF, 0);
+        if (scrCoopBossGetSyncKind(tl) > 0) { return tl; }
+    }
     if (instance_exists(objChefnaquer))
     {
         var ch = instance_find(objChefnaquer, 0);

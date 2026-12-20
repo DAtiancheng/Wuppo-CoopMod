@@ -929,8 +929,9 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
         return raw_hp_extra;
     }
 
-    var _base_max = max(1, Hp[2]);
-    var _pre_dmg = clamp(_base_max - Hp[1], 0, max(0, _base_max - 1));
+    var _already_scaled = (variable_instance_exists(id, "coop_base_hp2") && coop_base_hp2 > 0);
+    var _base_max = _already_scaled ? max(1, coop_base_hp2) : max(1, Hp[2]);
+    var _pre_dmg = _already_scaled ? 0 : clamp(_base_max - Hp[1], 0, max(0, _base_max - 1));
     coop_base_hp2 = _base_max;
     coop_applied_mult = 1.0;
 
