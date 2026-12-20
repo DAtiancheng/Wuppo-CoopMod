@@ -115,6 +115,7 @@ string[] checkCodes = {
     "gml_Object_objDustboss_Step_0",
     "gml_Object_objDustboss_Alarm_6",
     "gml_Object_objKingCone_Create_0",
+    "gml_Object_objLightNshader_KeyPress_117",
     "gml_Object_objKingCone_Step_0",
     "gml_Object_objKingCone_Alarm_5",
     "gml_Object_objKingCone_Destroy_0",

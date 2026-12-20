@@ -359,6 +359,10 @@ void ApplyDebugHooks(CodeImportGroup group)
         "global.last_loadgame_playtimeS = 0;",
         "global.last_loadgame_playtimeS = 0;\ngml_release_mode(false);\nscrCoopLog(\"[objSYSTEM] Create_0 finished! platform=\" + string(global.GAME_PLATFORM_STATE));"
     );
+    group.QueuePrepend(
+        "gml_Object_objLightNshader_KeyPress_117",
+        "if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists(\"coop_debug_hotkeys\") && global.coop_debug_hotkeys) { exit; }\n"
+    );
 }
 
 // ============================================================================

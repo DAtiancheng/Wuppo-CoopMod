@@ -673,7 +673,9 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             vspeed = 0;
             if (r_hp1 <= 0 && prev_hp1 > 0)
             {
+                var _kc_rem_x = x;
                 scrEnemyDie();
+                scrCoopFinalizeKingConeVictory(_kc_rem_x);
             }
         }
         else if (b_obj == objKingCone)
@@ -701,7 +703,9 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             spd = 0;
             if (r_hp1 <= 0 && prev_hp1 > 0)
             {
+                var _kc_rem_x = x;
                 scrEnemyDie();
+                scrCoopFinalizeKingConeVictory(_kc_rem_x);
             }
         }
         else if (b_obj == objTLWF)
@@ -734,7 +738,9 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             himgR = round(r_bp6);
             if (r_hp1 <= 0 && prev_hp1 > 0)
             {
+                var _kc_rem_x = x;
                 scrEnemyDie();
+                scrCoopFinalizeKingConeVictory(_kc_rem_x);
             }
         }
         else if (b_obj == objChefnaquer)
@@ -755,7 +761,9 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             duck = r_bp3;
             if (r_hp1 <= 0 && prev_hp1 > 0)
             {
+                var _kc_rem_x = x;
                 scrEnemyDie();
+                scrCoopFinalizeKingConeVictory(_kc_rem_x);
             }
         }
         else if (b_obj == objSpierBlione)
@@ -1923,6 +1931,19 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         }
         scrCoopFinalizeBlafknoftVictory(false);
     }
+    else if (b_obj == objKingCone)
+    {
+        var _kc_rx2 = instance_exists(objKingCone) ? objKingCone.x : 368;
+        if (instance_exists(objKingCone))
+        {
+            with (objKingCone)
+            {
+                Hp[1] = 0;
+                scrEnemyDie();
+            }
+        }
+        scrCoopFinalizeKingConeVictory(_kc_rx2);
+    }
     else if (b_obj == objMurkMask || b_obj == objMurk)
     {
         if (instance_exists(objMurk))
@@ -1933,6 +1954,57 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         {
             with (objMurkMask) { instance_destroy(); }
         }
+        if (instance_exists(objDorstStore))
+        {
+            with (objDorstStore)
+            {
+                scrNPCemotion(0);
+                RandomMovement = false;
+            }
+        }
+        if (instance_exists(objHeathCloud))
+        {
+            with (objHeathCloud)
+            {
+                quick_die = true;
+            }
+        }
+    }
+    else if (b_obj == objSpierBlione)
+    {
+        if (instance_exists(objLeafplatform))
+        {
+            with (objLeafplatform)
+            {
+                alarmSet(0, 1);
+                alarmSet(1, 35);
+            }
+        }
+    }
+    else if (b_obj == objBankkrentDefinitivePhase1Controller)
+    {
+        if (instance_exists(objBankkrentDefinitivePhase1Controller))
+        {
+            with (objBankkrentDefinitivePhase1Controller)
+            {
+                if (Hp[1] > 0)
+                {
+                    Hp[1] = 0;
+                    gotHit = true;
+                }
+            }
+        }
+    }
+    else if (b_obj == objDSendgameController)
+    {
+        if (instance_exists(objBankkrentDefinitiveController))
+        {
+            with (objBankkrentDefinitiveController)
+            {
+                LightHP = 0;
+                final_cutscene_buildup = 0;
+            }
+        }
     }
     else if (b_obj > 0 && scrCoopIsRemoteDestroyableBossObj(b_obj) && instance_exists(b_obj))
     {
@@ -1941,8 +2013,23 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
             scrBossCameraEnd();
             global.game_speed = 1;
         }
+        else if (b_obj == objVerminCreator)
+        {
+            if (instance_exists(parSewerVermin)) { with (parSewerVermin) { instance_destroy(); } }
+            if (instance_exists(objBulga)) { with (objBulga) { instance_destroy(); } }
+            if (instance_exists(objKnepper)) { with (objKnepper) { instance_destroy(); } }
+        }
+        else if (b_obj == objSlabFnakkerBoss)
+        {
+            if (instance_exists(objFnakSlab1)) { with (objFnakSlab1) { instance_destroy(); } }
+            if (instance_exists(objFnakSlab2)) { with (objFnakSlab2) { instance_destroy(); } }
+        }
         with (b_obj)
         {
+            if (variable_instance_exists(id, "Hp"))
+            {
+                Hp[1] = 0;
+            }
             instance_destroy();
         }
     }

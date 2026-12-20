@@ -102,7 +102,6 @@ function scrCoopIsRemoteDestroyableBossObj(arg0)
     {
         case objBlendbjick:
         case objDustboss:
-        case objKingCone:
         case objTLWF:
         case objChefnaquer:
         case objVerminCreator:
@@ -111,7 +110,6 @@ function scrCoopIsRemoteDestroyableBossObj(arg0)
         case objAllFnakkersAreAMiniBossController:
         case objBramFight:
         case objBankkrentBossController:
-        case objBankkrentDefinitivePhase1Controller:
             return true;
         default:
             return false;
@@ -652,6 +650,10 @@ function scrCoopCleanupDefeatedBossRemnants()
     if (instance_exists(objBossCameraV2) && !instance_exists(objBlafknoft) && room == rm_9_13)
     {
         scrBossCameraEnd();
+    }
+    if (room == rm_13_12 && global.boss[5] >= 1 && !instance_exists(objKingCone) && !instance_exists(objKingConeRemains))
+    {
+        scrCoopFinalizeKingConeVictory(368);
     }
     if (instance_exists(objBossHP))
     {

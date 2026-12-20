@@ -2043,6 +2043,10 @@ function scrCoopAsyncNetwork()
         {
             scrCoopHandleBossDefeatedPacket(buf, bsize);
         }
+        else if (pkt == 40)
+        {
+            scrCoopHandleDebugInstaKillPacket(buf, bsize);
+        }
     }
 }
 

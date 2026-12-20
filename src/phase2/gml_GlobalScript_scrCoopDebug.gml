@@ -17,7 +17,7 @@ function scrCoopDebugHudDraw()
     {
         if (dbg_on && !scrCoopIsInTitleScreen())
         {
-            var dbg_bar = scrCoopText("DBG热键 [F6上个Boss F7下个Boss | F9自杀 F10复活 F11重进 Shift+F11重置]", "DBG [F6:PrevBoss F7:NextBoss | F9:Kill F10:Heal F11:Reload S+F11:Reset]");
+            var dbg_bar = scrCoopText("DBG热键 [F3秒杀 | F6上个Boss F7下个Boss | F9自杀 F10复活 F11重进 Shift+F11重置]", "DBG [F3:InstaKill | F6:PrevBoss F7:NextBoss | F9:Kill F10:Heal F11:Reload S+F11:Reset]");
             scrCoopDrawText(9, global.view_height - 18, dbg_bar, fa_left, make_colour_rgb(255, 210, 110), 0.65);
         }
         if (debug_toast_timer > 0 && string_length(debug_toast_msg) > 0)
@@ -526,6 +526,443 @@ function scrCoopDebugWarpBossRoom(arg0)
     return 1;
 }
 
+function scrCoopExecuteLocalInstantKill()
+{
+    if (scrCoopIsInTitleScreen())
+    {
+        return "in_title";
+    }
+    if (is_message())
+    {
+        scrCancelAllDialoguesAndChoices();
+    }
+
+    // 1. KingCone (rm_13_12)
+    if (instance_exists(objKingCone))
+    {
+        var _kc = instance_find(objKingCone, 0);
+        scrCoopEnsureBossHPForInstance(_kc, _kc.Hp[1], _kc.Hp[2], "f3_instakill_kc");
+        with (_kc)
+        {
+            scrCoopSpitOutKingConeBobo(false);
+            Hp[1] = 0;
+            HEAT = max(HEAT, 1);
+            event_perform(ev_alarm, 0);
+        }
+        return "objKingCone(甜筒怪)";
+    }
+
+    // 2. Blafknoft (rm_9_13)
+    if (instance_exists(objBlafknoft))
+    {
+        if (instance_exists(objBlafknoftSharkATK))
+        {
+            with (objBlafknoftSharkATK) { instance_destroy(); }
+        }
+        with (objBlafknoft)
+        {
+            INTRODUCTION = true;
+            if (SPITOUTBOBO && instance_exists(objBobo))
+            {
+                SPITOUTBOBO = false;
+                objBobo.visible = true;
+                objBobo.y = min(y - 80, 760);
+            }
+            if (M >= 7)
+            {
+                M = 1;
+                y = min(y, 760);
+            }
+            if (!instance_exists(objBKrock))
+            {
+                instance_create(x, y, objBKrock);
+            }
+        }
+        if (instance_exists(objBKrock))
+        {
+            with (objBKrock)
+            {
+                Hp[1] = 0;
+                scrBKhpDown();
+            }
+        }
+        return "objBlafknoft(巨岩怪)";
+    }
+
+    // 3. Fishyboss / FishyCreator (rm_15_12 / rm_22_12)
+    if (!instance_exists(objFishyboss) && instance_exists(objFishyCreator))
+    {
+        var _fcx = objFishyCreator.x;
+        var _fcy = objFishyCreator.y;
+        with (objFishyCreator) { instance_destroy(); }
+        instance_create(_fcx, _fcy, objFishyboss);
+    }
+    if (instance_exists(objFishyboss))
+    {
+        with (objFishyboss)
+        {
+            Hp[1] = 0;
+            event_perform(ev_alarm, 2);
+        }
+        scrCoopSendBossSnapshotNow(true, 0);
+        return "objFishyboss(沼跃鱼)";
+    }
+
+    // 4. SpierBlione (rm_18_9)
+    if (room == rm_18_9 && instance_exists(objSpierBlione))
+    {
+        with (objSpierBlione)
+        {
+            if (object_index == objSpierBlione)
+            {
+                angry = 1;
+                Hp[1] = 0;
+                scrEnemyDie();
+            }
+        }
+        scrCoopSendBossSnapshotNow(true, 0);
+        return "objSpierBlione(花狮王)";
+    }
+
+    // 5. Blendbjick (rm_19_12)
+    if (instance_exists(objBlendbjick))
+    {
+        if (instance_exists(objMiniBlendbjick))
+        {
+            with (objMiniBlendbjick) { instance_destroy(); }
+        }
+        with (objBlendbjick)
+        {
+            VISIBLE = true;
+            visible = true;
+            FLOAT = 0;
+            M = 0;
+            Hp[1] = 0;
+            if (!instance_exists(objBossHP))
+            {
+                scrCoopEnsureBossHPForInstance(id, 0, max(1, Hp[2]), "f3_instakill_bb");
+            }
+            instance_destroy();
+        }
+        return "objBlendbjick(巨灵板)";
+    }
+
+    // 6. Dustboss / DUSTBALL (rm_11_8)
+    if (!instance_exists(objDustboss) && instance_exists(objDUSTBALL))
+    {
+        var _dbx = objDUSTBALL.x;
+        var _dby = objDUSTBALL.y;
+        with (objDUSTBALL) { instance_destroy(); }
+        instance_create(_dbx, _dby, objDustboss);
+    }
+    if (instance_exists(objDustboss))
+    {
+        with (objDustboss)
+        {
+            Hp[1] = 0;
+            scrEnemyDie();
+        }
+        return "objDustboss(污妖王)";
+    }
+
+    // 7. Stoplight / TLWF (rm_2_12)
+    if (instance_exists(objTLWF))
+    {
+        with (objTLWF)
+        {
+            ANGRY = true;
+            Hp[1] = 0;
+            scrEnemyDie();
+        }
+        return "objTLWF(红绿灯)";
+    }
+
+    // 8. Murk + MurkMask (rm_8_205)
+    if (instance_exists(objMurk))
+    {
+        var _mk_alive = false;
+        with (objMurk)
+        {
+            if (!DEAD)
+            {
+                _mk_alive = true;
+                LIVE = true;
+                alarmSet(11, -1);
+                if (M == -1) { M = 0; }
+                if (!instance_exists(objMurkMask))
+                {
+                    mask = instance_create(x, y, objMurkMask);
+                }
+            }
+        }
+        if (_mk_alive && instance_exists(objMurkMask))
+        {
+            with (objMurkMask)
+            {
+                Hp[1] = 0;
+                scrEnemyDie();
+            }
+            return "objMurk(大锅怪)";
+        }
+    }
+
+    // 9. Sewer Vermin Arena (rm_24_399)
+    if (instance_exists(objVerminCreator))
+    {
+        if (instance_exists(parSewerVermin)) { with (parSewerVermin) { instance_destroy(); } }
+        if (instance_exists(objBulga)) { with (objBulga) { instance_destroy(); } }
+        if (instance_exists(objBulgaSelfdestruct)) { with (objBulgaSelfdestruct) { instance_destroy(); } }
+        if (instance_exists(objKnepper)) { with (objKnepper) { instance_destroy(); } }
+        with (objVerminCreator)
+        {
+            count = 0;
+            Hp[1] = 0;
+            event_perform(ev_alarm, 0);
+        }
+        return "objVerminCreator(虫灾)";
+    }
+
+    // 10. Underwater Breevis / Knevis (rm_18_404)
+    if (instance_exists(objKnevis))
+    {
+        with (objKnevis)
+        {
+            if (variable_instance_exists(id, "Hp")) { Hp[1] = 0; }
+            instance_destroy();
+        }
+        return "objKnevis(布瑞维斯)";
+    }
+
+    // 11. Bib Fnakkers (rm_42_402 / rm_38_402)
+    if (instance_exists(objSlabFnakkerBoss))
+    {
+        with (objSlabFnakkerBoss)
+        {
+            BOSS_STARTED = true;
+            fightSTARTED = true;
+        }
+        if (instance_exists(objFnakSlab1)) { with (objFnakSlab1) { Hp[1] = 0; scrEnemyDie(); } }
+        if (instance_exists(objFnakSlab2)) { with (objFnakSlab2) { Hp[1] = 0; scrEnemyDie(); } }
+        return "objSlabFnakkerBoss(双煞)";
+    }
+
+    // 12. Fnakker Friends (rm_44_395)
+    if (instance_exists(objAllFnakkersAreAMiniBossController))
+    {
+        with (parFnak)
+        {
+            if (variable_instance_exists(id, "Hp") && (!variable_instance_exists(id, "violent") || violent))
+            {
+                Hp[1] = 0;
+                scrEnemyDie();
+            }
+        }
+        return "FnakkerFriends(友人团)";
+    }
+
+    // 13. Church Fnakkers / BramFight (rm_45_398)
+    if (instance_exists(objBramFight))
+    {
+        with (objBramFight) { Hp[1] = 0; scrEnemyDie(); }
+        return "objBramFight";
+    }
+    if (instance_exists(objFnakTrommel) || instance_exists(objFnakGnurk1))
+    {
+        if (instance_exists(objFnakTrommel)) { with (objFnakTrommel) { Hp[1] = 0; scrEnemyDie(); } }
+        if (instance_exists(objFnakGnurk1)) { with (objFnakGnurk1) { Hp[1] = 0; scrEnemyDie(); } }
+        return "ChurchFnakkers(教堂鼓圈)";
+    }
+
+    // 14. Chefnaquer (rm_43_394)
+    if (instance_exists(objChefnaquer))
+    {
+        var _ch = instance_find(objChefnaquer, 0);
+        scrCoopEnsureBossHPForInstance(_ch, _ch.Hp[1], _ch.Hp[2], "f3_instakill_chef");
+        with (_ch)
+        {
+            violent = true;
+            Hp[1] = 0;
+            scrEnemyDie();
+        }
+        return "objChefnaquer(大厨)";
+    }
+
+    // 15. Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8)
+    if (instance_exists(objBankkrentDefinitivePhase1Controller))
+    {
+        with (objBankkrentDefinitivePhase1Controller)
+        {
+            Hp[1] = 0;
+            gotHit = true;
+        }
+        return "BankkrentPhase1(班克伦特P1)";
+    }
+    if (instance_exists(objBankkrentDefinitiveController))
+    {
+        with (objBankkrentDefinitiveController)
+        {
+            INIT = false;
+            ACTIVE = true;
+            LightHP = 0;
+            final_cutscene_buildup = 0;
+        }
+        return "BankkrentPhase2(班克伦特P2)";
+    }
+    if (instance_exists(objBankkrentBossController))
+    {
+        with (objBankkrentBossController)
+        {
+            Hp[1] = 0;
+            scrEnemyDie();
+        }
+        return "objBankkrentBossController";
+    }
+
+    // 16. Harft / Zwepel
+    if (instance_exists(objHarft))
+    {
+        with (objHarft)
+        {
+            TALKING = false;
+            Hp[1] = 0;
+            scrEnemyDie();
+        }
+        return "objHarft";
+    }
+
+    // 17. 普通房间清怪兜底：秒杀当前房间内所有可战斗普通敌怪
+    var killed_mobs = 0;
+    if (instance_exists(parEnemy))
+    {
+        with (parEnemy)
+        {
+            if (object_index == objBlione1 && variable_instance_exists(id, "CONVERSATION") && CONVERSATION != "")
+            {
+                continue;
+            }
+            if (object_index == objSpierBlione || object_index == objSpierBlione2_blafknoft)
+            {
+                continue;
+            }
+            if (variable_instance_exists(id, "Hp") && Hp[1] > 0)
+            {
+                var _old_hp = Hp[1];
+                Hp[1] = 0;
+                scrCoopOnLocalEnemyDamaged(id, noone, max(1, round(_old_hp)), x, y);
+                scrEnemyDie();
+                killed_mobs += 1;
+            }
+        }
+    }
+    if (killed_mobs > 0)
+    {
+        return "普通敌怪 x" + string(killed_mobs);
+    }
+    return "none";
+}
+
+function scrCoopSendDebugInstaKill(arg0)
+{
+    var rm_id = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || rm_id < 0)
+    {
+        return 0;
+    }
+    with (objCoopManager)
+    {
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 40);
+        buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+        buffer_write(tx_buf, buffer_s16, rm_id);
+        var sz = buffer_tell(tx_buf);
+
+        if (global.coop_mode == 1)
+        {
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == rm_id)
+                {
+                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
+        {
+            network_send_packet(tcp_client, tx_buf, sz);
+        }
+    }
+    return 1;
+}
+
+function scrCoopHandleDebugInstaKillPacket(arg0, arg1)
+{
+    var buf = arg0;
+    var bsize = arg1;
+    var s_pid = buffer_read(buf, buffer_u8);
+    var rm_id = buffer_read(buf, buffer_s16);
+
+    if (!scrCoopIsDebugHotkeysAllowed())
+    {
+        return 0;
+    }
+    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1)
+    {
+        scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
+    }
+    if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    var has_boss_here = (scrCoopFindAnyLiveBoss() != noone || instance_exists(objFishyCreator) || instance_exists(objDUSTBALL) || instance_exists(objMurk));
+    var am_auth = has_boss_here ? scrCoopAmIBossAuthority(rm_id) : scrCoopAmIRoomAuthority(rm_id);
+    if (!am_auth)
+    {
+        return 0;
+    }
+    var ktag = scrCoopExecuteLocalInstantKill();
+    if (ktag != "none" && ktag != "in_title")
+    {
+        scrCoopShowDebugToast(scrCoopText("收到 P" + string(s_pid) + " 的 F3 秒杀指令 -> 已秒杀 " + ktag, "P" + string(s_pid) + " F3 InstaKill -> " + ktag));
+    }
+    return 1;
+}
+
+function scrCoopTriggerDebugInstantKill()
+{
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0 || scrCoopIsInTitleScreen())
+    {
+        return 0;
+    }
+    var is_online_same = (variable_global_exists("coop_mode") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0);
+    if (is_online_same)
+    {
+        var has_boss_here = (scrCoopFindAnyLiveBoss() != noone || instance_exists(objFishyCreator) || instance_exists(objDUSTBALL) || instance_exists(objMurk));
+        var am_auth = has_boss_here ? scrCoopAmIBossAuthority(my_rm) : scrCoopAmIRoomAuthority(my_rm);
+        if (!am_auth)
+        {
+            scrCoopSendDebugInstaKill(my_rm);
+            scrCoopShowDebugToast(scrCoopText("F3: 已向当前房间控怪端发送秒杀指令", "F3: Sent InstaKill command to room/Boss authority"));
+            return 1;
+        }
+    }
+    var ktag = scrCoopExecuteLocalInstantKill();
+    if (ktag == "none")
+    {
+        scrCoopShowDebugToast(scrCoopText("F3: 当前房间没有可秒杀的存活 Boss 或敌怪", "F3: No active Boss or hostile enemy in current room"));
+    }
+    else
+    {
+        scrCoopShowDebugToast(scrCoopText("F3 秒杀成功 -> " + ktag, "F3 InstaKill -> " + ktag));
+    }
+    return 1;
+}
+
 function scrCoopUpdateDebugHotkeys()
 {
     if (!scrCoopIsDebugHotkeysAllowed())
@@ -553,7 +990,7 @@ function scrCoopUpdateDebugHotkeys()
         scrCoopSaveConfig();
         if (global.coop_debug_hotkeys)
         {
-            scrCoopShowDebugToast(scrCoopText("调试热键已开启: F6上个Boss | F7下个Boss | F9自杀 | F10复活 | F11重进 | Shift+F11重置", "DEBUG_HOTKEYS ON: F6=PrevBoss | F7=NextBoss | F9=Suicide | F10=Revive | F11=Reload | Shift+F11=Reset"));
+            scrCoopShowDebugToast(scrCoopText("调试热键已开启: F3秒杀 | F6上个Boss | F7下个Boss | F9自杀 | F10复活 | F11重进 | Shift+F11重置", "DEBUG_HOTKEYS ON: F3=InstaKill | F6=PrevBoss | F7=NextBoss | F9=Suicide | F10=Revive | F11=Reload | Shift+F11=Reset"));
         }
         else
         {
@@ -569,6 +1006,12 @@ function scrCoopUpdateDebugHotkeys()
     if (scrCoopIsInTitleScreen() || scrCoopIsGameFrozenByPause())
     {
         return 0;
+    }
+
+    if ((!ctrl_held && !shift_held && keyboard_check_pressed(vk_f3)) || (!ctrl_held && shift_held && keyboard_check_pressed(vk_f9)))
+    {
+        scrCoopTriggerDebugInstantKill();
+        return 1;
     }
 
     if (keyboard_check_pressed(vk_f6) || (ctrl_held && !shift_held && keyboard_check_pressed(vk_f10)))

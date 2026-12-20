@@ -915,6 +915,80 @@ function scrCoopClampBossArenaBobo()
     return 1;
 }
 
+function scrCoopFinalizeKingConeVictory(arg0)
+{
+    var rem_x = arg0;
+    if (rem_x <= 0)
+    {
+        rem_x = instance_exists(objKingCone) ? objKingCone.x : 368;
+    }
+    global.boss[5] = 1;
+    if (!instance_exists(objKingConeRemains))
+    {
+        if (!instance_exists(objKingConeExplosion))
+        {
+            instance_create(rem_x, 340, objKingConeExplosion);
+        }
+        var _kcrem = instance_create(rem_x, 394, objKingConeRemains);
+        if (!global.bossmode_active && instance_exists(_kcrem))
+        {
+            with (_kcrem)
+            {
+                if (!instance_exists(objWehaPickup) && scrCheckWehaQ(21) <= 0)
+                {
+                    scrGiftItem(21, 16777215, 10);
+                }
+                repeat (global.bossdrop_money[5])
+                {
+                    instance_create((x - 48) + random(96), y - 24 - random(60), objMoneh1);
+                }
+                repeat (global.bossdrop_splenk[6])
+                {
+                    instance_create((x - 48) + random(96), y - 24 - random(60), objSplenkhakkerCoin1);
+                }
+            }
+        }
+    }
+    if (instance_exists(objNPCmoveRight))
+    {
+        with (objNPCmoveRight)
+        {
+            y = ystart;
+            x = 0;
+            image_xscale = 5;
+        }
+    }
+    if (instance_exists(objHotelFG4))
+    {
+        with (objHotelFG4)
+        {
+            if (alarm[0] <= 0)
+            {
+                alarmSet(0, 80);
+            }
+        }
+    }
+    if (instance_exists(objHoteldoor))
+    {
+        with (objHoteldoor)
+        {
+            open = true;
+        }
+    }
+    if (!instance_exists(objWumCook))
+    {
+        instance_create(0, 405, objWumCook);
+        instance_create(-16, 405, objWumCook);
+        instance_create(16, 405, objWumCook);
+        with (objWumCook)
+        {
+            MOVE = 1;
+            RandomMovement = true;
+        }
+    }
+    return 1;
+}
+
 function scrCoopSpitOutKingConeBobo(arg0)
 {
     var do_hurt = arg0;
