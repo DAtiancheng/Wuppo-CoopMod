@@ -1115,6 +1115,7 @@ function scrCoopPuppetStepBoss()
         fly = y + lengthdir_y(-dir * -40, bodyA);
         var _kxplus = -10 + irandom(20);
         scrMiniFlameStepWider(x + (dir * 4), y - 16, _kxplus, -(0.4 * _kxplus));
+        scrCoopTickKingConeSwallow();
     }
     else if (object_index == objBlafknoft)
     {

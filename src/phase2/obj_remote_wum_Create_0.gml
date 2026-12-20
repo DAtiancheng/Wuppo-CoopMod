@@ -4,6 +4,7 @@ remote_room = -1;
 remote_name = "Wum";
 remote_color_idx = 0;
 remote_powerup1 = 0;
+remote_hidden = false;
 remote_hp1 = 100;
 remote_hp2 = 100;
 raw_col1 = 16777215;

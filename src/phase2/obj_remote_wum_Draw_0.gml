@@ -7,7 +7,7 @@ if (my_rm < 0 || remote_room != my_rm)
 {
     exit;
 }
-if (DEAD || (remote_pid >= 1 && remote_pid <= 4 && instance_exists(objCoopManager) && objCoopManager.slot_dead[remote_pid]))
+if (DEAD || (variable_instance_exists(id, "remote_hidden") && remote_hidden) || (remote_pid >= 1 && remote_pid <= 4 && instance_exists(objCoopManager) && objCoopManager.slot_dead[remote_pid]))
 {
     exit;
 }

@@ -797,7 +797,19 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "PARALYZE = -1;\nfla = sit * dir * 90;\nfra = sit * dir * 90;\nflx = x + lengthdir_x(-dir * -40, bodyA);\nfly = y + lengthdir_y(-dir * -40, bodyA);\nfrx = x + lengthdir_x(-dir * 40, bodyA);\nfry = y + lengthdir_y(-dir * 40, bodyA);"
     );
     group.QueuePrepend("gml_Object_objKingCone_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 10); exit; }\n");
-    group.QueuePrepend("gml_Object_objKingCone_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objKingCone_Alarm_5", "if (scrCoopIsBossPuppet()) { scrCoopSpitOutKingConeBobo(true); exit; }\n");
+    group.QueuePrepend(
+        "gml_Object_objKingCone_Destroy_0",
+        "if (eatingBobo && ((variable_global_exists(\"coop_downed\") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0))) { eatingBobo = false; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objKC_tongue_Collision_objBobo",
+        "if ((variable_global_exists(\"coop_downed\") && global.coop_downed) || other.DEAD != 0 || !other.visible) { exit; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objKC_tongue_Destroy_0",
+        "if (M == 2 && ((variable_global_exists(\"coop_downed\") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0))) { M = 1; }\n"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
         "var pdb = abs(objBobo.x - x);",
@@ -805,8 +817,13 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
+        "if (eatingBobo)\n    {\n        scrSound(choose(5, 6));",
+        "if (eatingBobo)\n    {\n        coop_kc_eat_ticks = 0;\n        if (instance_exists(objBobo)) { objBobo.hitable = 1; }\n        scrSound(choose(5, 6));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",
         "instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                scrSound(4);",
-        "var _kct1 = instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                if (instance_exists(_kct1)) { scrCoopSendBossProj(objKC_tongue, _kct1.x, _kct1.y, _kct1.image_angle, _kct1.B, 0); }\n                scrSound(4);"
+        "var _kct1 = instance_create(x + lengthdir_x(170 * size, bodyA2 + 90), y + lengthdir_y(170 * size, bodyA2 + 90), objKC_tongue);\n                if (instance_exists(_kct1)) { _kct1.image_angle = point_direction(_kct1.x, _kct1.y, scrCoopBossTgtX(), scrCoopBossTgtY()); scrCoopSendBossProj(objKC_tongue, _kct1.x, _kct1.y, _kct1.image_angle, _kct1.B, 0); }\n                scrSound(4);"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne4_objKingCone_Alarm5_1",

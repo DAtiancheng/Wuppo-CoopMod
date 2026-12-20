@@ -1167,6 +1167,10 @@ function scrCoopWriteLocalBoboBlock(arg0)
         {
             _phase_bits = _phase_bits | 32;
         }
+        if (instance_exists(objBobo) && !objBobo.visible && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            _phase_bits = _phase_bits | 64;
+        }
     }
     if (instance_exists(objCoopManager) && global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
     {
@@ -1397,6 +1401,7 @@ function scrCoopReadToAvatar(arg0, arg1)
             wepup = r_wepup;
             TspecialAnimation = r_tspec;
             remote_powerup1 = (r_pup1 & 15);
+            remote_hidden = ((r_pup1 & 64) != 0);
         }
     }
     return 1;
@@ -1485,6 +1490,10 @@ function scrCoopWriteAvatarOrLocalBlock(arg0, arg1)
         {
             if (objCoopManager.slot_in_boss[pid]) { _relay_pbits = _relay_pbits | 16; }
             if (objCoopManager.slot_boss_ready[pid]) { _relay_pbits = _relay_pbits | 32; }
+        }
+        if (variable_instance_exists(id, "remote_hidden") && remote_hidden)
+        {
+            _relay_pbits = _relay_pbits | 64;
         }
         buffer_write(b, buffer_f32, wepscale);
         buffer_write(b, buffer_f32, wepup);

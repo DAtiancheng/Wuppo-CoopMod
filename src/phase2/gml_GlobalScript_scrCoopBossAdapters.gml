@@ -26,7 +26,7 @@ function scrCoopGetBossAggroTarget()
     {
         with (obj_remote_wum)
         {
-            if (remote_active && remote_room == my_rm && DEAD == 0)
+            if (remote_active && remote_room == my_rm && DEAD == 0 && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
             {
                 if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
                 {
@@ -309,14 +309,13 @@ function scrCoopOnBossAuthorityStep()
         }
         else if (object_index == objKingCone)
         {
-            eatingBobo = false;
             if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
             if (ATK == 4 && ultra_aanval_ammo <= 0)
             {
                 ATK = -1;
                 ATKreadyIn = 0;
             }
-            if (ATK == -1 && CheckAlarm(5) <= 0) { alarmSet(5, 35); }
+            if ((eatingBobo || ATK == -1) && CheckAlarm(5) <= 0) { alarmSet(5, 35); }
         }
         else if (object_index == objTLWF)
         {
@@ -506,6 +505,11 @@ function scrCoopOnBossAuthorityStep()
         }
     }
 
+    if (object_index == objKingCone)
+    {
+        scrCoopTickKingConeSwallow();
+    }
+
     var tgt = scrCoopGetBossAggroTarget();
     if (tgt != noone && instance_exists(tgt))
     {
@@ -534,6 +538,11 @@ function scrCoopAnyLivingTargetInst()
             return bt;
         }
     }
+    if (object_index == objKingCone)
+    {
+        scrCoopTickKingConeSwallow();
+    }
+
     var tgt = scrCoopGetBossAggroTarget();
     if (tgt != noone && instance_exists(tgt))
     {
@@ -557,6 +566,11 @@ function scrCoopBossTgtInst()
     {
         return coop_tgt_inst;
     }
+    if (object_index == objKingCone)
+    {
+        scrCoopTickKingConeSwallow();
+    }
+
     var tgt = scrCoopGetBossAggroTarget();
     if (tgt != noone && instance_exists(tgt))
     {
@@ -896,6 +910,110 @@ function scrCoopClampBossArenaBobo()
             fvsp = 0;
             wspeed = 0;
             fhsp = 0;
+        }
+    }
+    return 1;
+}
+
+function scrCoopSpitOutKingConeBobo(arg0)
+{
+    var do_hurt = arg0;
+    if (!variable_instance_exists(id, "eatingBobo") || !eatingBobo)
+    {
+        coop_kc_eat_ticks = 0;
+        return 0;
+    }
+    eatingBobo = false;
+    coop_kc_eat_ticks = 0;
+    scrSound(choose(5, 6));
+    face = 531;
+    face_ind = 2;
+    if (!instance_exists(objBobo) || (variable_global_exists("coop_downed") && global.coop_downed) || objBobo.DEAD != 0)
+    {
+        return 0;
+    }
+    objBobo.visible = true;
+    objBobo.x = x + lengthdir_x(170, bodyA2 + 90);
+    objBobo.y = y + lengthdir_y(170, bodyA2 + 90);
+    objBobo.xprevious = objBobo.x;
+    objBobo.yprevious = objBobo.y;
+    objBobo.PARALYZED = false;
+    objBobo.hitable = 1;
+    if (do_hurt)
+    {
+        with (objBobo)
+        {
+            scrBoboHurt(other.dir, 8, invincible_base);
+        }
+    }
+    else
+    {
+        with (objBobo)
+        {
+            alarmSet(5, 30);
+            move = 1.1;
+            ang[2] = 720;
+            vsp = -5;
+            img[2] = 8;
+        }
+    }
+    return 1;
+}
+
+function scrCoopTickKingConeSwallow()
+{
+    if (object_index != objKingCone)
+    {
+        return 0;
+    }
+    if (!variable_instance_exists(id, "eatingBobo") || !eatingBobo)
+    {
+        coop_kc_eat_ticks = 0;
+        return 0;
+    }
+    if (!instance_exists(objBobo) || (variable_global_exists("coop_downed") && global.coop_downed) || objBobo.DEAD != 0)
+    {
+        eatingBobo = false;
+        coop_kc_eat_ticks = 0;
+        return 0;
+    }
+    if (!variable_instance_exists(id, "coop_kc_eat_ticks"))
+    {
+        coop_kc_eat_ticks = 0;
+    }
+    coop_kc_eat_ticks += global.DELTA;
+
+    objBobo.x = x + lengthdir_x(165 * size, bodyA2 + 90);
+    objBobo.y = y + lengthdir_y(165 * size, bodyA2 + 90);
+    objBobo.xprevious = objBobo.x;
+    objBobo.yprevious = objBobo.y;
+    objBobo.vsp = 0;
+    objBobo.wspeed = 0;
+    objBobo.fhsp = 0;
+    objBobo.fvsp = 0;
+    objBobo.d_vspeed = 0;
+    objBobo.visible = false;
+    objBobo.PARALYZED = true;
+    objBobo.hitable = 0;
+    with (objBobo)
+    {
+        if (alarm[5] < 8)
+        {
+            alarmSet(5, 8);
+        }
+    }
+
+    if (coop_kc_eat_ticks >= 102)
+    {
+        if (scrCoopIsBossPuppet())
+        {
+            scrCoopSpitOutKingConeBobo(true);
+        }
+        else if (CheckAlarm(5) <= 0 || coop_kc_eat_ticks >= 115)
+        {
+            scrCoopSpitOutKingConeBobo(true);
+            ATK = 3;
+            alarmSet(5, 100);
         }
     }
     return 1;
