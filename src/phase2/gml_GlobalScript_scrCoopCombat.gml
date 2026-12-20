@@ -919,6 +919,12 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
     var raw_hp2 = arg0;
     var raw_hp1 = arg1;
     var raw_hp_extra = arg2;
+    if (object_index == objKnevis)
+    {
+        coop_base_hp2 = Hp[2];
+        coop_applied_mult = 1.0;
+        return raw_hp_extra;
+    }
     var _is_remote_init = (variable_global_exists("coop_force_spawning_boss") && global.coop_force_spawning_boss);
     var _bmult = scrCoopGetBossHpMultiplier();
     if (_is_remote_init)
@@ -1010,7 +1016,7 @@ function scrCoopUpdateDynamicBossScaling()
             }
         }
     }
-    if (boss_found == noone)
+    if (boss_found == noone || boss_found.object_index == objKnevis)
     {
         return 0;
     }

@@ -503,6 +503,14 @@ function scrCoopOnBossAuthorityStep()
                 alarmSet(5, 120);
             }
         }
+        else if (object_index == objKnevis)
+        {
+            if (CheckAlarm(1) <= 0) { alarmSet(1, 12); }
+            if (CheckAlarm(11) <= 0) { alarmSet(11, 120); }
+            if (STAGE == 1.2 && CheckAlarm(2) <= 0) { alarmSet(2, 90); }
+            if (STAGE == 2 && CheckAlarm(4) <= 0) { alarmSet(4, 100); }
+            if ((STAGE == 1 || STAGE == 2) && CheckAlarm(5) <= 0) { alarmSet(5, 180); }
+        }
     }
 
     if (object_index == objKingCone)
@@ -1146,6 +1154,191 @@ function scrCoopWakeUpMurkBoss(arg0, arg1)
             with (objDSparalyzeBoboAlarm) { instance_destroy(); }
         }
         objBobo.PARALYZED = 0;
+    }
+    return 1;
+}
+
+function scrCoopWakeUpKnevisArena()
+{
+    if (instance_exists(objKnevisCreator))
+    {
+        with (objKnevisCreator)
+        {
+            instance_destroy();
+        }
+    }
+    if (instance_exists(objBlock1TEMP))
+    {
+        with (objBlock1TEMP)
+        {
+            x = xstart;
+        }
+    }
+    if (instance_exists(objPnakje))
+    {
+        with (objPnakje)
+        {
+            if (CheckAlarm(2) <= 0)
+            {
+                alarmSet(2, 50 + random(100));
+            }
+        }
+    }
+    if (!instance_exists(objBossCameraV2) && instance_exists(objCamera))
+    {
+        scrBossCameraCreate();
+    }
+    return 1;
+}
+
+function scrCoopSyncKnevisLimbs(arg0, arg1)
+{
+    var want_len = clamp(round(arg0), 2, 26);
+    var snap_chain = arg1;
+    if (object_index != objKnevis)
+    {
+        return 0;
+    }
+    var kn_id = id;
+    var kn_x = x;
+    var kn_y = y;
+    var kn_back_dir = headDir + 180;
+
+    if (instance_exists(objKnevisLimb))
+    {
+        with (objKnevisLimb)
+        {
+            if (number >= want_len)
+            {
+                instance_destroy();
+            }
+        }
+    }
+
+    var max_num = 0;
+    var tail_id = kn_id;
+    for (var _ni = 1; _ni < want_len; _ni += 1)
+    {
+        var found_i = noone;
+        if (instance_exists(objKnevisLimb))
+        {
+            var _ln = instance_number(objKnevisLimb);
+            for (var _li = 0; _li < _ln; _li += 1)
+            {
+                var _linst = instance_find(objKnevisLimb, _li);
+                if (_linst.number == _ni)
+                {
+                    found_i = _linst;
+                    break;
+                }
+            }
+        }
+        if (found_i == noone)
+        {
+            var _spawn_lx = kn_x + (_ni * lengthdir_x(72, kn_back_dir));
+            var _spawn_ly = kn_y + (_ni * lengthdir_y(72, kn_back_dir));
+            found_i = instance_create(_spawn_lx, _spawn_ly, objKnevisLimb);
+            found_i.len = (_ni == 1) ? 0 : 72;
+            if (_ni == 1)
+            {
+                found_i.sprite_index = sprKnevisBody;
+            }
+            found_i.barf_ani = (want_len / 360) * (_ni * 32);
+            found_i.number = _ni;
+        }
+        found_i.to = tail_id;
+        if (_ni < (want_len - 1) && STAGE != 2.1)
+        {
+            found_i.len = (_ni == 1) ? 0 : 72;
+        }
+        if (snap_chain)
+        {
+            found_i.x = kn_x + (_ni * lengthdir_x(72, kn_back_dir));
+            found_i.y = kn_y + (_ni * lengthdir_y(72, kn_back_dir));
+            found_i.xprevious = found_i.x;
+            found_i.yprevious = found_i.y;
+        }
+        tail_id = found_i;
+        max_num = _ni;
+    }
+    length = want_len;
+    return 1;
+}
+
+function scrCoopKnevisSuckinMouthTick(arg0)
+{
+    var not_in_solid = arg0;
+    if (!instance_exists(objKnevis) || scrCoopIsBossPuppet())
+    {
+        return 0;
+    }
+    if (objKnevis.STAGE != 1)
+    {
+        return 0;
+    }
+    if (!not_in_solid)
+    {
+        objKnevis.OpenMouth = false;
+        return 1;
+    }
+
+    var hit_any = false;
+    var best_d = 999999;
+    var my_rm = scrCoopGetActualRoom();
+
+    if (instance_exists(objBobo))
+    {
+        var b_inst = instance_find(objBobo, 0);
+        var b_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed));
+        if (!b_dead && place_meeting(x, y, b_inst))
+        {
+            hit_any = true;
+            best_d = min(best_d, point_distance(x, y, b_inst.x, b_inst.y));
+        }
+    }
+
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && my_rm >= 0 && instance_exists(objCoopManager) && instance_exists(obj_remote_wum))
+    {
+        var rn = instance_number(obj_remote_wum);
+        for (var ri = 0; ri < rn; ri += 1)
+        {
+            var r_inst = instance_find(obj_remote_wum, ri);
+            if (r_inst.remote_active && r_inst.remote_room == my_rm && r_inst.DEAD == 0 && (!variable_instance_exists(r_inst, "remote_hidden") || !r_inst.remote_hidden))
+            {
+                if (r_inst.remote_pid >= 1 && r_inst.remote_pid <= 4 && !objCoopManager.slot_dead[r_inst.remote_pid])
+                {
+                    if (place_meeting(x, y, r_inst))
+                    {
+                        hit_any = true;
+                        best_d = min(best_d, point_distance(x, y, r_inst.x, r_inst.y));
+                    }
+                }
+            }
+        }
+    }
+
+    if (hit_any)
+    {
+        if (best_d < 180)
+        {
+            objKnevis.OpenMouth = false;
+            objKnevis.ReadyToClose = true;
+            objKnevis.ReadyToOpen = false;
+        }
+        else
+        {
+            objKnevis.ReadyToOpen = true;
+            objKnevis.OpenMouth = true;
+            objKnevis.ReadyToClose = false;
+            with (objKnevis)
+            {
+                alarmSet(0, objKnevis.TimeToClose);
+            }
+        }
+    }
+    else
+    {
+        objKnevis.OpenMouth = false;
     }
     return 1;
 }

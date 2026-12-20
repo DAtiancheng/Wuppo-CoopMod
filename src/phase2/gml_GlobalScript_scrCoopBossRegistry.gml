@@ -180,6 +180,10 @@ function scrCoopBossGetSyncKind(arg0)
                 bkind = 10;
                 break;
 
+            case objKnevis:
+                bkind = 11;
+                break;
+
             default:
                 bkind = 0;
                 break;
@@ -276,6 +280,7 @@ function scrCoopFindActiveSyncBoss()
     if (instance_exists(objBlendbjick)) { return instance_find(objBlendbjick, 0); }
     if (instance_exists(objBlafknoft)) { return instance_find(objBlafknoft, 0); }
     if (instance_exists(objMurk)) { return instance_find(objMurk, 0); }
+    if (instance_exists(objKnevis)) { return instance_find(objKnevis, 0); }
     if (instance_exists(objDustboss)) { return instance_find(objDustboss, 0); }
     if (instance_exists(objKingCone)) { return instance_find(objKingCone, 0); }
     if (instance_exists(objTLWF))

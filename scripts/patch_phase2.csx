@@ -655,6 +655,7 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
         "gml_Object_objBlendbjick_Step_0",
         "gml_Object_objBlafknoft_Step_0",
         "gml_Object_objMurk_Step_0",
+        "gml_Object_objKnevis_Step_0",
         "gml_Object_objDustboss_Step_0",
         "gml_Object_objKingCone_Step_0",
         "gml_Object_objChefnaquer_Step_0",
@@ -1170,6 +1171,64 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueAppend(
         "gml_Object_objSpierBlione2_blafknoft_Step_0",
         "\nif (room == rm_9_13 && !instance_exists(objBlafknoft))\n{\n    global.RVAR[4] = 1;\n    MOVE = 0;\n    angry = 0;\n    if (move == 8)\n    {\n        Hp[1] = Hp[2];\n        move = 0;\n    }\n    if (INTRO == 100 && alarm[11] <= 0)\n    {\n        alarmSet(11, 30);\n    }\n}\n"
+    );
+
+    // --- Safe Boss Camera Zoom Out & Breevis / Knevis (rm_18_404) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossCameraZoomOut",
+        "objBossCameraV2.ZOOM_OUT = arg0;",
+        "if (!instance_exists(objBossCameraV2))\n    {\n        return 0;\n    }\n    objBossCameraV2.ZOOM_OUT = arg0;"
+    );
+    group.QueuePrepend(
+        "gml_Object_objKnevis_Destroy_0",
+        "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n{\n    with (parKnevis) { instance_destroy(); }\n    with (objKnevisMask) { instance_destroy(); }\n    with (objKnevisLimb) { instance_destroy(); }\n    with (objKnevisTand) { instance_destroy(); }\n    with (objKnevisSuckin) { instance_destroy(); }\n    if (instance_exists(objKnevisUltraSuck)) { with (objKnevisUltraSuck) { instance_destroy(); } }\n    if (instance_exists(objKnevisWaste)) { with (objKnevisWaste) { instance_destroy(); } }\n    global.game_speed = 1;\n    exit;\n}\n"
+    );
+    group.QueuePrepend("gml_Object_objKnevis_Alarm_0", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objKnevis_Alarm_1", "if (scrCoopIsBossPuppet()) { alarmSet(1, 12); exit; }\n");
+    group.QueuePrepend("gml_Object_objKnevis_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objKnevis_Alarm_4", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objKnevis_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objKnevis_Alarm_11", "if (scrCoopIsBossPuppet()) { alarmSet(11, 60); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevis_Alarm_2",
+        "var dir = point_direction(room_width * 0.5, room_height * 0.5, objBobo.x, objBobo.y);",
+        "var _kn2_tx = scrCoopBossTgtX();\nvar _kn2_ty = scrCoopBossTgtY();\nvar dir = point_direction(room_width * 0.5, room_height * 0.5, _kn2_tx, _kn2_ty);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevis_Alarm_2",
+        "direction = point_direction(x, y, objBobo.x, objBobo.y);",
+        "direction = point_direction(x, y, _kn2_tx, _kn2_ty);"
+    );
+    group.QueueAppend("gml_Object_objKnevis_Alarm_2", "\nscrCoopSendBossSnapshotNow(true, 1);\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevis_Step_0",
+        "targx = objBobo.x;\n        targy = objBobo.y;",
+        "targx = scrCoopBossTgtX();\n        targy = scrCoopBossTgtY();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevis_Step_0",
+        "if (distance_to_object(objBobo) > 200)",
+        "if (point_distance(x, y, targx, targy) > 200)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevis_Step_0",
+        "var ttargdir = point_direction(tcenterx, tcentery, objBobo.x, objBobo.y);",
+        "var ttargdir = point_direction(tcenterx, tcentery, scrCoopBossTgtX(), scrCoopBossTgtY());"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevis_Step_0",
+        "escape -= 1;\n                        if (escape <= 0)\n                        {\n                            break;\n                        }\n                    }",
+        "escape -= 1;\n                        if (escape <= 0)\n                        {\n                            break;\n                        }\n                    }\n                    cb.d_hspeed = lengthdir_x(cb.d_speed, cb.d_direction);\n                    cb.d_vspeed = lengthdir_y(cb.d_speed, cb.d_direction);\n                    scrCoopSendBossProj(objKnevisWaste, cb.x, cb.y, cb.d_speed, cb.d_direction, cb.SCALE);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevisSuckin_Step_0",
+        "if (objKnevis.STAGE == 1)",
+        "if (scrCoopKnevisSuckinMouthTick(notInSolid) >= 0)\n{\n    exit;\n}\nif (objKnevis.STAGE == 1)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevisSuckin_Collision_objBoboGumball",
+        "var baldmg = other.dmg;",
+        "var baldmg = (other.dmg > 0) ? other.dmg : choose(1, 2, 3);"
     );
 }
 
