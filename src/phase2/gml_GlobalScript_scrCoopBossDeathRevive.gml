@@ -21,6 +21,51 @@ function scrCoopSilentClearBossForWipe()
     {
         with (objBossCameraMini) { instance_destroy(); }
     }
+    if (instance_exists(objBossCameraV2))
+    {
+        with (objBossCameraV2) { instance_destroy(); }
+    }
+    if (instance_exists(objBClookerV2))
+    {
+        with (objBClookerV2) { instance_destroy(); }
+    }
+    if (instance_exists(objDSblafknoftImplode))
+    {
+        with (objDSblafknoftImplode) { instance_destroy(); }
+    }
+    if (instance_exists(objBlafknoftSharkATK))
+    {
+        with (objBlafknoftSharkATK) { instance_destroy(); }
+    }
+    if (instance_exists(objBKbigRock))
+    {
+        with (objBKbigRock) { instance_destroy(); }
+    }
+    if (instance_exists(objBlafknoftWave))
+    {
+        with (objBlafknoftWave) { instance_destroy(); }
+    }
+    if (instance_exists(objBKrockfall))
+    {
+        with (objBKrockfall) { instance_destroy(); }
+    }
+    if (instance_exists(objBKrock))
+    {
+        with (objBKrock) { instance_destroy(); }
+    }
+    if (instance_exists(objBlafknoft))
+    {
+        with (objBlafknoft) { instance_destroy(); }
+    }
+    if (instance_exists(objBKpath))
+    {
+        with (objBKpath) { instance_destroy(); }
+    }
+    if (instance_exists(objLightMaskBlafknoft))
+    {
+        with (objLightMaskBlafknoft) { instance_destroy(); }
+    }
+    global.game_speed = 1;
     if (instance_exists(objFishyboss))
     {
         with (objFishyboss) { instance_destroy(); }
@@ -48,6 +93,30 @@ function scrCoopSilentClearBossForWipe()
     if (instance_exists(objVerminCreator))
     {
         with (objVerminCreator) { instance_destroy(); }
+    }
+    if (instance_exists(objMurkMask))
+    {
+        with (objMurkMask) { instance_destroy(); }
+    }
+    if (instance_exists(objMurk))
+    {
+        with (objMurk) { LIVE = false; M = -1; alarmSet(5, -1); }
+    }
+    if (instance_exists(objKnevis))
+    {
+        with (objKnevis) { instance_destroy(); }
+    }
+    if (instance_exists(objSlabFnakkerBoss))
+    {
+        with (objSlabFnakkerBoss) { instance_destroy(); }
+    }
+    if (instance_exists(objAllFnakkersAreAMiniBossController))
+    {
+        with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
+    }
+    if (instance_exists(objTLWF))
+    {
+        with (objTLWF) { ANGRY = false; }
     }
     global.coop_silent_boss_cleanup = false;
 }
@@ -152,44 +221,61 @@ function scrCoopSendPartyWipe(arg0)
 }
 function scrCoopInterceptBoboDead()
 {
-    if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
+    var _mode = variable_global_exists("coop_mode") ? global.coop_mode : 0;
+    var _online = (_mode != 0) ? scrCoopOnlineCount() : 0;
+    var _same_rm = (_mode != 0) ? scrCoopSameRoomCount() : 0;
+    var _has_bhp = instance_exists(objBossHP);
+    var _locked = scrCoopIsBossArenaLocked();
+    var _act_boss = scrCoopIsLocalInActiveBossFight();
+    var _live_b = scrCoopFindAnyLiveBoss();
+    var _live_b_str = (_live_b != noone && instance_exists(_live_b)) ? scrCoopDescribeObject(_live_b.object_index) : "none";
+    var _wiping = (variable_global_exists("coop_wiping") && global.coop_wiping);
+    var _downed = (variable_global_exists("coop_downed") && global.coop_downed);
+
+    if (_mode == 0)
     {
         return false;
     }
-    if (scrCoopOnlineCount() <= 1)
+    if (_online <= 1)
     {
+        scrCoopLog("[DEATH_INTERCEPT] RESULT=BYPASS_TO_SOLO_RELOAD | reason=ONLINE_COUNT_LE_1 | online=" + string(_online));
         return false;
     }
     if (curItem == 80)
     {
+        scrCoopLog("[DEATH_INTERCEPT] RESULT=BYPASS_TO_VANILLA_ITEM80 | reason=HOLDING_REVIVE_ITEM_80");
         return false;
     }
-    if (variable_global_exists("coop_wiping") && global.coop_wiping)
+    if (_wiping)
     {
+        scrCoopLog("[DEATH_INTERCEPT] RESULT=PARTY_WIPE_EXEC | reason=COOP_WIPING_FLAG_SET");
         global.coop_wiping = false;
         global.coop_downed = false;
         return false;
     }
-    if (variable_global_exists("coop_downed") && global.coop_downed)
+    if (_downed)
     {
         return true;
     }
 
-    var in_boss = (instance_exists(objBossHP) || scrCoopIsBossArenaLocked());
+    var in_boss = (_has_bhp || _locked || _act_boss);
     if (!in_boss)
     {
-        // 非 Boss 普通房间：直接走原版消失死亡并自己读档
+        scrCoopLog("[DEATH_INTERCEPT] RESULT=BYPASS_TO_SOLO_RELOAD | reason=NOT_IN_BOSS_FIGHT | has_BossHP=" + string(_has_bhp) + " arena_locked=" + string(_locked) + " active_boss=" + string(_act_boss) + " live_boss=" + _live_b_str + " same_rm=" + string(_same_rm));
         return false;
     }
 
     var my_rm = scrCoopGetActualRoom();
-    if (scrCoopSameRoomCount() <= 0)
+    if (_same_rm <= 0)
     {
+        scrCoopLog("[DEATH_INTERCEPT] RESULT=BYPASS_TO_SOLO_RELOAD | reason=NO_SAME_ROOM_PEERS | online=" + string(_online) + " same_rm=0 live_boss=" + _live_b_str);
         return false;
     }
 
-    if (scrCoopHasSurvivingTeammate())
+    var _has_surv = scrCoopHasSurvivingTeammate();
+    if (_has_surv)
     {
+        scrCoopLog("[DEATH_INTERCEPT] RESULT=INTERCEPT_TO_SPECTATE | has_BossHP=" + string(_has_bhp) + " arena_locked=" + string(_locked) + " live_boss=" + _live_b_str + " same_rm=" + string(_same_rm) + " was_boss_auth=" + string(scrCoopAmIBossAuthority(my_rm)));
         // 原控怪方进入 KO 前先通过 TCP 发送最后一帧权威 Boss 快照，随即移交控怪权给存活队友
         if (scrCoopAmIBossAuthority(my_rm))
         {
@@ -260,6 +346,7 @@ function scrCoopInterceptBoboDead()
     }
 
     // Boss 房全员阵亡（团灭）：立即静默清理残血 Boss 与血条、冻结快照收发，并广播全房一起读档
+    scrCoopLog("[DEATH_INTERCEPT] RESULT=PARTY_WIPE_RELOAD | reason=ALL_SAME_ROOM_PLAYERS_DOWN | live_boss=" + _live_b_str + " same_rm=" + string(_same_rm));
     objCoopManager.wipe_freeze_timer = 240;
     scrCoopSendPlayerDownedState(true);
     scrCoopSendPartyWipe(my_rm);
@@ -318,6 +405,25 @@ function scrCoopReviveLocalPlayer(arg0, arg1)
                 rev_y = 398;
             }
         }
+        else if (room == rm_9_13)
+        {
+            rev_x = clamp(rev_x, 160, 1240);
+            rev_y = clamp(rev_y, 240, 860);
+            mask_index = sprBoboMask;
+            if (place_meeting(rev_x, rev_y, parSolid))
+            {
+                if (mate != noone && instance_exists(mate) && !place_meeting(clamp(mate.x, 160, 1240), mate.y, parSolid))
+                {
+                    rev_x = clamp(mate.x, 160, 1240);
+                    rev_y = mate.y;
+                }
+                else
+                {
+                    rev_x = 1120;
+                    rev_y = 762;
+                }
+            }
+        }
         else if (room_width > 200)
         {
             var safe_margin = clamp(round(room_width * 0.16), 72, 120);
@@ -367,6 +473,7 @@ function scrCoopReviveLocalPlayer(arg0, arg1)
             }
         }
     }
+    scrCoopLog("[PLAYER_REVIVE] Local player revived at (" + string(round(objBobo.x)) + "," + string(round(objBobo.y)) + ") hp=" + string(objBobo.Hp[1]) + "/" + string(objBobo.Hp[2]));
     scrCoopSendPlayerDownedState(false);
     return 1;
 }
@@ -430,6 +537,7 @@ function scrCoopUpdateDownedAndRevive()
         if (stuck_bosshp_watchdog >= 60)
         {
             stuck_bosshp_watchdog = 0;
+            scrCoopLog("[BOSS_HP_CLEANUP] Watchdog cleared orphaned objBossHP after 60 frames of boss_dead_or_gone=true");
             scrCoopCleanupDefeatedBossRemnants();
         }
     }

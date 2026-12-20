@@ -2,6 +2,8 @@ eid_assigned_room = -99;
 room_next_eid = 1;
 enemy_rr_cursor = 0;
 last_req_sync_room = -99;
+diag_missing_bosshp_ticks = 0;
+diag_missing_bosshp_logged_rm = -99;
 global.coop_applying_remote_dmg = false;
 global.coop_force_spawning_boss = false;
 global.coop_wiping = false;
@@ -53,5 +55,9 @@ if (global.coop_mode != 0)
             last_req_sync_room = cur_rm;
             scrCoopSendReqRoomSync(cur_rm);
         }
+    }
+    if (cur_rm >= 0 && !scrCoopIsInTitleScreen())
+    {
+        scrCoopLogRoomEnterDiag();
     }
 }

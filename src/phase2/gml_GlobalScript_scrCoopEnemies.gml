@@ -30,9 +30,19 @@ function scrCoopEnemyGetSyncKind(arg0)
                         kind = 2;
                     }
                 }
+                else if (room == rm_9_13)
+                {
+                    // 巨岩怪房间 / 重建花狮镇内的友军与村民花狮不作为敌对小怪同步
+                    kind = 0;
+                }
                 else if ((!variable_instance_exists(id, "CONVERSATION") || CONVERSATION == "") && !scrAmITalking())
                 {
-                    kind = 2;
+                    // 与花狮部族和解后 (RVAR[4] 或已击败巨岩怪 boss[4])，未发怒的村民花狮属于可对话和平 NPC，不作为敌对傀儡劫持坐标与状态
+                    var _blione_peaceful = ((global.RVAR[4] || global.boss[4]) && (!variable_instance_exists(id, "angry") || !angry));
+                    if (!_blione_peaceful)
+                    {
+                        kind = 2;
+                    }
                 }
                 break;
 
@@ -837,6 +847,14 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
 
 function scrCoopPuppetStepEnemy()
 {
+    if (object_index == objBulga && !variable_instance_exists(id, "angle2"))
+    {
+        angle2 = 0;
+    }
+    else if (object_index == objWaterKneft && !variable_instance_exists(id, "UD"))
+    {
+        UD = 0;
+    }
     if (!variable_instance_exists(id, "coop_has_net") || !coop_has_net)
     {
         wspeed = 0;

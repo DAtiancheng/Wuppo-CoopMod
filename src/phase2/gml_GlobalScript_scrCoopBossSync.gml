@@ -38,7 +38,7 @@ function scrCoopBossGetSyncKind(arg0)
                 break;
 
             case objSpierBlione:
-                if (((variable_instance_exists(id, "angry") && angry == 1) || instance_exists(objBossHP)) && !scrAmITalking())
+                if (room == rm_18_9 && ((variable_instance_exists(id, "angry") && angry == 1) || instance_exists(objBossHP)) && !scrAmITalking())
                 {
                     bkind = 7;
                 }
@@ -49,6 +49,14 @@ function scrCoopBossGetSyncKind(arg0)
                 {
                     bkind = 8;
                 }
+                break;
+
+            case objBlafknoft:
+                bkind = 9;
+                break;
+
+            case objMurk:
+                bkind = 10;
                 break;
 
             default:
@@ -80,10 +88,10 @@ function scrCoopIsLocalInDialogueOrCutscene()
             return true;
         }
     }
-    if (instance_exists(objSpierBlione))
+    if (room != rm_9_13 && instance_exists(objSpierBlione))
     {
         var sb_chk = instance_find(objSpierBlione, 0);
-        if (instance_exists(sb_chk))
+        if (instance_exists(sb_chk) && sb_chk.object_index == objSpierBlione)
         {
             var sb_busy = false;
             with (sb_chk)
@@ -142,6 +150,8 @@ function scrCoopFindActiveSyncBoss()
 {
     if (instance_exists(objFishyboss)) { return instance_find(objFishyboss, 0); }
     if (instance_exists(objBlendbjick)) { return instance_find(objBlendbjick, 0); }
+    if (instance_exists(objBlafknoft)) { return instance_find(objBlafknoft, 0); }
+    if (instance_exists(objMurk)) { return instance_find(objMurk, 0); }
     if (instance_exists(objDustboss)) { return instance_find(objDustboss, 0); }
     if (instance_exists(objKingCone)) { return instance_find(objKingCone, 0); }
     if (instance_exists(objTLWF)) { return instance_find(objTLWF, 0); }
@@ -172,8 +182,8 @@ function scrCoopIsLocalInActiveBossFight()
     {
         return true;
     }
-    var ab = scrCoopFindActiveSyncBoss();
-    if (ab != noone && instance_exists(ab))
+    var lb = scrCoopFindAnyLiveBoss();
+    if (lb != noone && instance_exists(lb))
     {
         return true;
     }
@@ -244,7 +254,7 @@ function scrCoopIsLocalBossPrereqMet(arg0, arg1)
     }
     if (b_obj == objVerminCreator)
     {
-        if (!instance_exists(objVerminCreator) && !instance_exists(objTubias) && global.boss[9] == 0)
+        if (!instance_exists(objVerminCreator) && !instance_exists(objTubias) && global.boss[9] == 0 && !instance_exists(objBossHP))
         {
             return false;
         }
@@ -391,8 +401,8 @@ function scrCoopSendBossSnapshotNow()
     var b_ang = boss_inst.image_angle;
     var b_blend = round(boss_inst.image_blend);
     var b_alpha = boss_inst.image_alpha;
-    var b_hp1 = boss_inst.Hp[1];
-    var b_hp2 = boss_inst.Hp[2];
+    var b_hp1 = variable_instance_exists(boss_inst, "Hp") ? boss_inst.Hp[1] : 0;
+    var b_hp2 = variable_instance_exists(boss_inst, "Hp") ? boss_inst.Hp[2] : 0;
     var b_dir = 1;
     var bp1 = 0;
     var bp2 = 0;
@@ -505,6 +515,67 @@ function scrCoopSendBossSnapshotNow()
             b_dir = 1;
             bp1 = ATTACK;
             bp2 = M;
+        }
+        else if (bkind == 9)
+        {
+            if (INTRODUCTION) { form_flags = form_flags | 1; }
+            if (STARTED) { form_flags = form_flags | 2; }
+            if (DEAD) { form_flags = form_flags | 4; }
+            if (readyforEND) { form_flags = form_flags | 8; }
+            if (ANGRY) { form_flags = form_flags | 16; }
+            if (instance_exists(objBKrockdoor)) { form_flags = form_flags | 32; }
+            if (prepBlaf > 0) { form_flags = form_flags | 64; }
+            form_flags = form_flags | ((clamp(round(FootTurn), 1, 4) & 7) << 8);
+            if (instance_exists(objBKrock))
+            {
+                b_hp1 = objBKrock.Hp[1];
+                b_hp2 = objBKrock.Hp[2];
+                b_img_idx = objBKrock.image_index;
+            }
+            else if (DEAD)
+            {
+                b_hp1 = 0;
+                b_hp2 = 150;
+                b_img_idx = 4;
+            }
+            bvx = (d_hspeed != 0) ? d_hspeed : (x - xprevious);
+            bvy = (d_vspeed != 0) ? d_vspeed : (y - yprevious);
+            b_sub_img = clamp(round(img[1]), 0, 9) + (clamp(round(img[2]), 0, 9) * 10);
+            b_ang = ANGLE;
+            b_dir = (dir < 0) ? -1 : 1;
+            bp1 = M;
+            bp2 = UPPP;
+            bp3 = mouthAng1;
+            bp4 = mouthAng2;
+            bp5 = UPPPspd;
+            bp6 = feetGoUnder;
+        }
+        else if (bkind == 10)
+        {
+            if (LIVE) { form_flags = form_flags | 1; }
+            if (DEAD) { form_flags = form_flags | 2; }
+            if (warmup) { form_flags = form_flags | 4; }
+            if (instance_exists(objMurkMask))
+            {
+                b_hp1 = objMurkMask.Hp[1];
+                b_hp2 = objMurkMask.Hp[2];
+            }
+            else if (DEAD)
+            {
+                b_hp1 = 0;
+                b_hp2 = 60;
+            }
+            b_sub_img = clamp(round(img), 0, 9) + (clamp(round(eyes), 0, 9) * 10);
+            bp1 = M;
+            bp2 = down;
+            bp3 = stretchmouth;
+            bp4 = pot_y;
+            bp5 = heath;
+            bp6 = wiggle_a;
+        }
+        if (instance_exists(objBossHP))
+        {
+            form_flags = form_flags | 16384;
         }
         if (bkind != 1 && allow_spawn)
         {
@@ -653,14 +724,17 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
     }
     if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
+        scrCoopLogThrottled("snap_prereq_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=33(BossSnapshot) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
     if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
+        scrCoopLogThrottled("snap_cut_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=33(BossSnapshot) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
     if (scrCoopGetBossAuthorityPid(rm_id) != s_pid)
     {
+        scrCoopLogThrottled("snap_auth_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=33(BossSnapshot) blocked: AUTHORITY_MISMATCH sender=" + string(s_pid) + " auth=" + string(scrCoopGetBossAuthorityPid(rm_id)));
         return 0;
     }
 
@@ -693,7 +767,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                 global.coop_force_spawning_boss = false;
             }
         }
-        else if (!instance_exists(b_obj) && r_hp1 > 0)
+        else if (!instance_exists(b_obj) && (r_hp1 > 0 || (b_obj == objBlafknoft && (form_flags & 4) == 0)))
         {
             if (b_obj == objBlendbjick || b_obj == objDustboss || b_obj == objKingCone)
             {
@@ -706,6 +780,18 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                 }
                 global.coop_force_spawning_boss = true;
                 instance_create(rx, ry, b_obj);
+                global.coop_force_spawning_boss = false;
+            }
+            else if (b_obj == objBlafknoft)
+            {
+                global.coop_force_spawning_boss = true;
+                instance_create(759, 912, objBlafknoft);
+                global.coop_force_spawning_boss = false;
+            }
+            else if (b_obj == objMurk)
+            {
+                global.coop_force_spawning_boss = true;
+                instance_create(rx, ry, objMurk);
                 global.coop_force_spawning_boss = false;
             }
         }
@@ -771,7 +857,11 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
         {
             var prev_hp1 = r_hp1;
         }
-        if (instance_exists(objBossHP) && variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
+        if ((form_flags & 16384) != 0 && r_hp1 > 0 && !instance_exists(objBossHP) && object_index != objBlafknoft && object_index != objMurk && object_index != objFishyboss && object_index != objHarft && object_index != objMiniBlendbjick)
+        {
+            scrCoopEnsureBossHPForInstance(id, r_hp1, r_hp2, "pkt33_auth_bosshp");
+        }
+        else if (instance_exists(objBossHP) && object_index != objMiniBlendbjick && object_index != objBlafknoft && object_index != objMurk)
         {
             scrBossHPupdate();
         }
@@ -839,7 +929,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             EYE_Yscale = r_bp4;
             MOVE = r_bp5;
             PD = r_bp6;
-            image_speed = 0;
+            image_speed = (sprite_index == sprDustbossBody2) ? (0.25 * global.DELTA) : ((MOVE == 5) ? 0 : (0.1 * global.DELTA));
             hspeed = 0;
             vspeed = 0;
             if (r_hp1 <= 0 && prev_hp1 > 0)
@@ -862,10 +952,12 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             HEAT = (packed_kc div 100) * 0.1;
             armlA = r_bp6;
             armrA = -r_bp6;
-            flx = x - 34;
-            fly = y;
-            frx = x + 34;
-            fry = y;
+            if (!variable_instance_exists(id, "fla")) { fla = sit * dir * 90; }
+            if (!variable_instance_exists(id, "fra")) { fra = sit * dir * 90; }
+            frx = x + lengthdir_x(-dir * 40, bodyA);
+            fry = y + lengthdir_y(-dir * 40, bodyA);
+            flx = x + lengthdir_x(-dir * -40, bodyA);
+            fly = y + lengthdir_y(-dir * -40, bodyA);
             walk = false;
             spd = 0;
             if (r_hp1 <= 0 && prev_hp1 > 0)
@@ -957,12 +1049,194 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             M = r_bp2;
             speed = 0;
         }
+        else if (b_obj == objBlafknoft)
+        {
+            var bk_intro = ((form_flags & 1) != 0);
+            var bk_started = ((form_flags & 2) != 0);
+            var bk_dead = ((form_flags & 4) != 0);
+            var bk_ready_end = ((form_flags & 8) != 0);
+            var bk_angry = ((form_flags & 16) != 0);
+            var bk_door = ((form_flags & 32) != 0);
+            var bk_prep = ((form_flags & 64) != 0);
+            var bk_fturn = (form_flags >> 8) & 7;
+
+            var prev_m = M;
+            var was_dead = DEAD;
+            coop_bk_net_ang = r_ang;
+            if (first_pkt || abs(angle_difference(r_ang, ANGLE)) > 75)
+            {
+                ANGLE = r_ang;
+                image_angle = r_ang;
+            }
+            dir = (r_dir < 0) ? -1 : 1;
+            var packed_bk_img = round(r_sub_img);
+            img[1] = clamp(packed_bk_img mod 10, 0, 3);
+            img[2] = clamp(packed_bk_img div 10, 0, 4);
+            M = r_bp1;
+            UPPP = r_bp2;
+            mouthAng1 = r_bp3;
+            mouthAng2 = r_bp4;
+            UPPPspd = r_bp5;
+            feetGoUnder = r_bp6;
+            STARTED = bk_started;
+            readyforEND = bk_ready_end;
+            ANGRY = bk_angry ? 1 : 0;
+            prepBlaf = bk_prep ? max(prepBlaf, 2) : 0;
+            if (bk_fturn >= 1 && bk_fturn <= 4)
+            {
+                FootTurn = bk_fturn;
+            }
+            d_hspeed = 0;
+            d_vspeed = 0;
+            d_gravity = 0;
+
+            if (!bk_dead && !instance_exists(objBKrock))
+            {
+                instance_create(x, y, objBKrock);
+            }
+            if (instance_exists(objBKrock))
+            {
+                with (objBKrock)
+                {
+                    if (r_hp2 > 0)
+                    {
+                        Hp[2] = r_hp2;
+                    }
+                    if (bk_dead)
+                    {
+                        Hp[1] = 0;
+                        image_index = 4;
+                    }
+                    else if (Hp[1] > 0 || r_hp1 <= 0)
+                    {
+                        Hp[1] = max(0, r_hp1);
+                        image_index = clamp(round(r_img_idx), 0, 4);
+                    }
+                }
+            }
+            HPdown01 = (r_hp2 > 0) ? clamp(1 - (max(0, r_hp1) / r_hp2), 0, 1) : 0;
+
+            if (bk_intro && !bk_dead)
+            {
+                if (!INTRODUCTION)
+                {
+                    INTRODUCTION = true;
+                    scrMusic(764, false);
+                }
+                scrCoopEnsureBlafknoftBossHP(r_hp1, r_hp2);
+                if (!instance_exists(objBossCameraV2) && instance_exists(objCamera))
+                {
+                    scrBossCameraCreate();
+                }
+                if (first_pkt && instance_exists(objBKpath))
+                {
+                    var _init_pp = path_get_nearest_pos(objBKpath.mypath, x, y);
+                    objBKpath.x = path_get_x(objBKpath.mypath, _init_pp);
+                    objBKpath.y = path_get_y(objBKpath.mypath, _init_pp);
+                    for (var _fpi = 1; _fpi <= 4; _fpi += 1)
+                    {
+                        if (instance_exists(foot[_fpi]) && variable_instance_exists(foot[_fpi], "TARGET") && instance_exists(foot[_fpi].TARGET))
+                        {
+                            foot[_fpi].TARGET.path_position = _init_pp;
+                        }
+                    }
+                }
+            }
+            else if (instance_exists(objBossHP) && instance_exists(objBKrock))
+            {
+                with (objBKrock)
+                {
+                    if (r_hp2 > 0) { Hp[2] = r_hp2; }
+                    Hp[1] = bk_dead ? 0 : max(0, r_hp1);
+                    scrBossHPupdate();
+                }
+            }
+
+            if (bk_door && !bk_dead && !instance_exists(objBKrockdoor))
+            {
+                instance_create(1360, 544, objBKrockdoor);
+            }
+
+            if (prev_m >= 5 && prev_m < 6 && M >= 9 && !bk_dead)
+            {
+                var _slam_it = instance_create(x, y + 60, objBKhurtfoot);
+                _slam_it.image_xscale = 50;
+                _slam_it.image_yscale = 20;
+                scrSound(1);
+                scrShakeScreen(4);
+            }
+
+            if (bk_dead && !was_dead)
+            {
+                DEAD = true;
+                INTRODUCTION = true;
+                scrCoopTriggerBlafknoftImplodeLoot();
+            }
+            else
+            {
+                DEAD = bk_dead;
+            }
+        }
+        else if (b_obj == objMurk)
+        {
+            var mk_live = ((form_flags & 1) != 0);
+            var mk_dead = ((form_flags & 2) != 0);
+            var mk_warm = ((form_flags & 4) != 0);
+            var packed_mk = round(r_sub_img);
+            img = clamp(packed_mk mod 10, 0, 3);
+            eyes = clamp(packed_mk div 10, 0, 3);
+            LIVE = mk_live;
+            DEAD = mk_dead;
+            warmup = mk_warm;
+            M = r_bp1;
+            down = r_bp2;
+            stretchmouth = r_bp3;
+            pot_y = r_bp4;
+            heath = r_bp5;
+            wiggle_a = r_bp6;
+            wiggle_w = (M == 1) ? (stretchmouth * 0.1) : 0;
+            wiggle = lengthdir_x(wiggle_w, wiggle_a);
+            headang = lengthdir_x(stretchmouth * -0.15, wiggle_a);
+
+            if (mk_live && !mk_dead)
+            {
+                alarmSet(11, -1);
+                if (!instance_exists(objMurkMask) && r_hp1 > 0)
+                {
+                    var _saved_fsp_mk = (variable_global_exists("coop_force_spawning_boss") && global.coop_force_spawning_boss);
+                    global.coop_force_spawning_boss = true;
+                    mask = instance_create(x, y, objMurkMask);
+                    global.coop_force_spawning_boss = _saved_fsp_mk;
+                }
+                if (instance_exists(objMurkMask))
+                {
+                    scrCoopEnsureBossHPForInstance(instance_find(objMurkMask, 0), r_hp1, r_hp2, "murk_snap");
+                }
+            }
+            else if (mk_dead && instance_exists(objMurkMask))
+            {
+                with (objMurkMask)
+                {
+                    Hp[1] = 0;
+                    if (instance_exists(objBossHP)) { scrBossHPupdate(); }
+                }
+            }
+        }
     }
     return 1;
 }
 function scrCoopPuppetStepBoss()
 {
     coop_was_puppet = true;
+    if (object_index == objKingCone)
+    {
+        if (!variable_instance_exists(id, "fla")) { fla = sit * dir * 90; }
+        if (!variable_instance_exists(id, "fra")) { fra = sit * dir * 90; }
+        if (!variable_instance_exists(id, "flx")) { flx = x + lengthdir_x(-dir * -40, bodyA); }
+        if (!variable_instance_exists(id, "fly")) { fly = y + lengthdir_y(-dir * -40, bodyA); }
+        if (!variable_instance_exists(id, "frx")) { frx = x + lengthdir_x(-dir * 40, bodyA); }
+        if (!variable_instance_exists(id, "fry")) { fry = y + lengthdir_y(-dir * 40, bodyA); }
+    }
     if (!variable_instance_exists(id, "coop_boss_has_net") || !coop_boss_has_net)
     {
         hspeed = 0;
@@ -977,6 +1251,12 @@ function scrCoopPuppetStepBoss()
         {
             HSP = 0;
             VSP = 0;
+        }
+        else if (object_index == objBlafknoft)
+        {
+            d_hspeed = 0;
+            d_vspeed = 0;
+            d_gravity = 0;
         }
         if (!variable_instance_exists(id, "coop_net_wait_ticks"))
         {
@@ -998,7 +1278,8 @@ function scrCoopPuppetStepBoss()
     var pred_x = coop_boss_net_x + (coop_boss_net_vx * 0.35);
     var pred_y = coop_boss_net_y + (coop_boss_net_vy * 0.35);
     var dist = point_distance(x, y, pred_x, pred_y);
-    if (dist > 96)
+    var snap_dist = (object_index == objBlafknoft) ? 160 : 96;
+    if (dist > snap_dist)
     {
         x = coop_boss_net_x;
         y = coop_boss_net_y;
@@ -1059,12 +1340,210 @@ function scrCoopPuppetStepBoss()
     {
         scrBlioneAnimations();
     }
+    else if (object_index == objDustboss)
+    {
+        if (variable_instance_exists(id, "DustWall") && DustWall != -1 && instance_exists(DustWall))
+        {
+            if (DustWall.y >= 328)
+            {
+                DustWall.y = 328;
+                DustWall.vspeed = 0;
+            }
+        }
+    }
     else if (object_index == objKingCone)
     {
-        flx = x - 34;
-        fly = y;
-        frx = x + 34;
-        fry = y;
+        var _kspd = clamp(abs(coop_boss_net_vx) * 0.4, 0, 1);
+        if (_kspd > 0.08)
+        {
+            ani += (global.DELTA * 4 * _kspd);
+            fra = lengthdir_x(30 * _kspd, ani + 90);
+            fla = lengthdir_x(30 * _kspd, ani + 270);
+        }
+        else
+        {
+            ani += (global.DELTA * 2);
+            fra = lengthdir_x(3, ani + 270);
+            fla = lengthdir_x(3, ani + 90);
+        }
+        var _ksit = clamp((y - ystart) / 40, 0, 1);
+        sit = _ksit;
+        fra += (_ksit * dir * 90);
+        fla += (_ksit * dir * 90);
+        frx = x + lengthdir_x(-dir * 40, bodyA);
+        fry = y + lengthdir_y(-dir * 40, bodyA);
+        flx = x + lengthdir_x(-dir * -40, bodyA);
+        fly = y + lengthdir_y(-dir * -40, bodyA);
+        var _kxplus = -10 + irandom(20);
+        scrMiniFlameStepWider(x + (dir * 4), y - 16, _kxplus, -(0.4 * _kxplus));
+    }
+    else if (object_index == objBlafknoft)
+    {
+        d_hspeed = 0;
+        d_vspeed = 0;
+        d_gravity = 0;
+        if (variable_instance_exists(id, "coop_bk_net_ang"))
+        {
+            var _adiff = angle_difference(coop_bk_net_ang, ANGLE);
+            if (abs(_adiff) > 75)
+            {
+                ANGLE = coop_bk_net_ang;
+            }
+            else
+            {
+                ANGLE += _adiff * clamp(0.45 * global.DELTA, 0.2, 0.85);
+            }
+        }
+        image_angle = ANGLE;
+
+        var _foff;
+        _foff[1] = 108;
+        _foff[2] = 44;
+        _foff[3] = -64;
+        _foff[4] = -128;
+        var _has_path = instance_exists(objBKpath);
+        var _base_fx = x - lengthdir_x(UPPP, ANGLE + 90);
+        var _base_fy = y - lengthdir_y(UPPP, ANGLE + 90);
+
+        for (var _fi = 1; _fi <= 4; _fi += 1)
+        {
+            if (instance_exists(foot[_fi]))
+            {
+                if (dir == 1)
+                {
+                    foot[_fi].depth = (_fi <= 2) ? (depth + 1) : (depth - 1);
+                }
+                else
+                {
+                    foot[_fi].depth = (_fi <= 2) ? (depth - 1) : (depth + 1);
+                }
+
+                var _tx = x + _foff[_fi];
+                var _ty = y + 24;
+                var _tang = ANGLE;
+                var _fm = 2;
+                var _fprog = 0;
+
+                if (M == 7.1 || M == 7.2 || M == 7.3)
+                {
+                    _tx = x + _foff[_fi];
+                    _ty = 936 + clamp(feetGoUnder, 0, 60);
+                    _tang = 0;
+                }
+                else if (M == 5 || M == 5.1)
+                {
+                    _tx = x + lengthdir_x(_foff[_fi], ANGLE) + lengthdir_x(-54, ANGLE + 90);
+                    _ty = y + lengthdir_y(_foff[_fi], ANGLE) + lengthdir_y(-54, ANGLE + 90);
+                    _tang = ANGLE;
+                }
+                else
+                {
+                    _tx = _base_fx + lengthdir_x(_foff[_fi], ANGLE);
+                    _ty = _base_fy + lengthdir_y(_foff[_fi], ANGLE);
+                    if (_has_path)
+                    {
+                        var _pp = path_get_nearest_pos(objBKpath.mypath, _tx, _ty);
+                        _tx = path_get_x(objBKpath.mypath, _pp);
+                        _ty = path_get_y(objBKpath.mypath, _pp);
+                    }
+                    if (M == 1 && _fi == FootTurn)
+                    {
+                        _fm = 1;
+                        _fprog = 0.5 + (0.5 * sin(current_time * 0.024));
+                        var _lift = 14 * sin(_fprog * pi);
+                        _tx += lengthdir_x(_lift, ANGLE + 90);
+                        _ty += lengthdir_y(_lift, ANGLE + 90);
+                    }
+                }
+
+                var _ft_inst = foot[_fi];
+                if (point_distance(_ft_inst.x, _ft_inst.y, _tx, _ty) > 150)
+                {
+                    _ft_inst.x = _tx;
+                    _ft_inst.y = _ty;
+                }
+                else
+                {
+                    _ft_inst.x = lerp(_ft_inst.x, _tx, clamp(0.48 * global.DELTA, 0.25, 0.9));
+                    _ft_inst.y = lerp(_ft_inst.y, _ty, clamp(0.48 * global.DELTA, 0.25, 0.9));
+                }
+                _ft_inst.image_angle = 0;
+                _ft_inst.ANGLE = _tang;
+                _ft_inst.M = _fm;
+                _ft_inst.PROG = _fprog;
+                if (_has_path && variable_instance_exists(_ft_inst, "TARGET") && instance_exists(_ft_inst.TARGET))
+                {
+                    var _sync_pp = path_get_nearest_pos(objBKpath.mypath, _ft_inst.x, _ft_inst.y);
+                    _ft_inst.TARGET.path_position = _sync_pp;
+                    _ft_inst.TARGET.x = path_get_x(objBKpath.mypath, _sync_pp);
+                    _ft_inst.TARGET.y = path_get_y(objBKpath.mypath, _sync_pp);
+                }
+            }
+        }
+
+        if (M == 7.3 && !DEAD)
+        {
+            if (!variable_instance_exists(id, "coop_dive_shark_done") || !coop_dive_shark_done)
+            {
+                coop_dive_shark_done = true;
+                if (!instance_exists(objBlafknoftSharkATK) && instance_exists(objBobo) && objBobo.DEAD == 0 && (!variable_global_exists("coop_downed") || !global.coop_downed))
+                {
+                    instance_create(0, 0, objBlafknoftSharkATK);
+                }
+            }
+        }
+        else
+        {
+            coop_dive_shark_done = false;
+        }
+
+        if (SPITOUTBOBO && (M >= 9 || M < 7 || DEAD))
+        {
+            SPITOUTBOBO = false;
+            if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+            {
+                objBobo.visible = true;
+                objBobo.y = y - 100;
+                objBobo.x = (dir == 1) ? (x + 120) : (x - 120);
+                with (objBobo)
+                {
+                    scrBoboHurt(other.dir, 12, invincible_base);
+                }
+            }
+        }
+    }
+    else if (object_index == objMurk)
+    {
+        if (LIVE && !DEAD)
+        {
+            Xflame = x;
+            Yflame = y + 31;
+            scrMiniFlameStep(x, y + 32);
+            if (instance_exists(objBobo) && objBobo.DEAD == 0 && (!variable_global_exists("coop_downed") || !global.coop_downed))
+            {
+                var _mbdist = point_distance(x, y, objBobo.x, objBobo.y);
+                var _mbscl = max(0, 0.01 * (100 - _mbdist));
+                flame_base_scale = 0.5 + (0.8 * _mbscl);
+                if (warmup && _mbdist < 100)
+                {
+                    objBobo.heath = min(1, objBobo.heath + (global.DELTA * heath * 0.01 * (100 - _mbdist)));
+                }
+                if (objBobo.x > (x - 24))
+                {
+                    objBobo.heath = min(1, objBobo.heath + (global.DELTA * 0.05));
+                    if (objBobo.heath > 0.5 && !irandom(10) && scrUpdate60())
+                    {
+                        scrCreateExplosionMini(objBobo.x, objBobo.y, 0.4 + random(0.2), choose(255, 65535, 4235519), 0);
+                        scrParticle(objBobo.x, objBobo.y, 48, 5);
+                        with (objBobo)
+                        {
+                            scrBoboHurt();
+                            heath = 1;
+                        }
+                    }
+                }
+            }
+        }
     }
     return 1;
 }
@@ -1153,12 +1632,142 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         return 0;
     }
 
+    if (obj_idx == objDustbossatk1)
+    {
+        if (instance_exists(objDustboss))
+        {
+            with (objDustboss)
+            {
+                if (DustWall == -1 && !global.bossmode_active)
+                {
+                    DustWall = instance_create(576, 240, parSolid);
+                    DustWall.sprite_index = sprDustDoor;
+                    DustWall.visible = true;
+                    DustWall.vspeed = clamp(global.DELTA * 5, 5, 15);
+                    DustWall.depth = -2;
+                }
+                scrSound(1);
+            }
+        }
+        var _maxd = vx;
+        for (var _di = 0; _di < 20; _di += 1)
+        {
+            var _tdist = 0.2 + (abs(px - (72 + (24 * _di))) * 0.05);
+            if (point_distance(72 + (24 * _di), 0, px, 0) < _maxd)
+            {
+                var _dw = instance_create(72 + (24 * _di), py, objDustbossatk1);
+                with (_dw)
+                {
+                    alarmSet(0, _tdist);
+                }
+                _dw.VSP = ((-12 + _tdist) * 0.1) + 1 + lengthdir_x(0.5, _tdist * 20);
+            }
+        }
+        scrShakeScreen();
+        return 1;
+    }
+    if (obj_idx == objKC_tongue)
+    {
+        var _kct = instance_create(px, py, objKC_tongue);
+        if (instance_exists(_kct))
+        {
+            _kct.image_angle = vx;
+            _kct.B = vy;
+            if (grav > 0.5)
+            {
+                _kct.grabBobo = false;
+                if (instance_exists(objKingCone)) { with (objKingCone) { scrSound(5); } }
+            }
+            else
+            {
+                if (instance_exists(objKingCone)) { with (objKingCone) { scrSound(4); } }
+            }
+        }
+        return 1;
+    }
+    if (obj_idx == objBlendbjickShockwave)
+    {
+        var _bsw = instance_create(px, py, objBlendbjickShockwave);
+        if (instance_exists(_bsw))
+        {
+            _bsw.dir = (vx < 0) ? -1 : 1;
+            _bsw.spd = vy;
+        }
+        if (instance_exists(objBlendbjick)) { with (objBlendbjick) { scrSound(6); } }
+        instance_create(px, py, objDSshakescreen);
+        return 1;
+    }
+    if (obj_idx == objBlendbjickBliksem)
+    {
+        instance_create(px, py, objBlendbjickBliksem);
+        return 1;
+    }
+    if (obj_idx == objTLWFfist)
+    {
+        var _fist = instance_create(px, py, objTLWFfist);
+        if (instance_exists(_fist))
+        {
+            _fist.targx = vx;
+            _fist.targy = vy;
+            _fist.coop_fixed_targ = true;
+        }
+        return 1;
+    }
+    if (obj_idx == objBlioneSlash)
+    {
+        var _bsl = instance_create(px, py, objBlioneSlash);
+        if (instance_exists(_bsl))
+        {
+            _bsl.image_xscale = (vx < 0) ? -1 : 1;
+            _bsl.image_angle = vy;
+            with (_bsl) { scrEnemyDMG(objSpierBlione); }
+        }
+        scrSound(149);
+        return 1;
+    }
+    if (obj_idx == objSpierBlioneThrowStick)
+    {
+        var _stk = instance_create(px, py, objSpierBlioneThrowStick);
+        if (instance_exists(_stk))
+        {
+            _stk.depth = -15;
+            _stk.targx = vx;
+            _stk.targy = vy;
+            _stk.xbase = mean(px, vx);
+            _stk.ybase = mean(py, vy);
+            _stk.circle_direction = (grav < 0) ? -1 : 1;
+            _stk.circle_angle = point_direction(vx, vy, px, py) * _stk.circle_direction;
+            _stk.circle_r = point_distance(_stk.xbase, _stk.ybase, vx, vy);
+            _stk.dist_base = _stk.circle_r;
+            _stk.prog_spd = clamp(4 - (0.01 * _stk.circle_r), 1, 5);
+            with (_stk)
+            {
+                var _tpt = scrTrailChild();
+                _tpt.depth = depth;
+                var _ss = scrSoundSpec(149);
+                scrSoundPitch(_ss, random_range(0.7, 0.8));
+            }
+        }
+        return 1;
+    }
+
     var bp = instance_create(px, py, obj_idx);
     if (instance_exists(bp))
     {
+        var _use_grav = grav;
+        if (obj_idx == objKCSpitIce && _use_grav < -5)
+        {
+            _use_grav += 10;
+            bp.sprite_index = sprKC_ATK2;
+            bp.image_xscale *= 0.7;
+            bp.image_yscale *= 0.7;
+            with (bp) { scrDifficultyStuff(); }
+            var _kss = scrSoundSpec(404, false, 0.9);
+            scrSoundPitch(_kss, random_range(0.9, 1.1));
+        }
         bp.hspeed = vx;
         bp.vspeed = vy;
-        bp.gravity = grav;
+        bp.gravity = _use_grav;
         with (bp)
         {
             deltamove_convert();
@@ -1166,6 +1775,23 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         if (obj_idx == objFishyBossBlop)
         {
             scrSoundSpec(118);
+        }
+        else if (obj_idx == objDustbossatk2 && instance_exists(objDustboss))
+        {
+            with (objDustboss)
+            {
+                sprite_index = sprDustbossBody2;
+                image_index = 0;
+                image_speed = 0.25 * global.DELTA;
+                scrSound(0);
+            }
+        }
+        else if (obj_idx == objDustbossatk3 && instance_exists(objDustboss))
+        {
+            with (objDustboss)
+            {
+                scrSoundStop(2);
+            }
         }
     }
     return 1;
@@ -1185,9 +1811,28 @@ function scrCoopOnLocalBossTriggered()
     {
         return 0;
     }
+    if (object_index == objBKrock && instance_exists(objBlafknoft))
+    {
+        var _bk_ret = 0;
+        with (objBlafknoft)
+        {
+            _bk_ret = scrCoopOnLocalBossTriggered();
+        }
+        return _bk_ret;
+    }
+    if (object_index == objMurkMask && instance_exists(objMurk))
+    {
+        var _mk_ret = 0;
+        with (objMurk)
+        {
+            _mk_ret = scrCoopOnLocalBossTriggered();
+        }
+        return _mk_ret;
+    }
     var bkind = scrCoopBossGetSyncKind(id);
     if (bkind <= 0)
     {
+        scrCoopLog("[BOSS_TRIGGER] Local non-puppet Boss initialized objBossHP: " + scrCoopDescribeObject(object_index) + " (hp synced via pkt 22/21/39)");
         return 0;
     }
 
@@ -1199,8 +1844,23 @@ function scrCoopOnLocalBossTriggered()
     {
         if (twlkd) { fflags = fflags | 1; }
     }
-    var bhp1 = Hp[1];
-    var bhp2 = Hp[2];
+    else if (b_obj == objBlafknoft)
+    {
+        fflags = fflags | 1;
+    }
+    var bhp1 = variable_instance_exists(id, "Hp") ? Hp[1] : 0;
+    var bhp2 = variable_instance_exists(id, "Hp") ? Hp[2] : 0;
+    if (b_obj == objBlafknoft && instance_exists(objBKrock))
+    {
+        bhp1 = objBKrock.Hp[1];
+        bhp2 = objBKrock.Hp[2];
+    }
+    else if (b_obj == objMurk && instance_exists(objMurkMask))
+    {
+        bhp1 = objMurkMask.Hp[1];
+        bhp2 = objMurkMask.Hp[2];
+    }
+    scrCoopLog("[BOSS_TRIGGER] Sending pkt=35 BossTrigger for " + scrCoopDescribeObject(b_obj) + " hp=" + string(bhp1) + "/" + string(bhp2));
 
     with (objCoopManager)
     {
@@ -1267,11 +1927,49 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
     }
     if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
+        scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
     if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
+        scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
+    }
+    scrCoopLog("[BOSS_TRIGGER] Received pkt=35 BossTrigger from P" + string(s_pid) + " b_obj=" + scrCoopDescribeObject(b_obj) + " hp=" + string(rhp1) + "/" + string(rhp2));
+
+    if (b_obj == objMurk)
+    {
+        if (!instance_exists(objMurk) && rhp1 > 0)
+        {
+            global.coop_force_spawning_boss = true;
+            instance_create(rx, ry, objMurk);
+            global.coop_force_spawning_boss = false;
+        }
+        if (instance_exists(objMurk))
+        {
+            with (objMurk)
+            {
+                LIVE = true;
+                DEAD = false;
+                alarmSet(11, -1);
+                if (M == -1) { M = -0.1; }
+                if (!instance_exists(objMurkMask) && rhp1 > 0)
+                {
+                    global.coop_force_spawning_boss = true;
+                    mask = instance_create(x, y, objMurkMask);
+                    global.coop_force_spawning_boss = false;
+                }
+            }
+            if (instance_exists(objMurkMask))
+            {
+                scrCoopEnsureBossHPForInstance(instance_find(objMurkMask, 0), rhp1, rhp2, "pkt35_murk");
+            }
+        }
+        if (scrCoopAmIBossAuthority(rm_id))
+        {
+            scrCoopSendBossSnapshotNow(true, 1);
+        }
+        return 1;
     }
 
     if (b_obj == objFishyboss)
@@ -1290,6 +1988,46 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         {
             instance_destroy();
         }
+    }
+
+    if (b_obj == objBlafknoft)
+    {
+        if (!instance_exists(objBlafknoft) && rhp1 > 0)
+        {
+            global.coop_force_spawning_boss = true;
+            instance_create(759, 912, objBlafknoft);
+            global.coop_force_spawning_boss = false;
+        }
+        if (instance_exists(objBlafknoft))
+        {
+            with (objBlafknoft)
+            {
+                if (!INTRODUCTION)
+                {
+                    INTRODUCTION = true;
+                    scrMusic(764, false);
+                }
+                if (M == 7.2)
+                {
+                    M = 8;
+                    UPPPspd = 20;
+                }
+                if (!instance_exists(objBKrock))
+                {
+                    instance_create(x, y, objBKrock);
+                }
+            }
+            scrCoopEnsureBlafknoftBossHP(rhp1, rhp2);
+            if (!instance_exists(objBossCameraV2))
+            {
+                scrBossCameraCreate();
+            }
+        }
+        if (scrCoopAmIBossAuthority(rm_id))
+        {
+            scrCoopSendBossSnapshotNow(true, 1);
+        }
+        return 1;
     }
 
     if (!instance_exists(b_obj) && rhp1 > 0)
@@ -1342,14 +2080,34 @@ function scrCoopIsBossArenaLocked()
             return true;
         }
     }
-    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(objBossHP))
+    if (instance_exists(objBlafknoft))
     {
-        var ab = scrCoopFindActiveSyncBoss();
-        if (ab != noone && instance_exists(ab) && ab.Hp[1] > 0)
+        var bk = instance_find(objBlafknoft, 0);
+        if (instance_exists(bk) && variable_instance_exists(bk, "DEAD") && !bk.DEAD && (bk.INTRODUCTION || bk.M != 7.2 || bk.alarm[1] > 0 || instance_exists(objBossHP) || instance_exists(objBKrockdoor)))
         {
             return true;
         }
-        if (instance_exists(objVerminCreator))
+    }
+    if (instance_exists(objMurk))
+    {
+        var mk_l = instance_find(objMurk, 0);
+        if (instance_exists(mk_l) && mk_l.LIVE && !mk_l.DEAD && instance_exists(objMurkMask) && objMurkMask.Hp[1] > 0)
+        {
+            return true;
+        }
+    }
+    if (instance_exists(objHarft))
+    {
+        var hf_l = instance_find(objHarft, 0);
+        if (instance_exists(hf_l) && scrCoopBossGetSyncKind(hf_l) > 0 && (!variable_instance_exists(hf_l, "Hp") || hf_l.Hp[1] > 0))
+        {
+            return true;
+        }
+    }
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(objBossHP))
+    {
+        var lb = scrCoopFindAnyLiveBoss();
+        if (lb != noone && instance_exists(lb))
         {
             return true;
         }
@@ -1358,36 +2116,96 @@ function scrCoopIsBossArenaLocked()
 }
 function scrCoopIsRoomBossDeadOrGone()
 {
-    if (instance_exists(objVerminCreator))
+    if (instance_exists(objBlafknoft))
+    {
+        var bk_chk = instance_find(objBlafknoft, 0);
+        if (instance_exists(bk_chk))
+        {
+            if (bk_chk.DEAD)
+            {
+                if (!variable_instance_exists(bk_chk, "coop_dead_ticks"))
+                {
+                    bk_chk.coop_dead_ticks = 0;
+                }
+                bk_chk.coop_dead_ticks += 1;
+                if ((bk_chk.readyforEND && !instance_exists(objBKrock)) || bk_chk.coop_dead_ticks >= 3600)
+                {
+                    return true;
+                }
+                return false;
+            }
+        }
+    }
+    var lb = scrCoopFindAnyLiveBoss();
+    if (lb != noone && instance_exists(lb))
     {
         return false;
     }
-    if (instance_exists(objFishyboss))
+    return true;
+}
+function scrCoopFinalizeBlafknoftVictory(arg0)
+{
+    var trigger_local_bosskill = arg0;
+    global.boss[4] = 1;
+    global.RVAR[4] = true;
+    global.RVAR[69] = global.playtimeS;
+    if (global.Quest[1] < 10)
     {
-        var fb = instance_find(objFishyboss, 0);
-        if (instance_exists(fb))
+        global.Quest[1] = 10;
+    }
+    if (instance_exists(objBlafknoftSharkATK))
+    {
+        with (objBlafknoftSharkATK) { instance_destroy(); }
+    }
+    scrBossCameraEnd();
+    camera_set_view_size(view_camera[0], global.view_width, global.view_height);
+    global.view0_width = global.view_width;
+    global.view0_height = global.view_height;
+    if (instance_exists(objBKrock))
+    {
+        with (objBKrock)
         {
-            if (fb.Hp[1] <= 0 || (variable_instance_exists(fb, "coop_boss_loot_done") && fb.coop_boss_loot_done))
+            if (trigger_local_bosskill)
             {
-                return true;
+                scrBosskill();
             }
-            return false;
+            instance_destroy();
         }
     }
-    var b = scrCoopFindActiveSyncBoss();
-    if (b == noone || b <= 0 || !instance_exists(b))
+    if (instance_exists(objBlafknoft))
     {
-        return true;
+        with (objBlafknoft)
+        {
+            instance_destroy();
+        }
     }
-    if (variable_instance_exists(b, "Hp") && b.Hp[1] <= 0)
+    if (instance_exists(objBlione1))
     {
-        return true;
+        with (objBlione1)
+        {
+            MOVE = 0;
+            angry = false;
+        }
     }
-    if (b.object_index == objBlendbjick && variable_instance_exists(b, "DYING") && b.DYING)
+    if (instance_exists(objSpierBlione2_blafknoft))
     {
-        return true;
+        with (objSpierBlione2_blafknoft)
+        {
+            MOVE = 0;
+            angry = false;
+            Hp[1] = Hp[2];
+            if (move == 8)
+            {
+                move = 0;
+            }
+            if (INTRO == 100 && alarm[11] <= 0)
+            {
+                alarmSet(11, 45);
+            }
+        }
     }
-    return false;
+    global.game_speed = 1;
+    return 1;
 }
 function scrCoopCleanupDefeatedBossRemnants()
 {
@@ -1419,6 +2237,31 @@ function scrCoopCleanupDefeatedBossRemnants()
                 global.coop_handling_remote_bosskill = false;
             }
         }
+    }
+    if (instance_exists(objBlafknoft))
+    {
+        var _bk_was_dead = false;
+        with (objBlafknoft)
+        {
+            if (DEAD)
+            {
+                _bk_was_dead = true;
+            }
+        }
+        if (_bk_was_dead)
+        {
+            var _need_bkill = (!global.boss[4] && scrCoopAmIBossAuthority(scrCoopGetActualRoom()));
+            if (!_need_bkill)
+            {
+                global.coop_handling_remote_bosskill = true;
+            }
+            scrCoopFinalizeBlafknoftVictory(_need_bkill);
+            global.coop_handling_remote_bosskill = false;
+        }
+    }
+    if (instance_exists(objBossCameraV2) && !instance_exists(objBlafknoft) && room == rm_9_13)
+    {
+        scrBossCameraEnd();
     }
     if (instance_exists(objBossHP))
     {
@@ -1463,6 +2306,11 @@ function scrCoopClampBossArenaBobo()
             {
                 safe_x = 350;
                 safe_y = 408;
+            }
+            else if (room == rm_9_13)
+            {
+                safe_x = 1120;
+                safe_y = 762;
             }
             if (place_meeting(safe_x, safe_y, parSolid))
             {
@@ -1523,6 +2371,7 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
     {
         return 0;
     }
+    scrCoopLog("[BOSS_DEFEATED] Local Boss defeated, broadcasting pkt=39 b_obj=" + scrCoopDescribeObject(b_obj) + " bossid=" + string(bossid));
 
     with (objCoopManager)
     {
@@ -1578,6 +2427,7 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         return 0;
     }
 
+    scrCoopLog("[BOSS_DEFEATED] Received pkt=39 from P" + string(s_pid) + " b_obj=" + scrCoopDescribeObject(b_obj) + " bossid=" + string(bossid));
     global.coop_handling_remote_bosskill = true;
     if (bossid >= 0)
     {
@@ -1596,8 +2446,32 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
             instance_destroy();
         }
     }
-    else if (b_obj > 0 && (b_obj == objBlendbjick || b_obj == objDustboss || b_obj == objKingCone || b_obj == objTLWF || b_obj == objChefnaquer || b_obj == objVerminCreator) && instance_exists(b_obj))
+    else if (b_obj == objBKrock || b_obj == objBlafknoft)
     {
+        if (instance_exists(objBlafknoft))
+        {
+            scrCoopTriggerBlafknoftImplodeLoot();
+        }
+        scrCoopFinalizeBlafknoftVictory(false);
+    }
+    else if (b_obj == objMurkMask || b_obj == objMurk)
+    {
+        if (instance_exists(objMurk))
+        {
+            with (objMurk) { DEAD = true; }
+        }
+        if (instance_exists(objMurkMask))
+        {
+            with (objMurkMask) { instance_destroy(); }
+        }
+    }
+    else if (b_obj > 0 && (b_obj == objBlendbjick || b_obj == objDustboss || b_obj == objKingCone || b_obj == objTLWF || b_obj == objChefnaquer || b_obj == objVerminCreator || b_obj == objKnevis || b_obj == objSlabFnakkerBoss || b_obj == objAllFnakkersAreAMiniBossController || b_obj == objBramFight || b_obj == objBankkrentBossController || b_obj == objBankkrentDefinitivePhase1Controller) && instance_exists(b_obj))
+    {
+        if (b_obj == objKnevis)
+        {
+            scrBossCameraEnd();
+            global.game_speed = 1;
+        }
         with (b_obj)
         {
             instance_destroy();

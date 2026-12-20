@@ -1,16 +1,128 @@
+function scrCoopFormatLogLine(arg0)
+{
+    var rname = "unknown";
+    if (room >= 0 && room_exists(room))
+    {
+        rname = room_get_name(room);
+    }
+    var role_tag = "OFFLINE";
+    if (variable_global_exists("coop_mode"))
+    {
+        if (global.coop_mode == 1)
+        {
+            role_tag = "HOST:P1";
+        }
+        else if (global.coop_mode == 2)
+        {
+            if (variable_global_exists("coop_local_pid") && global.coop_local_pid >= 2)
+            {
+                role_tag = "CLIENT:P" + string(global.coop_local_pid);
+            }
+            else
+            {
+                role_tag = "JOINING";
+            }
+        }
+    }
+    var inst_tag = variable_global_exists("coop_inst_tag") ? string(global.coop_inst_tag) : "I0000";
+    var save_tag = variable_global_exists("save_file") ? string(global.save_file) : "?";
+    return "[t=" + string(current_time) + "ms | " + role_tag + " | " + inst_tag + " | save=" + save_tag + " | rm=" + string(room) + "(" + rname + ")] " + string(arg0);
+}
+
 function scrCoopLog(arg0)
 {
-    var f = file_text_open_append("coop_debug.log");
+    var line = scrCoopFormatLogLine(arg0);
+    var log_name = "coop_debug_boot.log";
+    if (variable_global_exists("coop_log_file") && string_length(global.coop_log_file) > 0)
+    {
+        log_name = global.coop_log_file;
+    }
+    var f = file_text_open_append(log_name);
     if (f >= 0)
     {
-        var rname = "unknown";
-        if (room >= 0 && room_exists(room))
-        {
-            rname = room_get_name(room);
-        }
-        file_text_write_string(f, "[t=" + string(current_time) + "ms rm=" + string(room) + "(" + rname + ")] " + string(arg0));
+        file_text_write_string(f, line);
         file_text_writeln(f);
         file_text_close(f);
+    }
+    if (log_name != "coop_debug.log")
+    {
+        var fm = file_text_open_append("coop_debug.log");
+        if (fm >= 0)
+        {
+            file_text_write_string(fm, line);
+            file_text_writeln(fm);
+            file_text_close(fm);
+        }
+    }
+    if (variable_global_exists("coop_mode") && global.coop_mode == 2 && (!variable_global_exists("coop_local_pid") || global.coop_local_pid == 0))
+    {
+        if (!variable_global_exists("coop_join_log_cache"))
+        {
+            global.coop_join_log_cache = "";
+        }
+        if (string_length(global.coop_join_log_cache) < 16384)
+        {
+            global.coop_join_log_cache += line + "\n";
+        }
+    }
+}
+
+function scrCoopLogThrottled(arg0, arg1)
+{
+    var tkey = string(arg0);
+    if (instance_exists(objCoopManager))
+    {
+        if (objCoopManager.diag_drop_last_key == tkey && (current_time - objCoopManager.diag_drop_last_ms) < 3000)
+        {
+            return 0;
+        }
+        objCoopManager.diag_drop_last_key = tkey;
+        objCoopManager.diag_drop_last_ms = current_time;
+    }
+    scrCoopLog(arg1);
+    return 1;
+}
+
+function scrCoopSwitchRoleLog(arg0, arg1)
+{
+    var rmode = arg0;
+    var rpid = arg1;
+    var inst_tag = variable_global_exists("coop_inst_tag") ? string(global.coop_inst_tag) : "I0000";
+    if (rmode == 1)
+    {
+        global.coop_log_file = "coop_debug_P1_host.log";
+        var fh = file_text_open_write(global.coop_log_file);
+        if (fh >= 0)
+        {
+            file_text_write_string(fh, "=== Wuppo Coop HOST (P1) Session Log [inst=" + inst_tag + "] ===");
+            file_text_writeln(fh);
+            file_text_write_string(fh, "actual_log_dir=%LOCALAPPDATA%\\Wuppo\\ | port=" + string(global.coop_host_port) + " | boss_scale=" + string(global.coop_boss_scale_mode));
+            file_text_writeln(fh);
+            file_text_close(fh);
+        }
+    }
+    else if (rmode == 2 && rpid == 0)
+    {
+        global.coop_log_file = "coop_debug_client_join.log";
+        global.coop_join_log_cache = "";
+    }
+    else if (rmode == 2 && rpid >= 2)
+    {
+        global.coop_log_file = "coop_debug_P" + string(rpid) + "_client.log";
+        var fc = file_text_open_write(global.coop_log_file);
+        if (fc >= 0)
+        {
+            file_text_write_string(fc, "=== Wuppo Coop CLIENT (P" + string(rpid) + ") Session Log [inst=" + inst_tag + "] ===");
+            file_text_writeln(fc);
+            file_text_write_string(fc, "actual_log_dir=%LOCALAPPDATA%\\Wuppo\\ | join_addr=" + string(global.coop_join_addr));
+            file_text_writeln(fc);
+            if (variable_global_exists("coop_join_log_cache") && string_length(global.coop_join_log_cache) > 0)
+            {
+                file_text_write_string(fc, global.coop_join_log_cache);
+            }
+            file_text_close(fc);
+        }
+        global.coop_join_log_cache = "";
     }
 }
 
@@ -36,14 +148,28 @@ function scrCoopOnException(arg0)
 
 function scrCoopBootLogInit()
 {
-    var f = file_text_open_write("coop_debug.log");
+    var _inst_num = ((floor(date_current_datetime() * 86400000) + current_time) mod 9000) + 1000;
+    if (_inst_num < 1000) { _inst_num += 9000; }
+    global.coop_inst_tag = "I" + string(_inst_num);
+    global.coop_log_file = "coop_debug_boot.log";
+    global.coop_join_log_cache = "";
+    global.coop_debug_hotkeys = false;
+
+    var f = file_text_open_append("coop_debug_boot.log");
     if (f >= 0)
     {
-        file_text_write_string(f, "=== Wuppo Coop Debug Log Started ===");
+        file_text_write_string(f, "=== Wuppo Coop Boot Session [inst=" + global.coop_inst_tag + "] ===");
         file_text_writeln(f);
-        file_text_write_string(f, "working_directory=" + string(working_directory) + " | program_directory=" + string(program_directory));
+        file_text_write_string(f, "actual_log_dir=%LOCALAPPDATA%\\Wuppo\\ | working_directory=" + string(working_directory) + " | program_directory=" + string(program_directory));
         file_text_writeln(f);
         file_text_close(f);
+    }
+    var fm = file_text_open_append("coop_debug.log");
+    if (fm >= 0)
+    {
+        file_text_write_string(fm, "=== Wuppo Coop Boot Session [inst=" + global.coop_inst_tag + "] (non-overwriting append mode) ===");
+        file_text_writeln(fm);
+        file_text_close(fm);
     }
     gml_release_mode(false);
     exception_unhandled_handler(scrCoopOnException);
@@ -228,6 +354,10 @@ function scrCoopLoadConfig()
     global.coop_join_addr = "127.0.0.1:25777";
     global.coop_color_idx = 0;
     global.coop_boss_scale_mode = 1;
+    if (!variable_global_exists("coop_debug_hotkeys"))
+    {
+        global.coop_debug_hotkeys = false;
+    }
 
     var cfg = scrCoopConfigPath();
     if (!file_exists(cfg))
@@ -246,6 +376,7 @@ function scrCoopLoadConfig()
         global.coop_join_addr = ini_read_string("coop", "join_address", "127.0.0.1:25777");
         global.coop_color_idx = clamp(round(real(ini_read_real("coop", "color_index", 0))), 0, 6);
         global.coop_boss_scale_mode = clamp(round(real(ini_read_real("coop", "boss_hp_scale", 1))), 0, 2);
+        global.coop_debug_hotkeys = (round(real(ini_read_real("coop", "debug_hotkeys", 0))) != 0);
         ini_close();
     }
     if (string_length(global.coop_nickname) <= 0)
@@ -275,6 +406,7 @@ function scrCoopSaveConfig()
     ini_write_string("coop", "join_address", global.coop_join_addr);
     ini_write_real("coop", "color_index", global.coop_color_idx);
     ini_write_real("coop", "boss_hp_scale", global.coop_boss_scale_mode);
+    ini_write_real("coop", "debug_hotkeys", (variable_global_exists("coop_debug_hotkeys") && global.coop_debug_hotkeys) ? 1 : 0);
     ini_close();
 }
 
@@ -507,6 +639,165 @@ function scrCoopDisconnect(arg0)
     }
 }
 
+function scrCoopSoftReturnToTitleScreen()
+{
+    scrCoopLog("[Coop] Soft returning to Title Screen while keeping co-op session alive (mode=" + string(global.coop_mode) + " pid=P" + string(global.coop_local_pid) + ").");
+    instance_activate_all();
+
+    if (variable_global_exists("coop_downed") && global.coop_downed)
+    {
+        global.coop_downed = false;
+        scrCoopSendPlayerDownedState(false);
+    }
+    global.coop_wiping = false;
+    global.coop_applying_remote_dmg = false;
+    global.coop_force_spawning_boss = false;
+    global.coop_silent_boss_cleanup = false;
+    global.coop_handling_remote_bosskill = false;
+    global.game_speed = 1;
+
+    if (instance_exists(objCoopManager))
+    {
+        with (objCoopManager)
+        {
+            downed_timer = 0;
+            downed_in_boss = false;
+            ko_victory_watchdog = 0;
+            stuck_bosshp_watchdog = 0;
+            wipe_freeze_timer = 0;
+            revive_hold_timer = 0;
+            revive_target_pid = 0;
+            if (global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
+            {
+                slot_dead[global.coop_local_pid] = false;
+                slot_in_boss[global.coop_local_pid] = false;
+            }
+        }
+    }
+
+    scrCancelAllDialoguesAndChoices();
+    scrCloseAllWindows();
+
+    if (instance_exists(objPauseGameWindow)) { with (objPauseGameWindow) { instance_destroy(); } }
+    if (instance_exists(parChoiceWindow)) { with (parChoiceWindow) { instance_destroy(); } }
+    if (instance_exists(objINVoptions)) { with (objINVoptions) { instance_destroy(); } }
+    if (instance_exists(objProgressWindow)) { with (objProgressWindow) { instance_destroy(); } }
+    if (instance_exists(objOptionsDE)) { with (objOptionsDE) { instance_destroy(); } }
+    if (instance_exists(objPause)) { with (objPause) { instance_destroy(); } }
+    if (instance_exists(objDSreturntocheckpoint)) { with (objDSreturntocheckpoint) { instance_destroy(); } }
+    if (instance_exists(objDSloadgame)) { with (objDSloadgame) { instance_destroy(); } }
+    if (instance_exists(objBossHP)) { with (objBossHP) { instance_destroy(); } }
+    if (instance_exists(objBossCameraMini)) { with (objBossCameraMini) { instance_destroy(); } }
+    if (instance_exists(objBossCameraV2)) { scrBossCameraEnd(); }
+    if (instance_exists(objBossRunController)) { with (objBossRunController) { instance_destroy(); } }
+
+    camera_set_view_size(view_camera[0], global.view_width, global.view_height);
+    global.view0_width = global.view_width;
+    global.view0_height = global.view_height;
+
+    scrResetKillAllPersistentObjects();
+
+    if (instance_exists(objBoboBirdukus))
+    {
+        with (objBoboBirdukus) { instance_destroy(); }
+    }
+    if (instance_exists(objBobo))
+    {
+        with (objBobo)
+        {
+            if (variable_instance_exists(id, "wepAdObj") && wepAdObj > 0 && instance_exists(wepAdObj))
+            {
+                with (wepAdObj) { instance_destroy(); }
+            }
+            wepAdObj = -1;
+            gotGumgumgun = false;
+            gotBazooka = false;
+            gotUltrabucket = false;
+            ON_TRAM = false;
+            IN_TUSSEN = false;
+            swimming = false;
+            col_w_water = false;
+            PARALYZED = 0;
+            Hp[2] = 100;
+            Hp[1] = 100;
+            Hp[3] = 0;
+            scrBoboAppearenceIni();
+            scrBoboClearAllItems();
+            curItem = 0;
+            curItemQ = 0;
+            curItemCol = 16777215;
+            prevItem = 0;
+            prevItemCol = 16777215;
+            curItemID = 0;
+            FRwear = 0;
+            FRwear2 = 0;
+            FRwear3 = -1;
+            FRwear4 = -1;
+            WEAPTO = -1;
+            wspeed = 0;
+            vsp = 0;
+            fhsp = 0;
+            fvsp = 0;
+            x = 480;
+            y = 373;
+            DEAD = 1;
+            visible = false;
+        }
+    }
+
+    if (instance_exists(objMusic))
+    {
+        with (objMusic)
+        {
+            scrWorldOdioClear();
+        }
+    }
+    audio_stop_all();
+    scrMusicEvent(0);
+
+    global.bossmode_active = false;
+    global.demo_active = false;
+    global.titlescreen = true;
+    scrNewGameAllVariables();
+
+    ini_open("tmp_skip_logos");
+    ini_write_real("restart", "tmp", 1);
+    ini_close();
+
+    if (instance_exists(objTitleScreen))
+    {
+        with (objTitleScreen) { instance_destroy(); }
+    }
+    room_goto(rm_16_12);
+    var _ts = instance_create(0, 0, objTitleScreen);
+    if (instance_exists(_ts))
+    {
+        with (_ts)
+        {
+            alarmSet(6, 1);
+        }
+    }
+
+    if (instance_exists(objCoopManager))
+    {
+        with (objCoopManager)
+        {
+            last_synced_room = -1;
+            if (global.coop_mode == 1)
+            {
+                scrCoopHostUpdateSlotRoom(1, -1);
+                scrCoopBroadcastRoster();
+            }
+            else if (global.coop_local_pid >= 2 && global.coop_local_pid <= 4)
+            {
+                slot_room[global.coop_local_pid] = -1;
+            }
+        }
+        scrCoopSendRoomChange(-1);
+    }
+    return 1;
+}
+
 function scrCoopHostUpdateSlotRoom(arg0, arg1)
 {
     var pid = arg0;
@@ -603,6 +894,7 @@ function scrCoopStartHost()
         }
         global.coop_mode = 1;
         global.coop_local_pid = 1;
+        scrCoopSwitchRoleLog(1, 1);
         host_room_enter_counter = 1;
         slot_active[1] = true;
         slot_name[1] = global.coop_nickname;
@@ -743,6 +1035,7 @@ function scrCoopStartJoin()
         scrCoopDisconnect(scrCoopText("IP 地址格式错误: " + tip, "Invalid IP address: " + tip));
         exit;
     }
+    scrCoopSwitchRoleLog(2, 0);
     scrCoopLog("[Join] Connecting to " + tip + ":" + string(tport));
 
     with (objCoopManager)
@@ -1425,6 +1718,7 @@ function scrCoopAsyncNetwork()
             client_connecting = false;
             client_tcp_connected = true;
             global.coop_local_pid = my_pid;
+            scrCoopSwitchRoleLog(2, my_pid);
             client_token = my_tok;
             host_boss_scale_mode = host_bscale;
             slot_active[my_pid] = true;
@@ -1432,6 +1726,7 @@ function scrCoopAsyncNetwork()
             slot_color_idx[my_pid] = global.coop_color_idx;
             slot_room[my_pid] = scrCoopGetActualRoom();
             global.coop_status_msg = scrCoopText("已加入房间! 分配编号 P" + string(my_pid), "Connected as P" + string(my_pid));
+            scrCoopLog("[Client] Assigned PID=P" + string(my_pid) + " host_boss_scale=" + string(host_bscale) + " log=" + string(global.coop_log_file));
             scrCoopSendClientHello();
             scrCoopSendStateTick();
         }

@@ -918,42 +918,406 @@ function scrCoopMenuDraw()
     scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 21, scrCoopText("支持 Ctrl+V 粘贴 IP:Port  |  按 F8 可随时开关此面板", "Ctrl+V pastes IP:Port  |  Press F8 anytime to toggle"), fa_center, 11579568, 0.68);
 }
 
+function scrCoopHasModalUiOpen()
+{
+    if (scrCoopIsInTitleScreen() || scrCoopIsGameFrozenByPause())
+    {
+        return true;
+    }
+    if (is_message())
+    {
+        return true;
+    }
+    if (instance_exists(objShopping) || instance_exists(objINVitems) || instance_exists(objINVfilmstrips) || instance_exists(objInventory) || instance_exists(objOtherWindow) || instance_exists(parChoiceWindow) || instance_exists(objQuickslotWindow) || instance_exists(objINVoptions) || instance_exists(objProgressWindow) || instance_exists(objOptionsDE) || instance_exists(objOptionsDE_binding) || instance_exists(objDialogueClose) || instance_exists(objDialogueChoice) || instance_exists(objPause) || instance_exists(objCoopMenu))
+    {
+        return true;
+    }
+    return false;
+}
+
+function scrCoopWorldNametagsDraw()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
+    {
+        exit;
+    }
+    if (scrCoopHasModalUiOpen())
+    {
+        exit;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0)
+    {
+        exit;
+    }
+    var gusc = global.guiScale;
+    with (obj_remote_wum)
+    {
+        var r_dead_hide = (DEAD == 1 || (remote_pid >= 1 && remote_pid <= 4 && objCoopManager.slot_dead[remote_pid]));
+        if (remote_active && remote_room == my_rm && !r_dead_hide)
+        {
+            var gx = gusc * (x - global.view0_left);
+            var gy = gusc * ((y - 32) - global.view0_top);
+            if (gx > -40 && gx < (global.view_width + 40) && gy > -20 && gy < (global.view_height + 20))
+            {
+                var tag = string(remote_name);
+                if (string_length(tag) <= 0)
+                {
+                    tag = "Wum";
+                }
+                var pcol = scrCoopGetColorValue(remote_color_idx);
+                scrCoopDrawText(gx, gy, tag, fa_center, pcol, 0.68);
+            }
+        }
+    }
+}
+
+function scrCoopParseRoomGridXY(arg0)
+{
+    var rm_id = arg0;
+    var res;
+    res[0] = false;
+    res[1] = 0;
+    res[2] = 0;
+    if (rm_id < 0 || !room_exists(rm_id))
+    {
+        return res;
+    }
+    var rname = room_get_name(rm_id);
+    if (string_pos("rm_", rname) != 1)
+    {
+        return res;
+    }
+    var rest = string_delete(rname, 1, 3);
+    var upos = string_pos("_", rest);
+    if (upos <= 1 || upos >= string_length(rest))
+    {
+        return res;
+    }
+    var sx = string_copy(rest, 1, upos - 1);
+    var sy = string_copy(rest, upos + 1, string_length(rest) - upos);
+    if (string_pos("_", sy) > 0)
+    {
+        return res;
+    }
+    var neg_x = false;
+    var c1x = string_char_at(sx, 1);
+    if (c1x == "m" || c1x == "-")
+    {
+        neg_x = true;
+        sx = string_delete(sx, 1, 1);
+    }
+    var neg_y = false;
+    var c1y = string_char_at(sy, 1);
+    if (c1y == "m" || c1y == "-")
+    {
+        neg_y = true;
+        sy = string_delete(sy, 1, 1);
+    }
+    if (string_length(sx) <= 0 || string_digits(sx) != sx || string_length(sy) <= 0 || string_digits(sy) != sy)
+    {
+        return res;
+    }
+    var rx = round(real(sx)) * (neg_x ? -1 : 1);
+    var ry = round(real(sy)) * (neg_y ? -1 : 1);
+    if (abs(rx) > 500 || abs(ry) > 500 || (rx == 111 && ry == 111) || rx == -1346 || (rx == 6 && ry > 12) || (rx > 6 && (ry == 205 || ry == 275)))
+    {
+        return res;
+    }
+    res[0] = true;
+    res[1] = rx;
+    res[2] = ry;
+    return res;
+}
+
+function scrCoopMinimapGetPeerColor(arg0, arg1)
+{
+    var pid = arg0;
+    var cidx = arg1;
+    if (cidx > 0)
+    {
+        return scrCoopGetColorValue(cidx);
+    }
+    switch (pid)
+    {
+        case 1: return make_colour_rgb(105, 215, 255);
+        case 2: return make_colour_rgb(255, 140, 190);
+        case 3: return make_colour_rgb(125, 245, 175);
+        case 4: return make_colour_rgb(200, 155, 255);
+        default: return make_colour_rgb(105, 215, 255);
+    }
+}
+
+function scrCoopDrawMinimapPeers(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var drax = arg0;
+    var dray = arg1;
+    var width = arg2;
+    var height = arg3;
+    var getarea = arg4;
+    var area_colour = arg5;
+    var icon_color = arg6;
+
+    var peer_pid;
+    var peer_rx;
+    var peer_ry;
+    var peer_cidx;
+    var peer_dead;
+    var peer_done;
+    var pcnt = 0;
+
+    for (var p = 1; p <= 4; p += 1)
+    {
+        if (p != global.coop_local_pid && objCoopManager.slot_active[p])
+        {
+            var prm = objCoopManager.slot_room[p];
+            var parsed = scrCoopParseRoomGridXY(prm);
+            if (parsed[0])
+            {
+                var trx = parsed[1];
+                var try_y = parsed[2];
+                if (scrMinimapGetArea(trx, try_y) == getarea)
+                {
+                    peer_pid[pcnt] = p;
+                    peer_rx[pcnt] = trx;
+                    peer_ry[pcnt] = try_y;
+                    peer_cidx[pcnt] = objCoopManager.slot_color_idx[p];
+                    peer_dead[pcnt] = objCoopManager.slot_dead[p];
+                    peer_done[pcnt] = false;
+                    pcnt += 1;
+                }
+            }
+        }
+    }
+    if (pcnt <= 0)
+    {
+        return 0;
+    }
+
+    var aniscal_calc = (time * 0.1) - 0.35;
+    var p_aniscal = clamp(aniscal_calc, 0, 1);
+    if (aniscal_calc < 1.5707963267948966 && aniscal_calc > 0)
+    {
+        p_aniscal += (0.25 * sin(2 * aniscal_calc));
+    }
+    if (p_aniscal <= 0.02)
+    {
+        return 0;
+    }
+
+    var std_spr = scrMinimapGetRoomSprite(16, 12);
+    var grid_h = ds_grid_height(minimap);
+    var grid_w = ds_grid_width(minimap);
+    var out_col = merge_colour(icon_color, c_black, 0.58);
+
+    draw_set_font(global.font_small_n_white);
+    draw_set_halign(fa_left);
+    draw_set_valign(fa_top);
+
+    for (var i = 0; i < pcnt; i += 1)
+    {
+        if (peer_done[i])
+        {
+            continue;
+        }
+        var cx_grid = peer_rx[i];
+        var cy_grid = peer_ry[i];
+        var grp_idx;
+        var grp_cnt = 0;
+        for (var j = i; j < pcnt; j += 1)
+        {
+            if (!peer_done[j] && peer_rx[j] == cx_grid && peer_ry[j] == cy_grid)
+            {
+                grp_idx[grp_cnt] = j;
+                grp_cnt += 1;
+                peer_done[j] = true;
+            }
+        }
+
+        var is_explored = false;
+        var cell_spr = scrMinimapGetRoomSprite(cx_grid, cy_grid);
+        var has_facility = false;
+        for (var r = 0; r < grid_h; r += 1)
+        {
+            if (ds_grid_get(minimap, 0, r) == -1)
+            {
+                break;
+            }
+            if (ds_grid_get(minimap, 4, r) == getarea && ds_grid_get(minimap, 2, r) == cx_grid && ds_grid_get(minimap, 3, r) == cy_grid)
+            {
+                is_explored = true;
+                var gspr = ds_grid_get(minimap, 5, r);
+                if (gspr > 0)
+                {
+                    cell_spr = gspr;
+                }
+                var hb = (ds_grid_get(minimap, 6, r) == 1);
+                var hs = (ds_grid_get(minimap, 7, r) == 1);
+                var hp = (grid_w > 8 && ds_grid_get(minimap, 8, r) == 1);
+                has_facility = (hb || hs || hp);
+                break;
+            }
+        }
+
+        var has_local = (global.room_x == cx_grid && global.room_y == cy_grid);
+        var has_poi = false;
+        for (var pa = 0; pa < array_length_1d(points_of_interest_main); pa += 2)
+        {
+            if (points_of_interest_main[pa] == cx_grid && points_of_interest_main[pa + 1] == cy_grid)
+            {
+                has_poi = true;
+                break;
+            }
+        }
+        if (!has_poi)
+        {
+            for (var pb = 0; pb < array_length_1d(points_of_interest_side); pb += 2)
+            {
+                if (points_of_interest_side[pb] == cx_grid && points_of_interest_side[pb + 1] == cy_grid)
+                {
+                    has_poi = true;
+                    break;
+                }
+            }
+        }
+
+        var base_x = drax + (cx_grid * width);
+        var base_y = dray + (cy_grid * height);
+        var center_x = base_x - sprite_get_xoffset(cell_spr) + (0.5 * sprite_get_width(cell_spr));
+        var center_y = base_y - sprite_get_yoffset(cell_spr) + (0.5 * sprite_get_height(cell_spr));
+        var first_col = scrCoopMinimapGetPeerColor(peer_pid[grp_idx[0]], peer_cidx[grp_idx[0]]);
+
+        if (!is_explored)
+        {
+            draw_sprite_ext(cell_spr, 0, base_x, base_y, 0.95 * p_aniscal, 0.95 * p_aniscal, 0, merge_colour(area_colour, c_black, 0.55), 0.36);
+            var upulse = 0.24 + lengthdir_x(0.09, 0.26 * current_time);
+            draw_sprite_ext(cell_spr, 0, base_x, base_y, 0.88 * p_aniscal, 0.88 * p_aniscal, 0, merge_colour(area_colour, first_col, 0.45), upulse);
+        }
+        else if (!has_local)
+        {
+            draw_sprite_ext(cell_spr, 0, base_x, base_y, 0.96 * p_aniscal, 0.96 * p_aniscal, 0, first_col, 0.16 + lengthdir_x(0.09, 0.26 * current_time));
+        }
+
+        var center_busy = (has_local || has_facility);
+        for (var k = 0; k < grp_cnt; k += 1)
+        {
+            var idx = grp_idx[k];
+            var t_pid = peer_pid[idx];
+            var t_col = scrCoopMinimapGetPeerColor(t_pid, peer_cidx[idx]);
+            var t_dead = peer_dead[idx];
+            if (t_dead)
+            {
+                t_col = make_colour_rgb(255, 95, 95);
+            }
+
+            var ico_scale = 0.90;
+            var off_x = 0;
+            var off_y = 0;
+            if (!center_busy)
+            {
+                if (grp_cnt == 1)
+                {
+                    ico_scale = 0.90;
+                    if (has_poi)
+                    {
+                        off_x = -2;
+                        off_y = 1;
+                    }
+                }
+                else if (grp_cnt == 2)
+                {
+                    ico_scale = 0.72;
+                    off_x = (k == 0) ? (-0.21 * width) : (0.21 * width);
+                    off_y = 1;
+                }
+                else
+                {
+                    ico_scale = 0.66;
+                    if (k == 0) { off_x = -0.23 * width; off_y = 3; }
+                    else if (k == 1) { off_x = 0.23 * width; off_y = 3; }
+                    else { off_x = 0; off_y = -4; }
+                }
+            }
+            else
+            {
+                ico_scale = 0.72;
+                if (k == 0)
+                {
+                    off_x = -0.28 * width;
+                    off_y = 0.15 * height;
+                }
+                else if (k == 1)
+                {
+                    off_x = 0.28 * width;
+                    off_y = 0.15 * height;
+                }
+                else
+                {
+                    off_x = -0.28 * width;
+                    off_y = -0.20 * height;
+                }
+            }
+
+            var ix = round(center_x + off_x);
+            var iy = round(center_y + off_y);
+            var f_scale = ico_scale * p_aniscal;
+            var p_alpha = is_explored ? 0.96 : 0.85;
+
+            draw_sprite_ext(std_spr, 1, ix - 1, iy, f_scale, f_scale, 0, out_col, 0.88 * p_alpha);
+            draw_sprite_ext(std_spr, 1, ix + 1, iy, f_scale, f_scale, 0, out_col, 0.88 * p_alpha);
+            draw_sprite_ext(std_spr, 1, ix, iy - 1, f_scale, f_scale, 0, out_col, 0.88 * p_alpha);
+            draw_sprite_ext(std_spr, 1, ix, iy + 1, f_scale, f_scale, 0, out_col, 0.88 * p_alpha);
+            draw_sprite_ext(std_spr, 1, ix, iy, f_scale, f_scale, 0, t_col, p_alpha);
+
+            if (p_aniscal >= 0.75)
+            {
+                var plbl = "P" + string(t_pid);
+                var lx = (off_x > 2) ? (ix + 2) : (ix - 9);
+                var ly = iy - 10;
+                draw_set_alpha_optimalised(0.88 * p_alpha);
+                draw_set_kolor_optimalised(0);
+                draw_text_transformed(lx + 1, ly + 1, plbl, 0.65, 0.65, 0);
+                draw_text_transformed(lx - 1, ly, plbl, 0.65, 0.65, 0);
+                draw_set_alpha_optimalised(p_alpha);
+                draw_set_kolor_optimalised(t_col);
+                draw_text_transformed(lx, ly, plbl, 0.65, 0.65, 0);
+            }
+        }
+    }
+
+    draw_set_halign(fa_left);
+    draw_set_valign(fa_top);
+    draw_set_kolor_optimalised(16777215);
+    draw_set_alpha_optimalised(1);
+    return 1;
+}
+
 function scrCoopHudDraw()
 {
+    var dbg_on = (variable_global_exists("coop_debug_hotkeys") && global.coop_debug_hotkeys);
+    if ((dbg_on || debug_toast_timer > 0) && !instance_exists(objCoopMenu))
+    {
+        if (dbg_on && !scrCoopIsInTitleScreen())
+        {
+            var dbg_bar = scrCoopText("DBG热键 [F6上个Boss F7下个Boss | F9自杀 F10复活 F11重进 Shift+F11重置]", "DBG [F6:PrevBoss F7:NextBoss | F9:Kill F10:Heal F11:Reload S+F11:Reset]");
+            scrCoopDrawText(9, global.view_height - 18, dbg_bar, fa_left, make_colour_rgb(255, 210, 110), 0.65);
+        }
+        if (debug_toast_timer > 0 && string_length(debug_toast_msg) > 0)
+        {
+            var tcx = global.view_width * 0.5;
+            var tby = global.view_height - 40;
+            scrCoopDrawText(tcx, tby + 1, debug_toast_msg, fa_center, make_colour_rgb(135, 255, 195), 0.70);
+        }
+    }
     if (global.coop_mode == 0)
     {
         exit;
     }
     var my_rm = scrCoopGetActualRoom();
-    var gusc = global.guiScale;
-
-    if (!scrCoopIsInTitleScreen() && !scrCoopIsGameFrozenByPause() && my_rm >= 0)
-    {
-        with (obj_remote_wum)
-        {
-            var r_dead_hide = (DEAD == 1 || (remote_pid >= 1 && remote_pid <= 4 && objCoopManager.slot_dead[remote_pid]));
-            if (remote_active && remote_room == my_rm && !r_dead_hide)
-            {
-                var gx = gusc * (x - global.view0_left);
-                var gy = gusc * ((y - 32) - global.view0_top);
-                if (gx > -40 && gx < (global.view_width + 40) && gy > -20 && gy < (global.view_height + 20))
-                {
-                    var tag = string(remote_name);
-                    if (string_length(tag) <= 0)
-                    {
-                        tag = "Wum";
-                    }
-                    var tw = clamp(string_length(tag) * 7 + 12, 28, 130);
-                    var pcol = scrCoopGetColorValue(remote_color_idx);
-                    draw_set_alpha_optimalised(0.42);
-                    draw_set_kolor_optimalised(0);
-                    scrDrawRectangle(gx - (tw * 0.5), gy - 1, gx + (tw * 0.5), gy + 13, false);
-                    draw_set_alpha_optimalised(1);
-                    scrCoopDrawText(gx, gy, tag, fa_center, pcol, 0.68);
-                }
-            }
-        }
-    }
 
     if (instance_exists(objCoopMenu))
     {
@@ -1013,12 +1377,6 @@ function scrCoopHudDraw()
     }
 
     var rx2 = global.view_width - 5;
-    var extra_w = ((string_length(boss_tag) > 0) ? 48 : 0) + ((string_length(auth_tag) > 0) ? 28 : 0);
-    var rx1 = rx2 - (248 + extra_w);
-    draw_set_alpha_optimalised(0.45);
-    draw_set_kolor_optimalised(0);
-    scrDrawRectangle(rx1, 5, rx2, 21, false);
-    draw_set_alpha_optimalised(1);
     scrCoopDrawText(rx2 - 6, 7, hud_txt, fa_right, hud_col, 0.68);
 
     if (same_n > 0 && my_rm >= 0 && !scrCoopIsInTitleScreen() && !scrCoopIsLocalInActiveBossFight() && !scrCoopIsLocalBossPrereqMet(my_rm, 0))
@@ -1037,11 +1395,6 @@ function scrCoopHudDraw()
             var phase_msg = scrCoopText("队友正在进行 Boss 战（你尚未触发前置剧情）", "Teammate is in a Boss fight (Story prerequisite not met)");
             var pcx = global.view_width * 0.5;
             var pby = 26;
-            var phw = 156;
-            draw_set_alpha_optimalised(0.62);
-            draw_set_kolor_optimalised(0);
-            scrDrawRectangle(pcx - phw, pby - 2, pcx + phw, pby + 16, false);
-            draw_set_alpha_optimalised(1);
             scrCoopDrawText(pcx, pby + 1, phase_msg, fa_center, make_colour_rgb(255, 220, 115), 0.72);
         }
     }
