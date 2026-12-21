@@ -169,7 +169,13 @@ string[] checkCodes = {
     "gml_Object_objWorm1_Step_0",
     "gml_Object_objSpom_Step_0",
     "gml_Object_objVerminCreator_Alarm_0",
-    "gml_Object_objFnakRock_Alarm_0"
+    "gml_Object_objFnakRock_Alarm_0",
+    "gml_Object_objBankkrent_Step_0",
+    "gml_Object_objBankkrent_Alarm_11",
+    "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
+    "gml_Object_objBankkrentBossController_Step_0",
+    "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+    "gml_Object_objBankkrentDefinitiveController_Step_0"
 };
 
 string verifyDir = @"c:\Antigravity\Wuppo-CoopMod\decompiled\verified_phase4";
@@ -259,5 +265,29 @@ if (!gmlBoboDraw.Contains("scrCoopDrawRemoteCarriedItem") || !gmlMenuDraw.Contai
 if (!gmlCoopCombat.Contains("scrCoopWakeUpBankkrentPhase1") || !gmlCoopBossSync.Contains("scrCoopWakeUpBankkrentPhase1"))
     throw new Exception("Regression: missing scrCoopWakeUpBankkrentPhase1 & Hp existence guard!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang 4-point sync OK!");
+// Final Boss Bankkrent Phase 1 & Phase 2 4-point sync checks
+string gmlCoopBossReg = DecompileSingle("gml_GlobalScript_scrCoopBossRegistry");
+if (!gmlCoopBossReg.Contains("bkind = 12") || !gmlCoopBossReg.Contains("bkind = 13"))
+    throw new Exception("Regression: scrCoopBossRegistry missing bkind=12/13 registration for Bankkrent Phase 1/2!");
+
+if (!gmlCoopBossSync.Contains("scrCoopFinalizeBankkrentPhase1") || !gmlCoopBossSync.Contains("scrCoopFinalizeBankkrentPhase2") || !gmlCoopBossSync.Contains("scrCoopWakeUpBankkrentPhase2") || !gmlCoopBossSync.Contains("coop_remote_init_wake") || !gmlCoopBossSync.Contains("scrCoopSyncRemoteBankkrentBody"))
+    throw new Exception("Regression: scrCoopBossSync missing Bankkrent Phase 1/2 finalize, wake, re-entrancy guard, or body sync!");
+if (!gmlCoopDebug.Contains("scrCoopFinalizeBankkrentPhase1") || !gmlCoopDebug.Contains("scrCoopFinalizeBankkrentPhase2"))
+    throw new Exception("Regression: scrCoopDebug F3 missing scrCoopFinalizeBankkrentPhase1/2 unified handlers!");
+
+if (gmlCoopCombat.Contains("LightHP = max(1, round(LightHP *"))
+    throw new Exception("Regression: scrCoopApplyBossInitScaling must NOT multiply LightHP survival timer by co-op multiplier!");
+if (!gmlCoopCombat.Contains("HEAL_bonus_bar") || !gmlCoopCombat.Contains("state = 12"))
+    throw new Exception("Regression: scrCoopApplyRemoteEnemyDamage missing Bankkrent remote eye-hit heart threshold or state=12 stun trigger!");
+
+string gmlDayOne5EndStep = DecompileSingle("gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep");
+if (!gmlDayOne5EndStep.TrimStart().StartsWith("function ") || !gmlDayOne5EndStep.Contains("scrCoopShouldSuppressBankkrentP1Ai"))
+    throw new Exception("Regression: scrDayOne5_objBankkrentBossController_EndStep wrapper broken or missing P1 AI suppression!");
+
+string gmlBkDefP1Step = DecompileSingle("gml_Object_objBankkrentDefinitivePhase1Controller_Step_0");
+string gmlBkDefP2Step = DecompileSingle("gml_Object_objBankkrentDefinitiveController_Step_0");
+if (!gmlBkDefP1Step.Contains("scrCoopSyncRemoteBankkrentBody") || !gmlBkDefP2Step.Contains("scrCoopIsBankkrent2Puppet") || !gmlBkDefP2Step.Contains("coop_auth_light_hp") || !gmlBkDefP2Step.Contains("scrCoopSyncRemoteBankkrentBody"))
+    throw new Exception("Regression: Bankkrent Definitive Phase 1/2 Step_0 missing puppet authority gate or body sync!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 4-point sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

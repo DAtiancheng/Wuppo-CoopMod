@@ -1316,6 +1316,55 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if (DEAD >= TOTAL_FNAKKERS)\n{\n    instance_destroy();\n}",
         "if (DEAD >= TOTAL_FNAKKERS)\n{\n    scrCoopOnAllFnakkersMiniBossCleared();\n    instance_destroy();\n}"
     );
+
+    // --- Final Boss Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8) ---
+    group.QueueAppend("gml_Object_objBankkrent_Step_0", "\nscrCoopSyncRemoteBankkrentBody();\n");
+    group.QueuePrepend("gml_Object_objBankkrent_Alarm_11", "if (scrCoopShouldSuppressBankkrentBlink()) { alarmSet(11, 30); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
+        "if (irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = objBobo.id;",
+        "if (!scrCoopShouldSuppressBankkrentP1Ai() && irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = objBobo.id;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
+        "VAR2 += 1;\n                    scrBankkrentMove(MOV);",
+        "VAR2 += 1;\n                    scrBankkrentMove(MOV);\n                    scrCoopSendBossSnapshotNow(0, 0);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentBossController_Step_0",
+        "if (Warp == 1)\n{\n    with (objBankkrent)",
+        "if (Warp == 1 && scrCoopShouldSuppressBankkrentP1Ai())\n{\n    Warp = 0;\n}\nif (Warp == 1)\n{\n    with (objBankkrent)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+        "var thitable = global.DELTA != 0 && Hp[1] > 0;\nwith (objBankkrent)",
+        "scrCoopSyncRemoteBankkrentBody();\nvar thitable = global.DELTA != 0 && Hp[1] > 0;\nwith (objBankkrent)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (final_cutscene_buildup > 0)\n        {\n            final_cutscene_buildup -= global.DELTA;\n        }",
+        "if (final_cutscene_buildup > 0)\n        {\n            final_cutscene_buildup -= global.DELTA;\n            if (scrCoopIsBankkrent2Puppet() && final_cutscene_buildup < 2)\n            {\n                final_cutscene_buildup = 2;\n            }\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "phase_time += global.DELTA;\nswitch (phase)\n{\n    default:\n        if (phase_time >= 3600)\n        {\n            phase_time = 0;\n            phase += 1;\n            attacked_times = 0;\n        }\n        break;\n}",
+        "var _coop_bk2_pup = scrCoopIsBankkrent2Puppet();\nvar _coop_bk2_prev_st = state;\nif (!_coop_bk2_pup)\n{\n    phase_time += global.DELTA;\n    switch (phase)\n    {\n        default:\n            if (phase_time >= 3600)\n            {\n                phase_time = 0;\n                phase += 1;\n                attacked_times = 0;\n            }\n            break;\n    }\n}\nelse if (state == 0)\n{\n    state = -99;\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "LightHP -= global.DELTA;\nvar tprevLightHP = LightHP_percentage;\nLightHP_percentage = LightHP / LightHP_max;",
+        "if (_coop_bk2_pup)\n{\n    if (state == -99)\n    {\n        state = 0;\n    }\n    if (variable_instance_exists(id, \"coop_auth_light_hp\"))\n    {\n        LightHP = coop_auth_light_hp;\n    }\n}\nelse\n{\n    LightHP -= global.DELTA;\n    if (_coop_bk2_prev_st == 0 && state != 0)\n    {\n        scrCoopSendBossSnapshotNow(0, 0);\n    }\n}\nvar tprevLightHP = LightHP_percentage;\nLightHP_percentage = LightHP / max(1, LightHP_max);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "scrBossHPupdate();\nvar thitable = global.DELTA != 0;",
+        "scrBossHPupdate();\nscrCoopSyncRemoteBankkrentBody();\nvar thitable = global.DELTA != 0;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "Hp[1] = 1;\n                    with (objMinikrentBash)\n                    {\n                        instance_destroy();\n                    }\n                    with (parEnemyProjectile)\n                    {\n                        instance_destroy();\n                    }",
+        "Hp[1] = 1;\n                    with (objMinikrentBash)\n                    {\n                        instance_destroy();\n                    }\n                    with (parEnemyProjectile)\n                    {\n                        instance_destroy();\n                    }\n                    scrCoopSendBossSnapshotNow(1, 0);\n                    scrCoopSendBossHpSyncNow(id);"
+    );
 }
 
 // ============================================================================

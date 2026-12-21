@@ -109,7 +109,6 @@ function scrCoopIsRemoteDestroyableBossObj(arg0)
         case objSlabFnakkerBoss:
         case objAllFnakkersAreAMiniBossController:
         case objBramFight:
-        case objBankkrentBossController:
             return true;
         default:
             return false;
@@ -182,6 +181,27 @@ function scrCoopBossGetSyncKind(arg0)
 
             case objKnevis:
                 bkind = 11;
+                break;
+
+            case objBankkrentDefinitiveController:
+                if (variable_instance_exists(id, "ACTIVE") && ACTIVE && (!variable_instance_exists(id, "final_cutscene") || !final_cutscene))
+                {
+                    bkind = 12;
+                }
+                break;
+
+            case objBankkrentDefinitivePhase1Controller:
+                if (variable_instance_exists(id, "Hp") && Hp[1] > 0)
+                {
+                    bkind = 13;
+                }
+                break;
+
+            case objBankkrentBossController:
+                if (room == rm_39_402 && variable_instance_exists(id, "BOSS_FASE") && BOSS_FASE == 1 && variable_instance_exists(id, "Hitable") && Hitable && (!variable_instance_exists(id, "Crying") || !Crying) && !instance_exists(objBankkrentDefinitivePhase1Controller) && variable_instance_exists(id, "Hp") && Hp[1] > 0)
+                {
+                    bkind = 13;
+                }
                 break;
 
             default:
@@ -302,6 +322,21 @@ function scrCoopFindActiveSyncBoss()
     {
         var hf = instance_find(objHarft, 0);
         if (scrCoopBossGetSyncKind(hf) > 0) { return hf; }
+    }
+    if (instance_exists(objBankkrentDefinitiveController))
+    {
+        var bkd2 = instance_find(objBankkrentDefinitiveController, 0);
+        if (scrCoopBossGetSyncKind(bkd2) > 0) { return bkd2; }
+    }
+    if (instance_exists(objBankkrentDefinitivePhase1Controller))
+    {
+        var bkd1 = instance_find(objBankkrentDefinitivePhase1Controller, 0);
+        if (scrCoopBossGetSyncKind(bkd1) > 0) { return bkd1; }
+    }
+    if (room == rm_39_402 && instance_exists(objBankkrentBossController))
+    {
+        var bkc1 = instance_find(objBankkrentBossController, 0);
+        if (scrCoopBossGetSyncKind(bkc1) > 0) { return bkc1; }
     }
     return noone;
 }

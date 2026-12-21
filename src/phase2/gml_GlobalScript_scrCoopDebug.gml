@@ -826,48 +826,17 @@ function scrCoopExecuteLocalInstantKill()
     // 15. Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8)
     if (instance_exists(objBankkrentDefinitivePhase1Controller))
     {
-        with (objBankkrentDefinitivePhase1Controller)
-        {
-            Hp[1] = 0;
-            gotHit = true;
-        }
+        scrCoopFinalizeBankkrentPhase1();
         return "BankkrentPhase1(班克伦特P1)";
     }
     if (instance_exists(objBankkrentDefinitiveController))
     {
-        with (objBankkrentDefinitiveController)
-        {
-            INIT = false;
-            ACTIVE = true;
-            LightHP = 0;
-            final_cutscene_buildup = 0;
-        }
+        scrCoopFinalizeBankkrentPhase2();
         return "BankkrentPhase2(班克伦特P2)";
     }
     if (instance_exists(objBankkrentBossController))
     {
-        if (!variable_instance_exists(objBankkrentBossController, "Hp") || objBankkrentBossController.STAGE < 1)
-        {
-            scrCoopWakeUpBankkrentPhase1(1, 450);
-        }
-        if (instance_exists(objBankkrent))
-        {
-            with (objBankkrent)
-            {
-                alarm[1] = -1;
-                AniBlink = 0;
-            }
-        }
-        with (objBankkrentBossController)
-        {
-            Hp[1] = 0;
-            scrEnemyDie();
-            if (!Crying && BOSS_FASE == 1)
-            {
-                Hitable = true;
-                scrDayOne2_objBankkrentBossController_Step_3();
-            }
-        }
+        scrCoopFinalizeBankkrentPhase1();
         return "objBankkrentBossController";
     }
 
