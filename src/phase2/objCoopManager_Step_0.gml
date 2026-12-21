@@ -1,3 +1,11 @@
+if (scrCoopIsMenuHidingDialogue())
+{
+    dialogue_block_cd = 3;
+}
+else if (dialogue_block_cd > 0)
+{
+    dialogue_block_cd -= 1;
+}
 if (global.coop_suppress_pause > 0)
 {
     global.coop_suppress_pause -= 1;

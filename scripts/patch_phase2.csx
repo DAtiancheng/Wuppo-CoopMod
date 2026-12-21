@@ -272,6 +272,15 @@ void ApplyCoreHooks(CodeImportGroup group)
         "if (instance_exists(whostalking))",
         "if (whostalking >= 0 && instance_exists(whostalking))"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDialogueAll_Step_0",
+        "if (is_message())\n    {\n        if (pos < string_length(message_read()))",
+        "if (!scrCoopIsDialogueInputBlocked() && is_message())\n    {\n        if (pos < string_length(message_read()))"
+    );
+    group.QueuePrepend(
+        "gml_Object_objDialogueChoice_Step_0",
+        "if (scrCoopIsDialogueInputBlocked()) { selected = -1; exit; }\n"
+    );
 }
 
 // ============================================================================
@@ -332,6 +341,30 @@ void ApplyMenuAndHudHooks(CodeImportGroup group)
         "gml_GlobalScript_scrDrawGui",
         "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }",
         "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }\n    with (objCoopManager)\n    {\n        scrCoopHudDraw();\n    }\n    with (objCoopMenu)\n    {\n        scrCoopMenuDraw();\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawGui",
+        "if (obj_exists(132))\n    {\n        with (objDialogueSmall)\n        {\n            scrDialogueSmallDraw(xad, yad);\n        }\n    }",
+        "if (obj_exists(132) && !scrCoopIsMenuHidingDialogue())\n    {\n        with (objDialogueSmall)\n        {\n            scrDialogueSmallDraw(xad, yad);\n        }\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawGui",
+        "if (obj_exists(130))\n    {\n        with (objDialogueClose)\n        {\n            draw_sprite_ext(sprite_index, image_index, gusc * (xad + x), gusc * (yad + y), image_xscale, image_yscale, image_angle, image_blend, image_alpha);\n        }\n    }\n    if (obj_exists(129))\n    {\n        with (objDialogueChoice)\n        {\n            scrDialogueChoiceDraw(xad, yad);\n        }\n    }",
+        "if (!scrCoopIsMenuHidingDialogue())\n    {\n        if (obj_exists(130))\n        {\n            with (objDialogueClose)\n            {\n                draw_sprite_ext(sprite_index, image_index, gusc * (xad + x), gusc * (yad + y), image_xscale, image_yscale, image_angle, image_blend, image_alpha);\n            }\n        }\n        if (obj_exists(129))\n        {\n            with (objDialogueChoice)\n            {\n                scrDialogueChoiceDraw(xad, yad);\n            }\n        }\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawGui2",
+        "with (objDialogueAll)\n    {\n        scrDialogueAllDraw2(xad, yad, gusc2);\n    }",
+        "if (!scrCoopIsMenuHidingDialogue())\n    {\n        with (objDialogueAll)\n        {\n            scrDialogueAllDraw2(xad, yad, gusc2);\n        }\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrLightNshaderDrawLogosAndUTR",
+        "with (objDialogueAll)\n    {\n        scrDayOne_DialogueAll_DrawGuiEnd();\n    }",
+        "if (!scrCoopIsMenuHidingDialogue())\n    {\n        with (objDialogueAll)\n        {\n            scrDayOne_DialogueAll_DrawGuiEnd();\n        }\n    }"
     );
 
     // Local & Remote Bobo Avatar / Hat / Cosmetic Color Rendering

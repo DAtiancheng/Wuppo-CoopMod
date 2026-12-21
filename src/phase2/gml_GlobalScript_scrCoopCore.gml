@@ -494,6 +494,32 @@ function scrCoopIsGameFrozenByPause()
     return false;
 }
 
+function scrCoopIsMenuHidingDialogue()
+{
+    if (scrCoopIsInTitleScreen())
+    {
+        return false;
+    }
+    if (instance_exists(objPause) || instance_exists(objCoopMenu) || instance_exists(objPauseGameWindow) || instance_exists(objOptionsDE) || instance_exists(objOptionsDE_binding) || instance_exists(objINVoptions) || instance_exists(objProgressWindow))
+    {
+        return true;
+    }
+    return false;
+}
+
+function scrCoopIsDialogueInputBlocked()
+{
+    if (scrCoopIsMenuHidingDialogue())
+    {
+        return true;
+    }
+    if (instance_exists(objCoopManager) && objCoopManager.dialogue_block_cd > 0)
+    {
+        return true;
+    }
+    return false;
+}
+
 function scrCoopGetActualRoom()
 {
     if (scrCoopIsInTitleScreen())

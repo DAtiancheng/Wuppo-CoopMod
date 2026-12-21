@@ -972,76 +972,79 @@ function scrCoopWorldNametagsDraw()
     }
 }
 
+function scrCoopIsEscMapMenuOpen()
+{
+    return !scrCoopIsInTitleScreen() && instance_exists(objPause) && instance_exists(objPauseGameWindow) && !instance_exists(objCoopMenu);
+}
+
 function scrCoopHudDraw()
 {
     scrCoopDebugHudDraw();
-    if (global.coop_mode == 0)
+    if (global.coop_mode == 0 || instance_exists(objCoopMenu))
     {
         exit;
     }
     var my_rm = scrCoopGetActualRoom();
-
-    if (instance_exists(objCoopMenu))
-    {
-        exit;
-    }
-
-    var hud_txt = "";
-    var hud_col = make_colour_rgb(140, 255, 175);
-    var online_n = scrCoopOnlineCount();
     var same_n = scrCoopSameRoomCount();
 
-    var auth_tag = "";
-    if (same_n > 0 && !scrCoopIsInTitleScreen() && my_rm >= 0)
+    if (scrCoopIsEscMapMenuOpen())
     {
-        var am_hud_auth = scrCoopIsLocalInActiveBossFight() ? scrCoopAmIBossAuthority(my_rm) : scrCoopAmIRoomAuthority(my_rm);
-        if (am_hud_auth)
-        {
-            auth_tag = scrCoopText("·控怪", "/Auth");
-        }
-        else
-        {
-            auth_tag = scrCoopText("·同步", "/Sync");
-        }
-    }
+        var hud_txt = "";
+        var hud_col = make_colour_rgb(140, 255, 175);
+        var online_n = scrCoopOnlineCount();
 
-    var boss_tag = "";
-    if (instance_exists(objBossHP) && !scrCoopIsInTitleScreen())
-    {
-        var bmult = scrCoopGetBossHpMultiplier();
-        if (bmult > 1.01)
+        var auth_tag = "";
+        if (same_n > 0 && my_rm >= 0)
         {
-            boss_tag = scrCoopText(" · Boss:" + string_format(bmult, 1, 1) + "x", " | Boss:" + string_format(bmult, 1, 1) + "x");
-        }
-    }
-
-    if (global.coop_mode == 1)
-    {
-        hud_txt = scrCoopText("联机房主 :" + string(global.coop_host_port) + " · " + string(online_n) + "/4人 · 同房:" + string(same_n) + auth_tag + boss_tag, "Host :" + string(global.coop_host_port) + " | " + string(online_n) + "/4P | Here:" + string(same_n) + auth_tag + boss_tag);
-    }
-    else if (global.coop_mode == 2)
-    {
-        if (client_connecting)
-        {
-            hud_txt = scrCoopText("正在连接房主...", "Connecting...");
-            hud_col = make_colour_rgb(255, 230, 120);
-        }
-        else
-        {
-            var my_pg = 0;
-            if (global.coop_local_pid >= 2 && global.coop_local_pid <= 4)
+            var am_hud_auth = scrCoopIsLocalInActiveBossFight() ? scrCoopAmIBossAuthority(my_rm) : scrCoopAmIRoomAuthority(my_rm);
+            if (am_hud_auth)
             {
-                my_pg = slot_ping[global.coop_local_pid];
+                auth_tag = scrCoopText("·控怪", "/Auth");
             }
-            hud_txt = scrCoopText("P" + string(global.coop_local_pid) + " 在线 " + string(my_pg) + "ms · " + string(online_n) + "/4人 · 同房:" + string(same_n) + auth_tag + boss_tag, "P" + string(global.coop_local_pid) + " " + string(my_pg) + "ms | " + string(online_n) + "/4P | Here:" + string(same_n) + auth_tag + boss_tag);
-            hud_col = make_colour_rgb(125, 225, 255);
+            else
+            {
+                auth_tag = scrCoopText("·同步", "/Sync");
+            }
         }
+
+        var boss_tag = "";
+        if (instance_exists(objBossHP))
+        {
+            var bmult = scrCoopGetBossHpMultiplier();
+            if (bmult > 1.01)
+            {
+                boss_tag = scrCoopText(" · Boss:" + string_format(bmult, 1, 1) + "x", " | Boss:" + string_format(bmult, 1, 1) + "x");
+            }
+        }
+
+        if (global.coop_mode == 1)
+        {
+            hud_txt = scrCoopText("联机房主 :" + string(global.coop_host_port) + " · " + string(online_n) + "/4人 · 同房:" + string(same_n) + auth_tag + boss_tag, "Host :" + string(global.coop_host_port) + " | " + string(online_n) + "/4P | Here:" + string(same_n) + auth_tag + boss_tag);
+        }
+        else if (global.coop_mode == 2)
+        {
+            if (client_connecting)
+            {
+                hud_txt = scrCoopText("正在连接房主...", "Connecting...");
+                hud_col = make_colour_rgb(255, 230, 120);
+            }
+            else
+            {
+                var my_pg = 0;
+                if (global.coop_local_pid >= 2 && global.coop_local_pid <= 4)
+                {
+                    my_pg = slot_ping[global.coop_local_pid];
+                }
+                hud_txt = scrCoopText("P" + string(global.coop_local_pid) + " 在线 " + string(my_pg) + "ms · " + string(online_n) + "/4人 · 同房:" + string(same_n) + auth_tag + boss_tag, "P" + string(global.coop_local_pid) + " " + string(my_pg) + "ms | " + string(online_n) + "/4P | Here:" + string(same_n) + auth_tag + boss_tag);
+                hud_col = make_colour_rgb(125, 225, 255);
+            }
+        }
+
+        var rx2 = global.view_width - 5;
+        scrCoopDrawText(rx2 - 6, 7, hud_txt, fa_right, hud_col, 0.68);
     }
 
-    var rx2 = global.view_width - 5;
-    scrCoopDrawText(rx2 - 6, 7, hud_txt, fa_right, hud_col, 0.68);
-
-    if (same_n > 0 && my_rm >= 0 && !scrCoopIsInTitleScreen() && !scrCoopIsLocalInActiveBossFight() && !scrCoopIsLocalBossPrereqMet(my_rm, 0))
+    if (!scrCoopIsMenuHidingDialogue() && same_n > 0 && my_rm >= 0 && !scrCoopIsInTitleScreen() && !scrCoopIsLocalInActiveBossFight() && !scrCoopIsLocalBossPrereqMet(my_rm, 0))
     {
         var mate_fighting_boss = false;
         for (var bi = 1; bi <= 4; bi += 1)

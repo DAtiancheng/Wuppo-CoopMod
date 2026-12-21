@@ -66,6 +66,7 @@ diag_missing_bosshp_logged_rm = -99;
 debug_boss_warp_idx = -1;
 debug_toast_timer = 0;
 debug_toast_msg = "";
+dialogue_block_cd = 0;
 debug_pending_warp_rm = -1;
 debug_pending_warp_x = 0;
 debug_pending_warp_y = 0;

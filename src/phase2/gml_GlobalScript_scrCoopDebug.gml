@@ -15,7 +15,7 @@ function scrCoopDebugHudDraw()
     var dbg_on = (variable_global_exists("coop_debug_hotkeys") && global.coop_debug_hotkeys);
     if ((dbg_on || debug_toast_timer > 0) && !instance_exists(objCoopMenu))
     {
-        if (dbg_on && !scrCoopIsInTitleScreen())
+        if (dbg_on && scrCoopIsEscMapMenuOpen())
         {
             var dbg_bar = scrCoopText("DBG热键 [F3秒杀 | F6上个Boss F7下个Boss | F9自杀 F10复活 F11重进 Shift+F11重置]", "DBG [F3:InstaKill | F6:PrevBoss F7:NextBoss | F9:Kill F10:Heal F11:Reload S+F11:Reset]");
             scrCoopDrawText(9, global.view_height - 18, dbg_bar, fa_left, make_colour_rgb(255, 210, 110), 0.65);

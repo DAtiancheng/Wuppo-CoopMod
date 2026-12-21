@@ -55,6 +55,8 @@ string[] checkCodes = {
     "gml_GlobalScript_scrCoopBossDeathRevive",
     "gml_GlobalScript_scrCoopBossAdapters",
     "gml_GlobalScript_scrDrawGui",
+    "gml_GlobalScript_scrDrawGui2",
+    "gml_GlobalScript_scrLightNshaderDrawLogosAndUTR",
     "gml_GlobalScript_scrMinimapDrawArea",
     "gml_GlobalScript_scrBoboDraw",
     "gml_GlobalScript_scrEnemyGetHit",
@@ -72,6 +74,7 @@ string[] checkCodes = {
     "gml_GlobalScript_scrDialogueAllDraw2",
     "gml_Object_objDialogueAll_Alarm_2",
     "gml_Object_objDialogueAll_Step_0",
+    "gml_Object_objDialogueChoice_Step_0",
     "gml_Object_objTheLift_Step_0",
     "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
     "gml_GlobalScript_scrBoboDead",
@@ -304,5 +307,25 @@ if (!gmlDeathRevive.Contains("objBankkrentDefinitiveController") || !gmlDeathRev
 if (!gmlCoopCombat.Contains("_cur_dmg * (_target_max / _cur_max)"))
     throw new Exception("Regression: scrCoopApplyBossInitScaling missing pre-damaged wake HP preservation!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 full sync OK!");
+if (!gmlMenuDraw.Contains("scrCoopIsEscMapMenuOpen") || !gmlCoopDebug.Contains("scrCoopIsEscMapMenuOpen"))
+    throw new Exception("Regression: scrCoopMenuDraw / scrCoopDebug missing scrCoopIsEscMapMenuOpen gate!");
+
+string gmlMgrCreate0 = DecompileSingle("gml_Object_objCoopManager_Create_0");
+if (!gmlCoopCore.Contains("scrCoopIsMenuHidingDialogue") || !gmlCoopCore.Contains("scrCoopIsDialogueInputBlocked") || !gmlMgrCreate0.Contains("dialogue_block_cd") || !gmlMgrStep0.Contains("dialogue_block_cd"))
+    throw new Exception("Regression: missing scrCoopIsMenuHidingDialogue / scrCoopIsDialogueInputBlocked / dialogue_block_cd 3-frame lock!");
+
+string gmlDrawGui = DecompileSingle("gml_GlobalScript_scrDrawGui");
+string gmlDrawGui2 = DecompileSingle("gml_GlobalScript_scrDrawGui2");
+string gmlDrawLogosUtr = DecompileSingle("gml_GlobalScript_scrLightNshaderDrawLogosAndUTR");
+if (!gmlDrawGui.TrimStart().StartsWith("function ") || !gmlDrawGui2.TrimStart().StartsWith("function ") || !gmlDrawLogosUtr.TrimStart().StartsWith("function "))
+    throw new Exception("Regression: scrDrawGui / scrDrawGui2 / scrLightNshaderDrawLogosAndUTR function wrapper broken!");
+if (!gmlDrawGui.Contains("scrCoopIsMenuHidingDialogue") || !gmlDrawGui2.Contains("scrCoopIsMenuHidingDialogue") || !gmlDrawLogosUtr.Contains("scrCoopIsMenuHidingDialogue"))
+    throw new Exception("Regression: scrDrawGui / scrDrawGui2 / scrLightNshaderDrawLogosAndUTR missing scrCoopIsMenuHidingDialogue guard!");
+
+string gmlDiaChoiceStep = DecompileSingle("gml_Object_objDialogueChoice_Step_0");
+string gmlDiaAllStep = DecompileSingle("gml_Object_objDialogueAll_Step_0");
+if (!gmlDiaChoiceStep.Contains("scrCoopIsDialogueInputBlocked") || !gmlDiaAllStep.Contains("scrCoopIsDialogueInputBlocked"))
+    throw new Exception("Regression: objDialogueChoice_Step_0 / objDialogueAll_Step_0 missing scrCoopIsDialogueInputBlocked guard!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue menu isolation OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");
