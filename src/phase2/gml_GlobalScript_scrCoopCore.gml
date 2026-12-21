@@ -567,6 +567,7 @@ function scrCoopClearSlot(arg0)
         }
         slot_avatar[pid] = noone;
         slot_active[pid] = false;
+        slot_proto_ok[pid] = false;
         slot_name[pid] = "P" + string(pid);
         slot_color_idx[pid] = 0;
         slot_room[pid] = -1;
@@ -971,6 +972,7 @@ function scrCoopStartHost()
         scrCoopSwitchRoleLog(1, 1);
         host_room_enter_counter = 1;
         slot_active[1] = true;
+        slot_proto_ok[1] = true;
         slot_name[1] = global.coop_nickname;
         slot_color_idx[1] = global.coop_color_idx;
         slot_room[1] = -1;
@@ -1172,6 +1174,21 @@ function scrCoopStartJoin()
     }
 }
 
+function scrCoopProtocolVersion()
+{
+    return 2;
+}
+
+function scrCoopEncodeAngleS16(arg0)
+{
+    var a = arg0;
+    if (a > 1800 || a < -1800)
+    {
+        a = a - (floor((a + 180) / 360) * 360);
+    }
+    return clamp(round(a * 10), -32000, 32000);
+}
+
 function scrCoopSendClientHello()
 {
     with (objCoopManager)
@@ -1183,7 +1200,7 @@ function scrCoopSendClientHello()
         buffer_seek(tx_buf, buffer_seek_start, 0);
         buffer_write(tx_buf, buffer_u16, 22352);
         buffer_write(tx_buf, buffer_u8, 1);
-        buffer_write(tx_buf, buffer_u8, 1);
+        buffer_write(tx_buf, buffer_u8, scrCoopProtocolVersion());
         buffer_write(tx_buf, buffer_string, global.coop_nickname);
         buffer_write(tx_buf, buffer_u8, global.coop_color_idx);
         buffer_write(tx_buf, buffer_s16, scrCoopGetActualRoom());
@@ -1259,29 +1276,29 @@ function scrCoopWriteActorStatePayload(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
         buffer_write(b, buffer_s16, rm_val);
         buffer_write(b, buffer_f32, px);
         buffer_write(b, buffer_f32, py);
-        buffer_write(b, buffer_f32, wspeed);
-        buffer_write(b, buffer_f32, vsp);
+        buffer_write(b, buffer_s16, clamp(round(wspeed * 100), -32000, 32000));
+        buffer_write(b, buffer_s16, clamp(round(vsp * 100), -32000, 32000));
         buffer_write(b, buffer_s8, (dir < 0) ? -1 : 1);
-        buffer_write(b, buffer_f32, pd);
-        buffer_write(b, buffer_f32, move);
+        buffer_write(b, buffer_s16, scrCoopEncodeAngleS16(pd));
+        buffer_write(b, buffer_s16, clamp(round(move * 100), -32000, 32000));
         buffer_write(b, buffer_u8, flags);
         buffer_write(b, buffer_u16, clamp(round(body), 0, 65000));
         buffer_write(b, buffer_u16, clamp(round(face), 0, 65000));
         buffer_write(b, buffer_u32, round(base_col1));
-        buffer_write(b, buffer_f32, bod_fat);
-        buffer_write(b, buffer_f32, bod_h);
-        buffer_write(b, buffer_f32, bod_faceh);
-        buffer_write(b, buffer_f32, img[1]);
-        buffer_write(b, buffer_f32, img[2]);
-        buffer_write(b, buffer_f32, img[3]);
-        buffer_write(b, buffer_f32, img[4]);
-        buffer_write(b, buffer_f32, ang[1]);
-        buffer_write(b, buffer_f32, ang[2]);
-        buffer_write(b, buffer_f32, ang[4]);
-        buffer_write(b, buffer_f32, UD[0]);
-        buffer_write(b, buffer_f32, UD[1]);
-        buffer_write(b, buffer_f32, UD[2]);
-        buffer_write(b, buffer_f32, UD[4]);
+        buffer_write(b, buffer_s8, clamp(round(bod_fat), -120, 120));
+        buffer_write(b, buffer_s8, clamp(round(bod_h), -120, 120));
+        buffer_write(b, buffer_s8, clamp(round(bod_faceh), -120, 120));
+        buffer_write(b, buffer_u8, clamp(floor(max(0, img[1])), 0, 255));
+        buffer_write(b, buffer_u8, clamp(floor(max(0, img[2])), 0, 255));
+        buffer_write(b, buffer_u8, clamp(floor(max(0, img[3])), 0, 255));
+        buffer_write(b, buffer_u8, clamp(floor(max(0, img[4])), 0, 255));
+        buffer_write(b, buffer_s16, scrCoopEncodeAngleS16(ang[1]));
+        buffer_write(b, buffer_s16, scrCoopEncodeAngleS16(ang[2]));
+        buffer_write(b, buffer_s16, scrCoopEncodeAngleS16(ang[4]));
+        buffer_write(b, buffer_s16, clamp(round(UD[0] * 100), -32000, 32000));
+        buffer_write(b, buffer_s16, clamp(round(UD[1] * 100), -32000, 32000));
+        buffer_write(b, buffer_s16, clamp(round(UD[2] * 100), -32000, 32000));
+        buffer_write(b, buffer_s16, clamp(round(UD[4] * 100), -32000, 32000));
 
         var _send_item_col = curItemCol;
         if (is_local_actor && (curItem == 25 || curItem == 160))
@@ -1307,9 +1324,9 @@ function scrCoopWriteActorStatePayload(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
         buffer_write(b, buffer_s16, round(curItem));
         buffer_write(b, buffer_u32, round(_send_item_col));
         buffer_write(b, buffer_u16, clamp(round(curItemQ), 0, 65000));
-        buffer_write(b, buffer_f32, wepscale);
-        buffer_write(b, buffer_f32, wepup);
-        buffer_write(b, buffer_f32, TspecialAnimation);
+        buffer_write(b, buffer_s16, clamp(round(wepscale * 100), -32000, 32000));
+        buffer_write(b, buffer_s16, clamp(round(wepup * 100), -32000, 32000));
+        buffer_write(b, buffer_s16, clamp(round(TspecialAnimation * 10), -32000, 32000));
         buffer_write(b, buffer_u8, clamp(round(pup1_val), 0, 15) | phase_bits);
     }
     return 1;
@@ -1351,35 +1368,35 @@ function scrCoopWriteLocalBoboBlock(arg0)
         buffer_write(b, buffer_s16, cur_rm);
         buffer_write(b, buffer_f32, _fb_x);
         buffer_write(b, buffer_f32, _fb_y);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
         buffer_write(b, buffer_s8, 1);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
         buffer_write(b, buffer_u8, 0);
         buffer_write(b, buffer_u16, 7);
         buffer_write(b, buffer_u16, 176);
         buffer_write(b, buffer_u32, 16777215);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_s8, 0);
+        buffer_write(b, buffer_s8, 0);
+        buffer_write(b, buffer_s8, 0);
+        buffer_write(b, buffer_u8, 0);
+        buffer_write(b, buffer_u8, 0);
+        buffer_write(b, buffer_u8, 0);
+        buffer_write(b, buffer_u8, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
         buffer_write(b, buffer_s16, 0);
         buffer_write(b, buffer_u32, 16777215);
         buffer_write(b, buffer_u16, 1);
-        buffer_write(b, buffer_f32, 1);
-        buffer_write(b, buffer_f32, 0);
-        buffer_write(b, buffer_f32, 0);
+        buffer_write(b, buffer_s16, 100);
+        buffer_write(b, buffer_s16, 0);
+        buffer_write(b, buffer_s16, 0);
         buffer_write(b, buffer_u8, _phase_bits);
         return 0;
     }
@@ -1400,35 +1417,35 @@ function scrCoopReadToAvatar(arg0, arg1)
     var r_room = buffer_read(b, buffer_s16);
     var r_x = buffer_read(b, buffer_f32);
     var r_y = buffer_read(b, buffer_f32);
-    var r_wspeed = buffer_read(b, buffer_f32);
-    var r_vsp = buffer_read(b, buffer_f32);
+    var r_wspeed = buffer_read(b, buffer_s16) / 100;
+    var r_vsp = buffer_read(b, buffer_s16) / 100;
     var r_dir = buffer_read(b, buffer_s8);
-    var r_pd = buffer_read(b, buffer_f32);
-    var r_move = buffer_read(b, buffer_f32);
+    var r_pd = buffer_read(b, buffer_s16) / 10;
+    var r_move = buffer_read(b, buffer_s16) / 100;
     var r_flags = buffer_read(b, buffer_u8);
     var r_body = buffer_read(b, buffer_u16);
     var r_face = buffer_read(b, buffer_u16);
     var r_col1 = buffer_read(b, buffer_u32);
-    var r_bod_fat = buffer_read(b, buffer_f32);
-    var r_bod_h = buffer_read(b, buffer_f32);
-    var r_bod_faceh = buffer_read(b, buffer_f32);
-    var r_img1 = buffer_read(b, buffer_f32);
-    var r_img2 = buffer_read(b, buffer_f32);
-    var r_img3 = buffer_read(b, buffer_f32);
-    var r_img4 = buffer_read(b, buffer_f32);
-    var r_ang1 = buffer_read(b, buffer_f32);
-    var r_ang2 = buffer_read(b, buffer_f32);
-    var r_ang4 = buffer_read(b, buffer_f32);
-    var r_ud0 = buffer_read(b, buffer_f32);
-    var r_ud1 = buffer_read(b, buffer_f32);
-    var r_ud2 = buffer_read(b, buffer_f32);
-    var r_ud4 = buffer_read(b, buffer_f32);
+    var r_bod_fat = buffer_read(b, buffer_s8);
+    var r_bod_h = buffer_read(b, buffer_s8);
+    var r_bod_faceh = buffer_read(b, buffer_s8);
+    var r_img1 = buffer_read(b, buffer_u8);
+    var r_img2 = buffer_read(b, buffer_u8);
+    var r_img3 = buffer_read(b, buffer_u8);
+    var r_img4 = buffer_read(b, buffer_u8);
+    var r_ang1 = buffer_read(b, buffer_s16) / 10;
+    var r_ang2 = buffer_read(b, buffer_s16) / 10;
+    var r_ang4 = buffer_read(b, buffer_s16) / 10;
+    var r_ud0 = buffer_read(b, buffer_s16) / 100;
+    var r_ud1 = buffer_read(b, buffer_s16) / 100;
+    var r_ud2 = buffer_read(b, buffer_s16) / 100;
+    var r_ud4 = buffer_read(b, buffer_s16) / 100;
     var r_curItem = buffer_read(b, buffer_s16);
     var r_curItemCol = buffer_read(b, buffer_u32);
     var r_curItemQ = buffer_read(b, buffer_u16);
-    var r_wepscale = buffer_read(b, buffer_f32);
-    var r_wepup = buffer_read(b, buffer_f32);
-    var r_tspec = buffer_read(b, buffer_f32);
+    var r_wepscale = buffer_read(b, buffer_s16) / 100;
+    var r_wepup = buffer_read(b, buffer_s16) / 100;
+    var r_tspec = buffer_read(b, buffer_s16) / 10;
     var r_pup1 = buffer_read(b, buffer_u8);
 
     if (pid <= 0 || pid > 4 || pid == global.coop_local_pid)
@@ -1570,7 +1587,7 @@ function scrCoopBuildHostStatePacket(arg0)
     var active_cnt = 0;
     for (var p = 1; p <= 4; p += 1)
     {
-        if (slot_active[p] && (p == 1 || (slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
+        if (slot_active[p] && (p == 1 || (slot_proto_ok[p] && slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
         {
             active_cnt += 1;
         }
@@ -1587,7 +1604,7 @@ function scrCoopBuildHostStatePacket(arg0)
     buffer_write(tx_buf, buffer_u8, active_cnt);
     for (var p = 1; p <= 4; p += 1)
     {
-        if (slot_active[p] && (p == 1 || (slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
+        if (slot_active[p] && (p == 1 || (slot_proto_ok[p] && slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
         {
             buffer_write(tx_buf, buffer_u8, p);
             scrCoopWriteAvatarOrLocalBlock(tx_buf, p);
@@ -1612,7 +1629,7 @@ function scrCoopPushHostStateTcpNow(arg0)
         }
         for (var c = 2; c <= 4; c += 1)
         {
-            if (slot_active[c] && slot_tcp_sock[c] >= 0 && (target_pid <= 0 || target_pid == c))
+            if (slot_active[c] && slot_proto_ok[c] && slot_tcp_sock[c] >= 0 && (target_pid <= 0 || target_pid == c))
             {
                 network_send_packet(slot_tcp_sock[c], tx_buf, sz);
             }
@@ -1647,14 +1664,27 @@ function scrCoopSendStateTick()
         }
         else if (global.coop_mode == 1)
         {
-            var sz = scrCoopBuildHostStatePacket(2);
+            var has_verified_peer = false;
+            for (var vc = 2; vc <= 4; vc += 1)
+            {
+                if (slot_active[vc] && slot_proto_ok[vc])
+                {
+                    has_verified_peer = true;
+                    break;
+                }
+            }
+            if (!has_verified_peer)
+            {
+                exit;
+            }
+            var sz = scrCoopBuildHostStatePacket(1);
             if (sz <= 0)
             {
                 exit;
             }
             for (var c = 2; c <= 4; c += 1)
             {
-                if (slot_active[c])
+                if (slot_active[c] && slot_proto_ok[c])
                 {
                     if (udp_sock >= 0 && slot_udp_port[c] > 0 && string_length(slot_udp_ip[c]) > 0)
                     {
@@ -1701,6 +1731,7 @@ function scrCoopAsyncNetwork()
                 exit;
             }
             slot_active[free_pid] = true;
+            slot_proto_ok[free_pid] = false;
             slot_tcp_sock[free_pid] = sock;
             slot_name[free_pid] = "P" + string(free_pid);
             slot_color_idx[free_pid] = (free_pid - 1) mod 7;
@@ -1721,11 +1752,10 @@ function scrCoopAsyncNetwork()
             buffer_write(tx_buf, buffer_u8, free_pid);
             buffer_write(tx_buf, buffer_u32, slot_token[free_pid]);
             buffer_write(tx_buf, buffer_u8, global.coop_boss_scale_mode);
+            buffer_write(tx_buf, buffer_u8, scrCoopProtocolVersion());
             network_send_packet(sock, tx_buf, buffer_tell(tx_buf));
 
-            global.coop_status_msg = scrCoopText("玩家 P" + string(free_pid) + " 已连入 (" + string(scrCoopOnlineCount()) + "/4)", "Player P" + string(free_pid) + " joined (" + string(scrCoopOnlineCount()) + "/4)");
-            scrCoopBroadcastRoster();
-            scrCoopPushHostStateTcpNow(free_pid);
+            global.coop_status_msg = scrCoopText("玩家 P" + string(free_pid) + " 正在握手...", "Player P" + string(free_pid) + " handshaking...");
         }
         exit;
     }
@@ -1801,6 +1831,20 @@ function scrCoopAsyncNetwork()
             {
                 if (slot_active[i] && slot_tcp_sock[i] == n_id)
                 {
+                    if (pver != scrCoopProtocolVersion())
+                    {
+                        buffer_seek(tx_buf, buffer_seek_start, 0);
+                        buffer_write(tx_buf, buffer_u16, 22352);
+                        buffer_write(tx_buf, buffer_u8, 7);
+                        buffer_write(tx_buf, buffer_u8, 254);
+                        network_send_packet(n_id, tx_buf, buffer_tell(tx_buf));
+                        scrCoopLogLevel("[Host] Rejected client on P" + string(i) + " (" + cname + "): protocol v" + string(pver) + " != v" + string(scrCoopProtocolVersion()), 1);
+                        scrCoopClearSlot(i);
+                        global.coop_status_msg = scrCoopText("已拒绝旧版/不兼容客户端连接 (协议 v" + string(pver) + " != v" + string(scrCoopProtocolVersion()) + ")", "Rejected mismatched client (proto v" + string(pver) + " != v" + string(scrCoopProtocolVersion()) + ")");
+                        scrCoopBroadcastRoster();
+                        break;
+                    }
+                    slot_proto_ok[i] = true;
                     if (string_length(cname) > 0)
                     {
                         slot_name[i] = string_copy(cname, 1, 14);
@@ -1808,7 +1852,7 @@ function scrCoopAsyncNetwork()
                     slot_color_idx[i] = ccol;
                     scrCoopHostUpdateSlotRoom(i, crm);
                     global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
-                    scrCoopLogLevel("[Host] Client P" + string(i) + " (" + slot_name[i] + ") joined on rm=" + string(crm), 1);
+                    scrCoopLogLevel("[Host] Client P" + string(i) + " (" + slot_name[i] + ") joined on rm=" + string(crm) + " proto=v" + string(pver), 1);
                     scrCoopBroadcastRoster();
                     scrCoopPushHostStateTcpNow(0);
                     if (crm >= 0 && crm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(crm))
@@ -1824,6 +1868,12 @@ function scrCoopAsyncNetwork()
             var my_pid = buffer_read(buf, buffer_u8);
             var my_tok = buffer_read(buf, buffer_u32);
             var host_bscale = buffer_read(buf, buffer_u8);
+            var host_pver = (bsize >= 10) ? buffer_read(buf, buffer_u8) : 1;
+            if (host_pver != scrCoopProtocolVersion())
+            {
+                scrCoopDisconnect(scrCoopText("联机协议版本不匹配 (房主 v" + string(host_pver) + " / 本地 v" + string(scrCoopProtocolVersion()) + ")，请双方更新至同一版 MOD!", "Protocol mismatch (Host v" + string(host_pver) + " / Local v" + string(scrCoopProtocolVersion()) + ")! Update MOD on both sides."));
+                exit;
+            }
             client_connecting = false;
             client_tcp_connected = true;
             client_udp_ready = false;
@@ -1963,6 +2013,10 @@ function scrCoopAsyncNetwork()
                 {
                     scrCoopDisconnect(scrCoopText("房间已满 (最多 4 人)!", "Room is full (Max 4)!"));
                 }
+                else if (who == 254)
+                {
+                    scrCoopDisconnect(scrCoopText("联机协议版本不匹配，请与房主更新至同一版 MOD!", "Protocol version mismatch! Please update MOD to match Host."));
+                }
                 else
                 {
                     scrCoopDisconnect(scrCoopText("房主已关闭房间", "Host closed the room"));
@@ -1983,10 +2037,14 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 10 && global.coop_mode == 1)
         {
+            if (bsize != 76)
+            {
+                exit;
+            }
             var pid = buffer_read(buf, buffer_u8);
             var tok = buffer_read(buf, buffer_u32);
             var seq = buffer_read(buf, buffer_u32);
-            if (pid >= 2 && pid <= 4 && slot_active[pid] && slot_token[pid] == tok)
+            if (pid >= 2 && pid <= 4 && slot_active[pid] && slot_proto_ok[pid] && slot_token[pid] == tok)
             {
                 if (n_id == udp_sock)
                 {
@@ -2018,8 +2076,16 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 11 && global.coop_mode == 2)
         {
+            if (bsize < 8)
+            {
+                exit;
+            }
             var seq = buffer_read(buf, buffer_u32);
             var cnt = buffer_read(buf, buffer_u8);
+            if (cnt < 1 || cnt > 4 || bsize != (8 + (cnt * 65)))
+            {
+                exit;
+            }
             if (n_id == udp_sock)
             {
                 client_udp_ready = true;

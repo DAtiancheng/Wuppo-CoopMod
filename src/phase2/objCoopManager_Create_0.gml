@@ -73,6 +73,7 @@ debug_pending_warp_y = 0;
 for (var i = 1; i <= 4; i += 1)
 {
     slot_active[i] = false;
+    slot_proto_ok[i] = false;
     slot_tcp_sock[i] = -1;
     slot_avatar[i] = noone;
     slot_name[i] = "P" + string(i);

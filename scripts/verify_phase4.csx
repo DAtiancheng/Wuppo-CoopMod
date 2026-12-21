@@ -190,6 +190,8 @@ if (!gmlCoopCore.Contains("slot_udp_verified") || !gmlCoopCore.Contains("scrCoop
     throw new Exception("Regression: scrCoopCore missing bidirectional UDP verification or host_last_seq reset!");
 if (!gmlCoopCore.Contains("scrCoopWriteActorStatePayload") || !gmlCoopCore.Contains("scrCoopBuildHostStatePacket") || !gmlCoopCore.Contains("scrCoopLogLevel"))
     throw new Exception("Regression: scrCoopCore missing deduplicated serializer/pkt11 builder or tiered logging!");
+if (!gmlCoopCore.Contains("scrCoopProtocolVersion") || !gmlCoopCore.Contains("scrCoopEncodeAngleS16") || !gmlCoopCore.Contains("slot_proto_ok") || !gmlCoopCore.Contains("bsize != 76"))
+    throw new Exception("Regression: scrCoopCore missing protocol v2 handshake check or 64-byte quantized pkt=10/11 frame guard!");
 
 string gmlCoopDebug = DecompileSingle("gml_GlobalScript_scrCoopDebug");
 if (!gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = 0") && !gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = false"))
