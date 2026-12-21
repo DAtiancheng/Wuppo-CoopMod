@@ -252,5 +252,12 @@ if (!gmlGotTalkMouth.TrimStart().StartsWith("function ") || !gmlTalkMouth.TrimSt
 if (!gmlCancelDia.Contains("alarm[2] = -1") || !gmlGotTalkMouth.Contains("whostalking >= 0") || !gmlTalkMouth.Contains("whostalking >= 0") || !gmlDiaAlarm2.Contains("whostalking < 0"))
     throw new Exception("Regression: missing whostalking >= 0 / alarm[2] = -1 dialogue cancel crash protection!");
 
+string gmlBoboDraw = DecompileSingle("gml_GlobalScript_scrBoboDraw");
+string gmlMenuDraw = DecompileSingle("gml_GlobalScript_scrCoopMenuDraw");
+if (!gmlBoboDraw.Contains("scrCoopDrawRemoteCarriedItem") || !gmlMenuDraw.Contains("scrCoopDrawRemoteCarriedItem"))
+    throw new Exception("Regression: missing scrCoopDrawRemoteCarriedItem for remote Bliek/MiniFnak/KnevisHat rendering!");
+if (!gmlCoopCombat.Contains("scrCoopWakeUpBankkrentPhase1") || !gmlCoopBossSync.Contains("scrCoopWakeUpBankkrentPhase1"))
+    throw new Exception("Regression: missing scrCoopWakeUpBankkrentPhase1 & Hp existence guard!");
+
 Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang 4-point sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

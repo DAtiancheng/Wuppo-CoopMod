@@ -842,6 +842,14 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         return 0;
     }
+    if (best_inst.object_index == objBankkrentBossController && (!variable_instance_exists(best_inst, "Hp") || best_inst.STAGE < 1) && post_hp2 > 0)
+    {
+        scrCoopWakeUpBankkrentPhase1(max(1, post_hp1 + dmg_val), post_hp2);
+    }
+    if (!variable_instance_exists(best_inst, "Hp"))
+    {
+        return 0;
+    }
     dummy.coop_is_remote = true;
     dummy.coop_is_dummy = true;
     dummy.x = hx;
@@ -1188,6 +1196,14 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
     {
         scrCoopWakeUpMurkBoss(auth_hp1, auth_hp2);
     }
+    else if (b_obj == objBankkrentBossController && instance_exists(objBankkrentBossController) && auth_hp1 > 0)
+    {
+        var _bkc_chk = instance_find(objBankkrentBossController, 0);
+        if (!variable_instance_exists(_bkc_chk, "Hp") || _bkc_chk.STAGE < 1)
+        {
+            scrCoopWakeUpBankkrentPhase1(auth_hp1, auth_hp2);
+        }
+    }
 
     with (b_obj)
     {
@@ -1234,7 +1250,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                             scrBKhpDown();
                         }
                     }
-                    else if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objSlabFnakkerBoss && object_index != objAllFnakkersAreAMiniBossController && object_index != objVerminCreator)
+                    else if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController && object_index != objSlabFnakkerBoss && object_index != objAllFnakkersAreAMiniBossController && object_index != objVerminCreator)
                     {
                         global.coop_applying_remote_dmg = true;
                         scrEnemyDie();

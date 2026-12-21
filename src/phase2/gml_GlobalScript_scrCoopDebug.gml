@@ -846,10 +846,27 @@ function scrCoopExecuteLocalInstantKill()
     }
     if (instance_exists(objBankkrentBossController))
     {
+        if (!variable_instance_exists(objBankkrentBossController, "Hp") || objBankkrentBossController.STAGE < 1)
+        {
+            scrCoopWakeUpBankkrentPhase1(1, 450);
+        }
+        if (instance_exists(objBankkrent))
+        {
+            with (objBankkrent)
+            {
+                alarm[1] = -1;
+                AniBlink = 0;
+            }
+        }
         with (objBankkrentBossController)
         {
             Hp[1] = 0;
             scrEnemyDie();
+            if (!Crying && BOSS_FASE == 1)
+            {
+                Hitable = true;
+                scrDayOne2_objBankkrentBossController_Step_3();
+            }
         }
         return "objBankkrentBossController";
     }

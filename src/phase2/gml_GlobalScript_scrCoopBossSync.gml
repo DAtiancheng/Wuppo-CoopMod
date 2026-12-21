@@ -79,6 +79,14 @@ function scrCoopPushFullRoomStateNow()
             }
             scrCoopSendBossHpSyncNow(_afc_push);
         }
+        else if (instance_exists(objBankkrentBossController))
+        {
+            var _bkc_push = instance_find(objBankkrentBossController, 0);
+            if (_bkc_push.Hitable && variable_instance_exists(_bkc_push, "Hp") && _bkc_push.Hp[1] > 0)
+            {
+                scrCoopSendBossHpSyncNow(_bkc_push);
+            }
+        }
     }
     if (scrCoopAmIRoomAuthority(my_rm))
     {
@@ -1801,6 +1809,72 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
     }
     return 1;
 }
+function scrCoopWakeUpBankkrentPhase1(arg0, arg1)
+{
+    var want_hp1 = arg0;
+    var want_hp2 = arg1;
+    if (!instance_exists(objBankkrentBossController))
+    {
+        return 0;
+    }
+    scrCancelAllDialoguesAndChoices();
+    if (!instance_exists(objInventory) && instance_exists(parMenu))
+    {
+        with (parMenu) { instance_destroy(); }
+    }
+    if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+    {
+        objBobo.PARALYZED = 0;
+    }
+    if (instance_exists(objBankkrent))
+    {
+        with (objBankkrent)
+        {
+            alarm[1] = -1;
+            LookTarget = instance_exists(objBobo) ? objBobo.id : -1;
+        }
+    }
+    var _bkc = instance_find(objBankkrentBossController, 0);
+    var _had_bhp = instance_exists(objBossHP);
+    with (_bkc)
+    {
+        if (!variable_instance_exists(id, "Hp"))
+        {
+            scrEnemyHP();
+        }
+        if (STAGE < 1)
+        {
+            Hitable = true;
+            STAGE = 1;
+            Walls = true;
+            WallStrategy = 0;
+            WallAmmo = 20;
+            ShootAmmo = 10;
+            alarm[11] = -1;
+            if (CheckAlarm(3) <= 0)
+            {
+                alarmSet(3, 350);
+            }
+            if (!instance_exists(objDSBliekenJumpin))
+            {
+                instance_create(x, y, objDSBliekenJumpin);
+            }
+            if (instance_exists(objBliek1))
+            {
+                with (objBliek1) { face_img = choose(4, 5); }
+            }
+        }
+    }
+    if (!_had_bhp)
+    {
+        scrMusicEvent(849);
+    }
+    var _final_hp2 = (want_hp2 > 0) ? want_hp2 : _bkc.Hp[2];
+    var _final_hp1 = clamp(want_hp1, 1, max(1, _final_hp2));
+    scrCoopEnsureBossHPForInstance(_bkc, _final_hp1, _final_hp2, "wake_bankkrent_p1");
+    return 1;
+}
+
 function scrCoopOnLocalBossTriggered()
 {
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsWipeFrozen())
@@ -1835,7 +1909,7 @@ function scrCoopOnLocalBossTriggered()
         return _mk_ret;
     }
     var bkind = scrCoopBossGetSyncKind(id);
-    if (bkind <= 0 && object_index != objAllFnakkersAreAMiniBossController)
+    if (bkind <= 0 && object_index != objAllFnakkersAreAMiniBossController && object_index != objBankkrentBossController && object_index != objBankkrentDefinitivePhase1Controller)
     {
         scrCoopLog("[BOSS_TRIGGER] Local non-puppet Boss initialized objBossHP: " + scrCoopDescribeObject(object_index) + " (hp synced via pkt 22/21/39)");
         return 0;
@@ -1939,12 +2013,49 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController)
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController && b_obj != objBankkrentBossController && b_obj != objBankkrentDefinitivePhase1Controller)
     {
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
     scrCoopLog("[BOSS_TRIGGER] Received pkt=35 BossTrigger from P" + string(s_pid) + " b_obj=" + scrCoopDescribeObject(b_obj) + " hp=" + string(rhp1) + "/" + string(rhp2));
+
+    if (b_obj == objBankkrentBossController)
+    {
+        if (rhp1 > 0 && instance_exists(objBankkrentBossController))
+        {
+            scrCoopWakeUpBankkrentPhase1(rhp1, rhp2);
+        }
+        return 1;
+    }
+    if (b_obj == objBankkrentDefinitivePhase1Controller)
+    {
+        if (rhp1 > 0)
+        {
+            scrCancelAllDialoguesAndChoices();
+            if (instance_exists(objBankkrent))
+            {
+                with (objBankkrent) { alarm[1] = -1; }
+            }
+            if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+            {
+                objBobo.PARALYZED = 0;
+            }
+            if (!instance_exists(objBankkrentDefinitivePhase1Controller))
+            {
+                global.coop_force_spawning_boss = true;
+                instance_create(rx, ry, objBankkrentDefinitivePhase1Controller);
+                global.coop_force_spawning_boss = false;
+            }
+            if (instance_exists(objBankkrentDefinitivePhase1Controller))
+            {
+                var _bkp1_inst = instance_find(objBankkrentDefinitivePhase1Controller, 0);
+                var _bkp1_hp2 = (rhp2 > 0) ? rhp2 : _bkp1_inst.Hp[2];
+                scrCoopEnsureBossHPForInstance(_bkp1_inst, clamp(rhp1, 1, max(1, _bkp1_hp2)), _bkp1_hp2, "pkt35_bankkrent_def_p1");
+            }
+        }
+        return 1;
+    }
 
     if (b_obj == objAllFnakkersAreAMiniBossController)
     {
@@ -2535,6 +2646,33 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
             {
                 alarmSet(0, 1);
                 alarmSet(1, 35);
+            }
+        }
+    }
+    else if (b_obj == objBankkrentBossController)
+    {
+        if (instance_exists(objBankkrentBossController))
+        {
+            if (!variable_instance_exists(objBankkrentBossController, "Hp") || objBankkrentBossController.STAGE < 1)
+            {
+                scrCoopWakeUpBankkrentPhase1(1, 450);
+            }
+            if (instance_exists(objBankkrent))
+            {
+                with (objBankkrent)
+                {
+                    alarm[1] = -1;
+                    AniBlink = 0;
+                }
+            }
+            with (objBankkrentBossController)
+            {
+                Hp[1] = 0;
+                if (!Crying && BOSS_FASE == 1)
+                {
+                    Hitable = true;
+                    scrDayOne2_objBankkrentBossController_Step_3();
+                }
             }
         }
     }

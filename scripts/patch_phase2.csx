@@ -355,6 +355,18 @@ void ApplyMenuAndHudHooks(CodeImportGroup group)
 
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBoboDraw",
+        "case 65:\n            if (wepAdObj != -1)\n            {\n                if (instance_exists(wepAdObj))\n                {\n                    ipox = scrGetItemPosition(10, 0, arg[0], arg[1]);\n                    with (wepAdObj)\n                    {\n                        scrMiniFnakDraw(1, ipox[0], ipox[1]);\n                    }\n                }\n            }\n            break;\n        case 75:\n        case 76:\n            if (wepAdObj != -1)\n            {\n                if (instance_exists(wepAdObj))\n                {\n                    with (wepAdObj)\n                    {\n                        scrBliekCarryDraw(drawX, drawY);\n                    }\n                }\n            }\n            break;",
+        "case 65:\n            if (wepAdObj != -1 && instance_exists(wepAdObj))\n            {\n                ipox = scrGetItemPosition(10, 0, arg[0], arg[1]);\n                with (wepAdObj)\n                {\n                    scrMiniFnakDraw(1, ipox[0], ipox[1]);\n                }\n            }\n            else if (object_index == obj_remote_wum)\n            {\n                ipox = scrGetItemPosition(10, 0, arg[0], arg[1]);\n                scrCoopDrawRemoteCarriedItem(65, ipox[0], ipox[1], Ang124);\n            }\n            break;\n        case 75:\n        case 76:\n            if (wepAdObj != -1 && instance_exists(wepAdObj))\n            {\n                with (wepAdObj)\n                {\n                    scrBliekCarryDraw(drawX, drawY);\n                }\n            }\n            else if (object_index == obj_remote_wum)\n            {\n                scrCoopDrawRemoteCarriedItem(curItem, drawX, drawY, Ang124);\n            }\n            break;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
+        "case 118:\n            if (wepAdObj != -1)\n            {\n                if (instance_exists(wepAdObj))\n                {\n                    ipox = scrGetItemPosition(8, 2, arg[0], arg[1]);\n                    wepAdObj.x = ipox[0];\n                    wepAdObj.y = ipox[1];\n                    draw_sprite_ext(sprBoboKnevisHat, wepAdObj.img, ipox[0], ipox[1], dir, 1, Ang124, c_white, 1);\n                }\n            }\n            break;",
+        "case 118:\n            if (wepAdObj != -1 && instance_exists(wepAdObj))\n            {\n                ipox = scrGetItemPosition(8, 2, arg[0], arg[1]);\n                wepAdObj.x = ipox[0];\n                wepAdObj.y = ipox[1];\n                draw_sprite_ext(sprBoboKnevisHat, wepAdObj.img, ipox[0], ipox[1], dir, 1, Ang124, c_white, 1);\n            }\n            else if (object_index == obj_remote_wum)\n            {\n                ipox = scrGetItemPosition(8, 2, arg[0], arg[1]);\n                scrCoopDrawRemoteCarriedItem(118, ipox[0], ipox[1], Ang124);\n            }\n            break;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBoboDraw",
         "var ttecelr = global.denksnavelcolor;",
         "var ttecelr = (object_index == obj_remote_wum) ? ((curItemCol > 0 && curItemCol != 16777215) ? curItemCol : 255) : global.denksnavelcolor;"
     );

@@ -1061,3 +1061,58 @@ function scrCoopHudDraw()
         }
     }
 }
+
+function scrCoopDrawRemoteCarriedItem(arg0, arg1, arg2, arg3)
+{
+    var item_id = arg0;
+    var dx = arg1;
+    var dy = arg2;
+    var base_ang = arg3;
+
+    if (item_id == 75 || item_id == 76)
+    {
+        var b_ang = base_ang + lengthdir_x(-5, pd) + (wspeed * 3);
+        var h1 = 13 - (variable_instance_exists(id, "duck") ? duck : 0);
+        var boby = UD[0] + UD[1] + (UD[2] * 1.5) + lengthdir_y(0.5, pd) + wepup;
+        var bx = dx + lengthdir_x(h1, b_ang + 90);
+        var by = dy + boby + lengthdir_y(h1, b_ang + 90) + lengthdir_y(1, pd);
+        var bimg = floor(current_time / 166) mod 4;
+        draw_sprite_ext(1322, bimg, bx, by, dir, 1, b_ang, c_white, image_alpha);
+        draw_sprite_ext(sprBliekFace, 0, bx, by, dir, 1, b_ang, c_white, image_alpha);
+        var ldx1 = lengthdir_x(8, b_ang + 90);
+        var ldy1 = lengthdir_y(8, b_ang + 90);
+        var pd1 = lengthdir_x(-20, pd) + 90 + b_ang;
+        var ldx2 = ldx1 + lengthdir_x(8, pd1);
+        var ldy2 = ldy1 + lengthdir_y(8, pd1);
+        draw_sprite_ext(sprBliekArm1, 0, bx + ldx1, by + ldy1, 1, 1, pd1, c_white, image_alpha);
+        draw_sprite_ext(sprBliekArm2, 0, bx + ldx2, by + ldy2, 1, 1, pd, c_white, image_alpha);
+        return 1;
+    }
+    if (item_id == 65)
+    {
+        var mf_ang = base_ang + lengthdir_x(-5, pd) + (wspeed * 3);
+        var mf_dir = (pd >= 90 && pd < 270) ? -1 : 1;
+        var mf_img = floor(current_time / 166) mod 4;
+        var mflax = dx + lengthdir_x(8, mf_ang) + lengthdir_x(3, mf_ang + 90);
+        var mflay = dy + lengthdir_y(8, mf_ang) + lengthdir_y(3, mf_ang + 90);
+        var mfrax = dx + lengthdir_x(-7, mf_ang) + lengthdir_x(3, mf_ang + 90);
+        var mfray = dy + lengthdir_y(-7, mf_ang) + lengthdir_y(3, mf_ang + 90);
+        var mfhx = dx + lengthdir_x(7, mf_ang + 90) + lengthdir_x(0.5, pd);
+        var mfhy = dy + lengthdir_y(7, mf_ang + 90) + lengthdir_y(0.5, pd);
+        var mfmx = dx + lengthdir_x(3, mf_ang + 90) + lengthdir_x(1, pd);
+        var mfmy = dy + lengthdir_y(3, mf_ang + 90) + lengthdir_y(1, pd);
+        var mf_col = variable_global_exists("minifnakcolor") ? global.minifnakcolor : c_white;
+        draw_sprite_ext(sprMiniFnakArm, 0, mflax, mflay, 1, 1, mf_ang, c_white, image_alpha);
+        draw_sprite_ext(sprMiniFnakArm, 0, mfrax, mfray, -1, 1, mf_ang, c_white, image_alpha);
+        draw_sprite_ext(41, mf_img, dx, dy, mf_dir, 1, mf_ang, mf_col, image_alpha);
+        draw_sprite_ext(sprFnakFace, 0, mfmx, mfmy, mf_dir, 1, mf_ang, c_white, image_alpha);
+        draw_sprite_ext(39, mf_img, mfhx, mfhy, mf_dir, 1, mf_ang, c_white, image_alpha);
+        return 1;
+    }
+    if (item_id == 118)
+    {
+        draw_sprite_ext(sprBoboKnevisHat, 0, dx, dy, dir, 1, base_ang, c_white, image_alpha);
+        return 1;
+    }
+    return 0;
+}
