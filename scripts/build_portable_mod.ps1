@@ -1,6 +1,8 @@
 ﻿param(
     [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo",
-    [switch]$RebuildGml
+    [switch]$RebuildGml,
+    [switch]$UseCache,
+    [switch]$EnableDebugHotkeys
 )
 
 $ErrorActionPreference = "Stop"
@@ -8,6 +10,7 @@ $ModRoot      = "c:\Antigravity\Wuppo-CoopMod"
 $VanillaWin   = Join-Path $ModRoot "backup\data.win.vanilla"
 $VanillaShaF  = Join-Path $ModRoot "backup\data.win.sha256"
 $LauncherSrc  = Join-Path $ModRoot "src\launcher"
+$Phase2SrcDir = Join-Path $ModRoot "src\phase2"
 $BuildDir     = Join-Path $ModRoot "build"
 $ReleaseRoot  = Join-Path $ModRoot "release"
 $PkgName      = "Wuppo联机MOD_免安装绿色版"
@@ -36,23 +39,40 @@ New-Item -ItemType Directory -Path $ReleaseRoot -Force | Out-Null
 if (Test-Path $PkgDir) { Remove-Item -Path $PkgDir -Recurse -Force }
 New-Item -ItemType Directory -Path $PkgDir -Force | Out-Null
 
-# 1. 确定联机版 data.win 来源（若游戏目录当前被还原成了原版或显式传了 -RebuildGml，则自动编译一份到 build\patched_data.win）
-$PatchedWin = Join-Path $GameDir "data.win"
-$NeedBuildGml = $RebuildGml.IsPresent
-if (-not (Test-Path $PatchedWin)) {
-    $NeedBuildGml = $true
-} else {
-    $CurGameSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
-    if ($CurGameSha -eq $ExpectedVanillaSha) {
-        $NeedBuildGml = $true
+# 1. 从 src/phase2 编译最新联机版 data.win 到 build\patched_data.win
+#    绝不依赖或复用游戏安装目录中的旧 data.win；默认每次重新编译，传 -UseCache 时校验全量源码联合 SHA256
+$PatchedWin   = Join-Path $BuildDir "patched_data.win"
+$CacheMeta    = Join-Path $BuildDir "patched_data.cache"
+$PatchCsx     = Join-Path $ModRoot "scripts\patch_phase2.csx"
+$DebugFlagStr = if ($EnableDebugHotkeys.IsPresent) { "1" } else { "0" }
+$env:WUPPO_COOP_DEBUG_HOTKEYS = $DebugFlagStr
+
+$SrcManifestLines = New-Object System.Collections.Generic.List[string]
+$SrcManifestLines.Add("VANILLA:" + $ExpectedVanillaSha)
+$SrcManifestLines.Add("DEBUG_HOTKEYS:" + $DebugFlagStr)
+$SrcManifestLines.Add("PATCH_CSX:" + (Get-FileHash $PatchCsx -Algorithm SHA256).Hash.ToUpperInvariant())
+Get-ChildItem -Path $Phase2SrcDir -Filter "*.gml" | Sort-Object Name | ForEach-Object {
+    $SrcManifestLines.Add($_.Name + ":" + (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToUpperInvariant())
+}
+$ShaAlg = [System.Security.Cryptography.SHA256]::Create()
+$ManifestBytes = [System.Text.Encoding]::UTF8.GetBytes(($SrcManifestLines -join "`n"))
+$SourceBundleSha = ([System.BitConverter]::ToString($ShaAlg.ComputeHash($ManifestBytes)) -replace "-", "").ToUpperInvariant()
+$ShaAlg.Dispose()
+
+$NeedBuildGml = $true
+if ($UseCache.IsPresent -and (-not $RebuildGml.IsPresent) -and (Test-Path $PatchedWin) -and (Test-Path $CacheMeta)) {
+    $CachedLines = Get-Content $CacheMeta -ErrorAction SilentlyContinue
+    if ($CachedLines.Count -ge 2 -and $CachedLines[0].Trim() -eq $SourceBundleSha) {
+        $ExistingPatchedSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($ExistingPatchedSha -eq $CachedLines[1].Trim()) {
+            $NeedBuildGml = $false
+        }
     }
 }
 
 if ($NeedBuildGml) {
-    Write-Host "[1/5] 正在从 src/phase2 编译最新联机版 data.win 到 build 目录..." -ForegroundColor Cyan
-    $PatchedWin = Join-Path $BuildDir "patched_data.win"
+    Write-Host "[1/5] 正在从 src/phase2 全量编译最新联机版 data.win 到 build\patched_data.win (DebugHotkeys=$DebugFlagStr)..." -ForegroundColor Cyan
     $CliExe   = Join-Path $ModRoot "tools\utmt-cli\UndertaleModCli.exe"
-    $PatchCsx = Join-Path $ModRoot "scripts\patch_phase2.csx"
     $LogFile  = Join-Path $BuildDir "build_patch.log"
     $cmdArgs  = '/c ""' + $CliExe + '" load "' + $VanillaWin + '" --scripts "' + $PatchCsx + '" --output "' + $PatchedWin + '" --overwrite --verbose > "' + $LogFile + '" 2>&1"'
     $proc = Start-Process -FilePath "cmd.exe" -ArgumentList $cmdArgs -WindowStyle Hidden -PassThru
@@ -61,13 +81,21 @@ if ($NeedBuildGml) {
         Get-Content $LogFile -Tail 60
         throw "编译联机版 data.win 失败 (ExitCode=$($proc.ExitCode))"
     }
+    $BuildLogText = Get-Content $LogFile -Raw
+    if ($BuildLogText -match "Script execution failed|Code import unsuccessful|CompilationErrorException") {
+        Get-Content $LogFile -Tail 80
+        throw "编译联机版 data.win 时检测到 GML 编译错误，已中止打包！"
+    }
+    $PatchedSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
+    Set-Content -Path $CacheMeta -Value @($SourceBundleSha, $PatchedSha) -Encoding ASCII
 } else {
-    Write-Host "[1/5] 使用已校验的联机版文件: $PatchedWin" -ForegroundColor Cyan
+    $PatchedSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
+    Write-Host "[1/5] 源码联合哈希完全匹配 ($SourceBundleSha)，复用缓存: $PatchedWin" -ForegroundColor Cyan
 }
 
-$PatchedSha = (Get-FileHash $PatchedWin -Algorithm SHA256).Hash.ToUpperInvariant()
-Write-Host "      Vanilla SHA256 : $ActualVanillaSha"
-Write-Host "      Patched SHA256 : $PatchedSha"
+Write-Host "      Source Bundle SHA256 : $SourceBundleSha"
+Write-Host "      Vanilla SHA256       : $ActualVanillaSha"
+Write-Host "      Patched SHA256       : $PatchedSha"
 
 # 2. 编译并运行二进制差分生成器 DeltaBuilder.exe（内含 100% 字节级还原自检）
 Write-Host "[2/5] 正在编译并生成高压缩二进制差分补丁 coop.patch..." -ForegroundColor Cyan
@@ -208,14 +236,7 @@ $ReadmeText = @"
   • Boss 战倒地观战与救援：Boss 战中死亡不会直接读档，而是进入倒地观战状态；
     存活队友靠近可救援复活，或击败 Boss 后全员自动起身；全队阵亡才会统一回档。
   • 返回主菜单不断联：联机中途选择【返回标题画面】切换存档不会退出联机房间。
-
-  • 调试辅助热键（当前版本默认开启，按【Ctrl + Shift + F9】可随时开关/隐藏）：
-    - F3             ：一键秒杀当前 Boss / 清空房间敌怪（双端同步触发战后道具与 NPC）
-    - F6 / F7        ：传送到上一个 / 下一个 Boss 房（自动补齐潜水服/照明等前置道具）
-    - F9             ：快速自杀（测试 Boss 战倒地观战）
-    - F10            ：立刻满血复活并清除异常状态
-    - F11            ：重新进入当前房间（测试晚进房同步）
-    - Shift + F11    ：重置当前房间 Boss 进度并重新进入
+  • 呼出联机面板快捷键：游戏内随时按【F8】（或按 Esc -> 在线联机）可管理房间与查看延迟。
 
 ------------------------------------------------------------------------
 五、如何彻底卸载 / 还原

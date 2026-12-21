@@ -128,42 +128,31 @@ if (global.coop_mode != 0)
     var _cur_rm_chk = scrCoopGetActualRoom();
     if (_cur_rm_chk >= 0 && !scrCoopIsInTitleScreen())
     {
-        var _cur_bready = scrCoopIsLocalBossPrereqMet(_cur_rm_chk, 0);
-        if (_cur_bready && !scrCoopIsLocalInActiveBossFight())
+        boss_diag_tick += 1;
+        if (boss_diag_tick >= 10)
         {
-            var _mate_in_boss = false;
+            boss_diag_tick = 0;
+            var _peer_in_boss_now = false;
             for (var _pi = 1; _pi <= 4; _pi += 1)
             {
                 if (_pi != global.coop_local_pid && slot_active[_pi] && slot_room[_pi] == _cur_rm_chk && slot_in_boss[_pi])
-                {
-                    _mate_in_boss = true;
-                    break;
-                }
-            }
-            if (_mate_in_boss && ((!prev_local_boss_ready && _cur_bready) || phase_merge_cd <= 0))
-            {
-                phase_merge_cd = 90;
-                scrCoopSendReqRoomSync(_cur_rm_chk);
-            }
-        }
-        if (instance_exists(objBossHP))
-        {
-            diag_missing_bosshp_ticks = 0;
-        }
-        else
-        {
-            var _peer_in_boss_now = false;
-            for (var _pbi = 1; _pbi <= 4; _pbi += 1)
-            {
-                if (_pbi != global.coop_local_pid && slot_active[_pbi] && slot_room[_pbi] == _cur_rm_chk && slot_in_boss[_pbi])
                 {
                     _peer_in_boss_now = true;
                     break;
                 }
             }
-            if (_peer_in_boss_now)
+            var _cur_bready = scrCoopIsLocalBossPrereqMet(_cur_rm_chk, 0);
+            if (_peer_in_boss_now && _cur_bready && !scrCoopIsLocalInActiveBossFight())
             {
-                diag_missing_bosshp_ticks += 1;
+                if ((!prev_local_boss_ready && _cur_bready) || phase_merge_cd <= 0)
+                {
+                    phase_merge_cd = 90;
+                    scrCoopSendReqRoomSync(_cur_rm_chk);
+                }
+            }
+            if (_peer_in_boss_now && !instance_exists(objBossHP))
+            {
+                diag_missing_bosshp_ticks += 10;
                 if (diag_missing_bosshp_ticks >= 120 && diag_missing_bosshp_logged_rm != _cur_rm_chk)
                 {
                     diag_missing_bosshp_logged_rm = _cur_rm_chk;
@@ -174,11 +163,12 @@ if (global.coop_mode != 0)
             {
                 diag_missing_bosshp_ticks = 0;
             }
+            prev_local_boss_ready = _cur_bready;
         }
-        prev_local_boss_ready = _cur_bready;
     }
     else
     {
+        boss_diag_tick = 0;
         prev_local_boss_ready = false;
         diag_missing_bosshp_ticks = 0;
     }

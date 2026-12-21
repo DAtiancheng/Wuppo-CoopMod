@@ -1,8 +1,10 @@
 ﻿param(
-    [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo"
+    [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo",
+    [switch]$EnableDebugHotkeys
 )
 
 $ErrorActionPreference = "Stop"
+$env:WUPPO_COOP_DEBUG_HOTKEYS = if ($EnableDebugHotkeys.IsPresent) { "1" } else { "0" }
 $ModRoot = "c:\Antigravity\Wuppo-CoopMod"
 $VanillaBackup = Join-Path $ModRoot "backup\data.win.vanilla"
 $TargetWin = Join-Path $GameDir "data.win"

@@ -58,6 +58,7 @@ last_local_x = 0;
 last_local_y = 0;
 prev_local_boss_ready = false;
 phase_merge_cd = 0;
+boss_diag_tick = 0;
 diag_drop_last_ms = 0;
 diag_drop_last_key = "";
 diag_missing_bosshp_ticks = 0;

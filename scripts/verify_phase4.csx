@@ -188,10 +188,27 @@ if (!gmlRemoteWumCreate.Contains("FRwear = 0"))
 string gmlCoopCore = DecompileSingle("gml_GlobalScript_scrCoopCore");
 if (!gmlCoopCore.Contains("slot_udp_verified") || !gmlCoopCore.Contains("scrCoopPushHostStateTcpNow") || !gmlCoopCore.Contains("host_last_seq = 0"))
     throw new Exception("Regression: scrCoopCore missing bidirectional UDP verification or host_last_seq reset!");
+if (!gmlCoopCore.Contains("scrCoopWriteActorStatePayload") || !gmlCoopCore.Contains("scrCoopBuildHostStatePacket") || !gmlCoopCore.Contains("scrCoopLogLevel"))
+    throw new Exception("Regression: scrCoopCore missing deduplicated serializer/pkt11 builder or tiered logging!");
+
+string gmlCoopDebug = DecompileSingle("gml_GlobalScript_scrCoopDebug");
+if (!gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = 0") && !gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = false"))
+    throw new Exception("Regression: scrCoopDebug release default COOP_DEBUG_HOTKEYS must be false/0!");
+int idxHandlePkt40 = gmlCoopDebug.IndexOf("function scrCoopHandleDebugInstaKillPacket");
+int idxTriggerF3   = gmlCoopDebug.IndexOf("function scrCoopTriggerDebugInstantKill");
+if (idxHandlePkt40 < 0 || idxTriggerF3 <= idxHandlePkt40)
+    throw new Exception("Regression: missing scrCoopHandleDebugInstaKillPacket in scrCoopDebug!");
+string bodyPkt40 = gmlCoopDebug.Substring(idxHandlePkt40, idxTriggerF3 - idxHandlePkt40);
+if (!bodyPkt40.Contains("coop_debug_hotkeys"))
+    throw new Exception("Regression: scrCoopHandleDebugInstaKillPacket missing local coop_debug_hotkeys guard!");
+
+string gmlMgrStep0 = DecompileSingle("gml_Object_objCoopManager_Step_0");
+if (!gmlMgrStep0.Contains("boss_diag_tick"))
+    throw new Exception("Regression: objCoopManager_Step_0 missing boss_diag_tick throttled single loop!");
 
 string gmlCoopEnemies = DecompileSingle("gml_GlobalScript_scrCoopEnemies");
 if (!gmlCoopEnemies.Contains("slot_udp_verified"))
     throw new Exception("Regression: scrCoopEnemies missing slot_udp_verified gate!");
 
-Console.WriteLine("[Verify-P4] Verified FRwear projector fix + bidirectional UDP/TCP fallback + host_last_seq reset OK!");
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + tiered logs + Step_0 throttle OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

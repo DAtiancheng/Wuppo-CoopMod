@@ -74,6 +74,11 @@ UndertaleGameObject EnsureObject(string name, bool persistent, bool visible, int
     return obj;
 }
 
+bool enableDebugHotkeys = string.Equals(
+    Environment.GetEnvironmentVariable("WUPPO_COOP_DEBUG_HOTKEYS"),
+    "1",
+    StringComparison.OrdinalIgnoreCase);
+
 string ReadSrc(string fileName)
 {
     string p = Path.Combine(srcDir, fileName);
@@ -81,7 +86,13 @@ string ReadSrc(string fileName)
     {
         throw new FileNotFoundException("Missing GML source file: " + p);
     }
-    return File.ReadAllText(p, Encoding.UTF8);
+    string text = File.ReadAllText(p, Encoding.UTF8);
+    if (enableDebugHotkeys && string.Equals(fileName, "gml_GlobalScript_scrCoopDebug.gml", StringComparison.OrdinalIgnoreCase))
+    {
+        text = text.Replace("global.COOP_DEBUG_HOTKEYS = false;", "global.COOP_DEBUG_HOTKEYS = true;");
+        Console.WriteLine("[WuppoCoop-Phase4] Dev flag WUPPO_COOP_DEBUG_HOTKEYS=1 -> enabled global.COOP_DEBUG_HOTKEYS");
+    }
+    return text;
 }
 
 // ============================================================================

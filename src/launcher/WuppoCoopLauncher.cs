@@ -82,10 +82,19 @@ namespace WuppoCoop
 
     internal sealed class LauncherEngine
     {
+        private struct CachedFileSha
+        {
+            public long Length;
+            public long LastWriteUtcTicks;
+            public byte[] Sha256;
+        }
+
         public readonly int ExpectedVanillaLen;
         public readonly int ExpectedPatchedLen;
         public readonly byte[] ExpectedVanillaSha;
         public readonly byte[] ExpectedPatchedSha;
+        private readonly Dictionary<string, CachedFileSha> _shaCache =
+            new Dictionary<string, CachedFileSha>(StringComparer.OrdinalIgnoreCase);
 
         public LauncherEngine()
         {
@@ -110,6 +119,89 @@ namespace WuppoCoop
             return s;
         }
 
+        private void RecordCachedSha(FileInfo fi, byte[] sha)
+        {
+            if (fi == null || sha == null) return;
+            fi.Refresh();
+            if (!fi.Exists) return;
+            CachedFileSha entry;
+            entry.Length = fi.Length;
+            entry.LastWriteUtcTicks = fi.LastWriteTimeUtc.Ticks;
+            entry.Sha256 = sha;
+            _shaCache[fi.FullName] = entry;
+        }
+
+        private byte[] GetCachedFileSha256(FileInfo fi)
+        {
+            CachedFileSha cached;
+            if (_shaCache.TryGetValue(fi.FullName, out cached) &&
+                cached.Length == fi.Length &&
+                cached.LastWriteUtcTicks == fi.LastWriteTimeUtc.Ticks &&
+                cached.Sha256 != null)
+            {
+                return cached.Sha256;
+            }
+            byte[] computed = DeltaCodec.ComputeFileSha256(fi.FullName);
+            CachedFileSha next;
+            next.Length = fi.Length;
+            next.LastWriteUtcTicks = fi.LastWriteTimeUtc.Ticks;
+            next.Sha256 = computed;
+            _shaCache[fi.FullName] = next;
+            return computed;
+        }
+
+        private bool MatchesExpectedFile(string path, int expectedLen, byte[] expectedSha)
+        {
+            FileInfo fi = new FileInfo(path);
+            if (!fi.Exists || fi.Length != expectedLen)
+            {
+                return false;
+            }
+            byte[] sha = GetCachedFileSha256(fi);
+            return DeltaCodec.BytesEqual(sha, expectedSha);
+        }
+
+        private bool TryReadBytesWithExpectedHash(string path, int expectedLen, byte[] expectedSha, out byte[] fileBytes)
+        {
+            fileBytes = null;
+            FileInfo fi = new FileInfo(path);
+            if (!fi.Exists || fi.Length != expectedLen)
+            {
+                return false;
+            }
+
+            CachedFileSha cached;
+            bool hasKnownMismatch =
+                _shaCache.TryGetValue(fi.FullName, out cached) &&
+                cached.Length == fi.Length &&
+                cached.LastWriteUtcTicks == fi.LastWriteTimeUtc.Ticks &&
+                cached.Sha256 != null &&
+                !DeltaCodec.BytesEqual(cached.Sha256, expectedSha);
+            if (hasKnownMismatch)
+            {
+                return false;
+            }
+
+            byte[] buf = File.ReadAllBytes(fi.FullName);
+            if (buf.Length != expectedLen)
+            {
+                return false;
+            }
+            byte[] sha = DeltaCodec.ComputeSha256(buf);
+            CachedFileSha next;
+            next.Length = buf.Length;
+            next.LastWriteUtcTicks = fi.LastWriteTimeUtc.Ticks;
+            next.Sha256 = sha;
+            _shaCache[fi.FullName] = next;
+
+            if (!DeltaCodec.BytesEqual(sha, expectedSha))
+            {
+                return false;
+            }
+            fileBytes = buf;
+            return true;
+        }
+
         public GameDirState InspectDirectory(string dir, out string detailText)
         {
             detailText = "";
@@ -130,14 +222,12 @@ namespace WuppoCoop
             string coopWin = Path.Combine(dir, "data_coop.win");
             string bakWin  = Path.Combine(dir, "data.win.vanilla_bak");
 
-            byte[] dataSha = DeltaCodec.ComputeFileSha256(dataWin);
-            bool dataIsVanilla = DeltaCodec.BytesEqual(dataSha, ExpectedVanillaSha);
-            bool dataIsPatched = DeltaCodec.BytesEqual(dataSha, ExpectedPatchedSha);
-            bool hasValidBak   = File.Exists(bakWin) && DeltaCodec.BytesEqual(DeltaCodec.ComputeFileSha256(bakWin), ExpectedVanillaSha);
-            bool hasValidCoop  = File.Exists(coopWin) && DeltaCodec.BytesEqual(DeltaCodec.ComputeFileSha256(coopWin), ExpectedPatchedSha);
+            bool dataIsVanilla = MatchesExpectedFile(dataWin, ExpectedVanillaLen, ExpectedVanillaSha);
+            bool dataIsPatched = !dataIsVanilla && MatchesExpectedFile(dataWin, ExpectedPatchedLen, ExpectedPatchedSha);
 
             if (dataIsVanilla)
             {
+                bool hasValidCoop = MatchesExpectedFile(coopWin, ExpectedPatchedLen, ExpectedPatchedSha);
                 if (hasValidCoop)
                 {
                     detailText = "✔ 免覆盖就绪：原版文件完好无损，联机缓存包已生成（可直接秒进联机）";
@@ -146,6 +236,8 @@ namespace WuppoCoop
                 detailText = "✔ 检测通过：Steam 原版 Wuppo v1.0.65（点击下方按钮即可免覆盖启动联机版）";
                 return GameDirState.VanillaClean;
             }
+
+            bool hasValidBak = MatchesExpectedFile(bakWin, ExpectedVanillaLen, ExpectedVanillaSha);
 
             if (dataIsPatched)
             {
@@ -172,24 +264,40 @@ namespace WuppoCoop
         {
             string fullDir = Path.GetFullPath(dir).TrimEnd('\\', '/');
             Process[] procs = Process.GetProcessesByName("Wuppo");
-            for (int i = 0; i < procs.Length; i++)
+            try
             {
-                try
+                for (int i = 0; i < procs.Length; i++)
                 {
-                    string pFile = procs[i].MainModule.FileName;
-                    string pDir = Path.GetDirectoryName(pFile).TrimEnd('\\', '/');
-                    if (string.Equals(fullDir, pDir, StringComparison.OrdinalIgnoreCase))
+                    try
                     {
+                        string pFile = procs[i].MainModule.FileName;
+                        string pDir = Path.GetDirectoryName(pFile).TrimEnd('\\', '/');
+                        if (string.Equals(fullDir, pDir, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return true;
+                        }
+                    }
+                    catch
+                    {
+                        // If access denied or 32/64 boundary issue, conservatively treat running Wuppo as active
                         return true;
                     }
                 }
-                catch
+                return false;
+            }
+            finally
+            {
+                if (procs != null)
                 {
-                    // If access denied or 32/64 boundary issue, conservatively treat running Wuppo as active
-                    return true;
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        if (procs[i] != null)
+                        {
+                            try { procs[i].Dispose(); } catch { }
+                        }
+                    }
                 }
             }
-            return false;
         }
 
         private byte[] SynthesizePatchedBytes(string dir)
@@ -197,33 +305,23 @@ namespace WuppoCoop
             string dataWin = Path.Combine(dir, "data.win");
             string bakWin  = Path.Combine(dir, "data.win.vanilla_bak");
 
-            if (File.Exists(dataWin))
+            byte[] buf;
+            if (TryReadBytesWithExpectedHash(dataWin, ExpectedPatchedLen, ExpectedPatchedSha, out buf))
             {
-                byte[] dSha = DeltaCodec.ComputeFileSha256(dataWin);
-                if (DeltaCodec.BytesEqual(dSha, ExpectedPatchedSha))
+                return buf;
+            }
+            if (TryReadBytesWithExpectedHash(dataWin, ExpectedVanillaLen, ExpectedVanillaSha, out buf))
+            {
+                using (Stream ps = OpenEmbeddedPatchStream())
                 {
-                    return File.ReadAllBytes(dataWin);
-                }
-                if (DeltaCodec.BytesEqual(dSha, ExpectedVanillaSha))
-                {
-                    byte[] vanilla = File.ReadAllBytes(dataWin);
-                    using (Stream ps = OpenEmbeddedPatchStream())
-                    {
-                        return DeltaCodec.ApplyPatch(vanilla, ps);
-                    }
+                    return DeltaCodec.ApplyPatch(buf, ps);
                 }
             }
-
-            if (File.Exists(bakWin))
+            if (TryReadBytesWithExpectedHash(bakWin, ExpectedVanillaLen, ExpectedVanillaSha, out buf))
             {
-                byte[] bSha = DeltaCodec.ComputeFileSha256(bakWin);
-                if (DeltaCodec.BytesEqual(bSha, ExpectedVanillaSha))
+                using (Stream ps = OpenEmbeddedPatchStream())
                 {
-                    byte[] vanilla = File.ReadAllBytes(bakWin);
-                    using (Stream ps = OpenEmbeddedPatchStream())
-                    {
-                        return DeltaCodec.ApplyPatch(vanilla, ps);
-                    }
+                    return DeltaCodec.ApplyPatch(buf, ps);
                 }
             }
 
@@ -249,21 +347,14 @@ namespace WuppoCoop
         public string EnsureCoopDataWin(string dir)
         {
             string coopWin = Path.Combine(dir, "data_coop.win");
-            if (File.Exists(coopWin))
+            if (MatchesExpectedFile(coopWin, ExpectedPatchedLen, ExpectedPatchedSha))
             {
-                FileInfo fi = new FileInfo(coopWin);
-                if (fi.Length == ExpectedPatchedLen)
-                {
-                    byte[] cSha = DeltaCodec.ComputeFileSha256(coopWin);
-                    if (DeltaCodec.BytesEqual(cSha, ExpectedPatchedSha))
-                    {
-                        return coopWin;
-                    }
-                }
+                return coopWin;
             }
 
             byte[] patchedBytes = SynthesizePatchedBytes(dir);
             WriteFileAtomic(coopWin, patchedBytes);
+            RecordCachedSha(new FileInfo(coopWin), ExpectedPatchedSha);
             return coopWin;
         }
 
@@ -296,7 +387,7 @@ namespace WuppoCoop
             psi.Arguments = "-nosteamrestart -game \".\\data_coop.win\"";
             psi.WorkingDirectory = dir;
             psi.UseShellExecute = false;
-            Process.Start(psi);
+            using (Process launched = Process.Start(psi)) { }
         }
 
         public void InstallAsSteamDefault(string dir)
@@ -309,28 +400,29 @@ namespace WuppoCoop
             string dataWin = Path.Combine(dir, "data.win");
             string bakWin  = Path.Combine(dir, "data.win.vanilla_bak");
 
-            byte[] curSha = DeltaCodec.ComputeFileSha256(dataWin);
-            if (DeltaCodec.BytesEqual(curSha, ExpectedPatchedSha))
+            if (MatchesExpectedFile(dataWin, ExpectedPatchedLen, ExpectedPatchedSha))
             {
                 return;
             }
 
-            if (DeltaCodec.BytesEqual(curSha, ExpectedVanillaSha))
+            byte[] vanillaBytes = null;
+            if (TryReadBytesWithExpectedHash(dataWin, ExpectedVanillaLen, ExpectedVanillaSha, out vanillaBytes))
             {
-                File.Copy(dataWin, bakWin, true);
-                byte[] verifyBak = DeltaCodec.ComputeFileSha256(bakWin);
-                if (!DeltaCodec.BytesEqual(verifyBak, ExpectedVanillaSha))
-                {
-                    throw new IOException("备份原版 data.win 校验失败，已中止写入以保护原文件。");
-                }
+                WriteFileAtomic(bakWin, vanillaBytes);
+                RecordCachedSha(new FileInfo(bakWin), ExpectedVanillaSha);
             }
-            else if (!File.Exists(bakWin) || !DeltaCodec.BytesEqual(DeltaCodec.ComputeFileSha256(bakWin), ExpectedVanillaSha))
+            else if (!TryReadBytesWithExpectedHash(bakWin, ExpectedVanillaLen, ExpectedVanillaSha, out vanillaBytes))
             {
                 throw new InvalidOperationException("当前 data.win 不是标准 v1.0.65 原版且未找到有效原版备份，无法安全覆盖。建议先在 Steam 验证游戏文件完整性。");
             }
 
-            byte[] patchedBytes = SynthesizePatchedBytes(dir);
+            byte[] patchedBytes;
+            using (Stream ps = OpenEmbeddedPatchStream())
+            {
+                patchedBytes = DeltaCodec.ApplyPatch(vanillaBytes, ps);
+            }
             WriteFileAtomic(dataWin, patchedBytes);
+            RecordCachedSha(new FileInfo(dataWin), ExpectedPatchedSha);
         }
 
         public bool RestorePureVanillaAndClean(string dir, out string resultMsg)
@@ -350,19 +442,21 @@ namespace WuppoCoop
 
             if (File.Exists(bakWin))
             {
-                byte[] bSha = DeltaCodec.ComputeFileSha256(bakWin);
-                if (!DeltaCodec.BytesEqual(bSha, ExpectedVanillaSha))
+                if (!MatchesExpectedFile(bakWin, ExpectedVanillaLen, ExpectedVanillaSha))
                 {
                     throw new InvalidDataException("备份文件 data.win.vanilla_bak 校验异常，请通过 Steam【验证游戏文件的完整性】恢复原版。");
                 }
                 File.Copy(bakWin, dataWin, true);
                 File.Delete(bakWin);
+                _shaCache.Remove(Path.GetFullPath(bakWin));
+                RecordCachedSha(new FileInfo(dataWin), ExpectedVanillaSha);
                 restoredDataWin = true;
             }
 
             if (File.Exists(coopWin))
             {
                 File.Delete(coopWin);
+                _shaCache.Remove(Path.GetFullPath(coopWin));
                 deletedCoopCache = true;
             }
             if (File.Exists(coopTmp))
@@ -370,8 +464,7 @@ namespace WuppoCoop
                 try { File.Delete(coopTmp); } catch { }
             }
 
-            byte[] finalSha = File.Exists(dataWin) ? DeltaCodec.ComputeFileSha256(dataWin) : new byte[0];
-            bool isPureVanilla = DeltaCodec.BytesEqual(finalSha, ExpectedVanillaSha);
+            bool isPureVanilla = MatchesExpectedFile(dataWin, ExpectedVanillaLen, ExpectedVanillaSha);
 
             if (restoredDataWin || deletedCoopCache)
             {
@@ -718,11 +811,10 @@ namespace WuppoCoop
                 "  • 小地图队友定位：按 Esc 打开区域小地图，可直接看到同一区域内队友所在的房间格子与专属颜色。\r\n" +
                 "  • Boss 战观战与救援：Boss 战中阵亡不会直接回档，而是进入倒地观战；队友靠近可救援，或击败 Boss 后自动起身；团灭才统一回档。\r\n" +
                 "  • 不断联返回标题：联机中途选择【返回标题画面】切换存档不会断开房间，仅手动断开或关闭游戏才退房。\r\n\r\n" +
-                "【3. 调试辅助热键（默认开启，按 Ctrl + Shift + F9 可随时开关/隐藏提示）】\r\n" +
-                "  • F3：一键秒杀当前房间 Boss / 清空普通敌怪（双端同步触发完整战后道具与剧情）\r\n" +
-                "  • F6 / F7：传送到上一个 / 下一个 Boss 房（自动补齐潜水服、矿工照明等前置测试道具）\r\n" +
-                "  • F9：快速自杀（测试 Boss 战观战）  ｜  F10：立刻满血复活并清除异常状态\r\n" +
-                "  • F11：重新进入当前房间（测晚进房） ｜  Shift + F11：重置当前房间 Boss 进度并重进";
+                "【3. 联机快捷操作与特性】\r\n" +
+                "  • F8（或 Esc -> 在线联机）：随时打开联机房间面板、切换 Boss 血量倍率与查看延迟\r\n" +
+                "  • Esc 区域小地图：实时显示同区域队友位置与专属颜色标识\r\n" +
+                "  • Boss 战倒地救援：队友存活时可靠近施救或击败 Boss 自动起身，全队阵亡统一回档";
             txtGuide.SelectionStart = 0;
             txtGuide.SelectionLength = 0;
             guideCard.Controls.Add(txtGuide);

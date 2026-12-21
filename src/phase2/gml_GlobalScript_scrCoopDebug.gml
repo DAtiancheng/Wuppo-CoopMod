@@ -1,5 +1,5 @@
-// 发版单一总开关：将 global.COOP_DEBUG_HOTKEYS 改为 false 即可一键关闭全部调试热键与调试 HUD 提示
-global.COOP_DEBUG_HOTKEYS = true;
+// 发版单一总开关：默认 false 关闭全部调试热键与调试 HUD 提示（开发构建可通过 -EnableDebugHotkeys 开启）
+global.COOP_DEBUG_HOTKEYS = false;
 
 function scrCoopIsDebugHotkeysAllowed()
 {
@@ -938,7 +938,7 @@ function scrCoopHandleDebugInstaKillPacket(arg0, arg1)
     var s_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
 
-    if (!scrCoopIsDebugHotkeysAllowed())
+    if (!scrCoopIsDebugHotkeysAllowed() || !variable_global_exists("coop_debug_hotkeys") || !global.coop_debug_hotkeys)
     {
         return 0;
     }
@@ -965,7 +965,6 @@ function scrCoopHandleDebugInstaKillPacket(arg0, arg1)
     {
         if (scrCoopSameRoomCount() > 0 && scrCoopAmIRoomAuthority(rm_id))
         {
-            scrCoopSendEnemySnapshotFullTcpNow();
             scrCoopSendEnemySnapshotFullTcpNow();
         }
         scrCoopShowDebugToast(scrCoopText("收到 P" + string(s_pid) + " 的 F3 秒杀指令 -> 已秒杀 " + ktag, "P" + string(s_pid) + " F3 InstaKill -> " + ktag));
@@ -1001,7 +1000,6 @@ function scrCoopTriggerDebugInstantKill()
     {
         if (is_online_same && scrCoopAmIRoomAuthority(my_rm))
         {
-            scrCoopSendEnemySnapshotFullTcpNow();
             scrCoopSendEnemySnapshotFullTcpNow();
         }
         scrCoopShowDebugToast(scrCoopText("F3 秒杀成功 -> " + ktag, "F3 InstaKill -> " + ktag));
