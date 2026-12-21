@@ -86,6 +86,8 @@ for (var i = 1; i <= 4; i += 1)
     slot_ping[i] = 0;
     slot_udp_ip[i] = "";
     slot_udp_port[i] = -1;
+    slot_udp_verified[i] = false;
+    slot_udp_watchdog[i] = 0;
     slot_token[i] = 0;
     slot_last_seq[i] = 0;
     slot_last_seen[i] = current_time;

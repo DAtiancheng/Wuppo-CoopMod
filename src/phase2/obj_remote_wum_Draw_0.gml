@@ -29,6 +29,10 @@ else
     col[1] = raw_col1;
 }
 
+if (!variable_instance_exists(id, "FRwear"))
+{
+    FRwear = 0;
+}
 var saved_pup1 = global.powerup[1];
 global.powerup[1] = remote_powerup1;
 scrBoboDraw();

@@ -524,6 +524,8 @@ function scrCoopClearSlot(arg0)
         slot_ping[pid] = 0;
         slot_udp_ip[pid] = "";
         slot_udp_port[pid] = -1;
+        slot_udp_verified[pid] = false;
+        slot_udp_watchdog[pid] = 0;
         slot_token[pid] = 0;
         slot_last_seq[pid] = 0;
         slot_last_seen[pid] = current_time;
@@ -628,6 +630,17 @@ function scrCoopDisconnect(arg0)
         client_connecting = false;
         client_tcp_connected = false;
         client_udp_ready = false;
+        udp_rx_watchdog = 0;
+        local_seq = 1;
+        host_last_seq = 0;
+        enemy_tx_seq = 1;
+        boss_tx_seq = 1;
+        last_synced_room = -99;
+        last_req_sync_room = -99;
+        prev_local_boss_ready = false;
+        phase_merge_cd = 0;
+        diag_missing_bosshp_ticks = 0;
+        diag_missing_bosshp_logged_rm = -99;
         if (string_length(msg) > 0)
         {
             global.coop_status_msg = msg;
@@ -1073,6 +1086,11 @@ function scrCoopStartJoin()
         connect_timer = 300;
         udp_rx_watchdog = 0;
         local_seq = 1;
+        host_last_seq = 0;
+        enemy_tx_seq = 1;
+        boss_tx_seq = 1;
+        last_synced_room = -99;
+        last_req_sync_room = -99;
         global.coop_status_msg = scrCoopText("正在直连 " + tip + ":" + string(tport) + " ...", "Connecting to " + tip + ":" + string(tport) + " ...");
         var rc = network_connect_async(tcp_client, tip, tport);
         if (rc < 0)
@@ -1132,6 +1150,7 @@ function scrCoopSendRoomChange(arg0)
         {
             scrCoopHostUpdateSlotRoom(1, cur_rm);
             scrCoopBroadcastRoster();
+            scrCoopPushHostStateTcpNow(0);
         }
         else if (global.coop_mode == 2 && tcp_client >= 0 && client_tcp_connected)
         {
@@ -1171,6 +1190,10 @@ function scrCoopWriteLocalBoboBlock(arg0)
         {
             _phase_bits = _phase_bits | 64;
         }
+    }
+    if (global.coop_mode == 2 && instance_exists(objCoopManager) && objCoopManager.client_udp_ready)
+    {
+        _phase_bits = _phase_bits | 128;
     }
     if (instance_exists(objCoopManager) && global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
     {
@@ -1275,6 +1298,10 @@ function scrCoopWriteLocalBoboBlock(arg0)
                 _send_item_col = 255;
             }
         }
+        else if (curItem == 300 && variable_instance_exists(id, "FRwear"))
+        {
+            _send_item_col = clamp(round(FRwear), 0, 255);
+        }
         buffer_write(b, buffer_s16, round(curItem));
         buffer_write(b, buffer_u32, round(_send_item_col));
         buffer_write(b, buffer_u16, clamp(round(curItemQ), 0, 65000));
@@ -1334,6 +1361,15 @@ function scrCoopReadToAvatar(arg0, arg1)
         if (global.coop_mode == 1)
         {
             scrCoopHostUpdateSlotRoom(pid, r_room);
+            if (((r_pup1 & 128) != 0) && slot_udp_port[pid] > 0 && string_length(slot_udp_ip[pid]) > 0)
+            {
+                slot_udp_verified[pid] = true;
+                slot_udp_watchdog[pid] = 0;
+            }
+            else if ((r_pup1 & 128) == 0)
+            {
+                slot_udp_verified[pid] = false;
+            }
         }
         else
         {
@@ -1395,7 +1431,15 @@ function scrCoopReadToAvatar(arg0, arg1)
             UD[2] = r_ud2;
             UD[4] = r_ud4;
             curItem = r_curItem;
-            curItemCol = r_curItemCol;
+            if (r_curItem == 300 && r_curItemCol <= 255)
+            {
+                FRwear = clamp(round(r_curItemCol), 0, 255);
+                curItemCol = 16777215;
+            }
+            else
+            {
+                curItemCol = r_curItemCol;
+            }
             curItemQ = r_curItemQ;
             wepscale = r_wepscale;
             wepup = r_wepup;
@@ -1482,6 +1526,10 @@ function scrCoopWriteAvatarOrLocalBlock(arg0, arg1)
                 _send_item_col = 255;
             }
         }
+        else if (curItem == 300 && variable_instance_exists(id, "FRwear"))
+        {
+            _send_item_col = clamp(round(FRwear), 0, 255);
+        }
         buffer_write(b, buffer_s16, round(curItem));
         buffer_write(b, buffer_u32, round(_send_item_col));
         buffer_write(b, buffer_u16, clamp(round(curItemQ), 0, 65000));
@@ -1499,6 +1547,54 @@ function scrCoopWriteAvatarOrLocalBlock(arg0, arg1)
         buffer_write(b, buffer_f32, wepup);
         buffer_write(b, buffer_f32, TspecialAnimation);
         buffer_write(b, buffer_u8, clamp(round(remote_powerup1), 0, 15) | _relay_pbits);
+    }
+    return 1;
+}
+
+function scrCoopPushHostStateTcpNow(arg0)
+{
+    var target_pid = arg0;
+    with (objCoopManager)
+    {
+        if (global.coop_mode != 1)
+        {
+            return 0;
+        }
+        local_seq += 1;
+        slot_room[1] = scrCoopGetActualRoom();
+        var active_cnt = 0;
+        for (var p = 1; p <= 4; p += 1)
+        {
+            if (slot_active[p] && (p == 1 || (slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
+            {
+                active_cnt += 1;
+            }
+        }
+        if (active_cnt < 1)
+        {
+            return 0;
+        }
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 11);
+        buffer_write(tx_buf, buffer_u32, local_seq);
+        buffer_write(tx_buf, buffer_u8, active_cnt);
+        for (var p = 1; p <= 4; p += 1)
+        {
+            if (slot_active[p] && (p == 1 || (slot_avatar[p] != noone && slot_avatar[p] > 0 && instance_exists(slot_avatar[p]))))
+            {
+                buffer_write(tx_buf, buffer_u8, p);
+                scrCoopWriteAvatarOrLocalBlock(tx_buf, p);
+            }
+        }
+        var sz = buffer_tell(tx_buf);
+        for (var c = 2; c <= 4; c += 1)
+        {
+            if (slot_active[c] && slot_tcp_sock[c] >= 0 && (target_pid <= 0 || target_pid == c))
+            {
+                network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+            }
+        }
     }
     return 1;
 }
@@ -1565,7 +1661,7 @@ function scrCoopSendStateTick()
                     {
                         network_send_udp(udp_sock, slot_udp_ip[c], slot_udp_port[c], tx_buf, sz);
                     }
-                    else if (slot_tcp_sock[c] >= 0 && (local_seq mod 2) == 0)
+                    if (!slot_udp_verified[c] && slot_tcp_sock[c] >= 0 && (local_seq mod 2) == 0)
                     {
                         network_send_packet(slot_tcp_sock[c], tx_buf, sz);
                     }
@@ -1613,6 +1709,8 @@ function scrCoopAsyncNetwork()
             slot_ping[free_pid] = 0;
             slot_udp_ip[free_pid] = cip;
             slot_udp_port[free_pid] = -1;
+            slot_udp_verified[free_pid] = false;
+            slot_udp_watchdog[free_pid] = 0;
             slot_token[free_pid] = irandom_range(100000, 2000000000);
             slot_last_seq[free_pid] = 0;
             slot_last_seen[free_pid] = current_time;
@@ -1628,6 +1726,7 @@ function scrCoopAsyncNetwork()
 
             global.coop_status_msg = scrCoopText("玩家 P" + string(free_pid) + " 已连入 (" + string(scrCoopOnlineCount()) + "/4)", "Player P" + string(free_pid) + " joined (" + string(scrCoopOnlineCount()) + "/4)");
             scrCoopBroadcastRoster();
+            scrCoopPushHostStateTcpNow(free_pid);
         }
         exit;
     }
@@ -1711,6 +1810,7 @@ function scrCoopAsyncNetwork()
                     scrCoopHostUpdateSlotRoom(i, crm);
                     global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
                     scrCoopBroadcastRoster();
+                    scrCoopPushHostStateTcpNow(0);
                     if (crm >= 0 && crm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(crm))
                     {
                         scrCoopPushFullRoomStateNow();
@@ -1726,6 +1826,11 @@ function scrCoopAsyncNetwork()
             var host_bscale = buffer_read(buf, buffer_u8);
             client_connecting = false;
             client_tcp_connected = true;
+            client_udp_ready = false;
+            udp_rx_watchdog = 0;
+            host_last_seq = 0;
+            last_synced_room = -99;
+            last_req_sync_room = -99;
             global.coop_local_pid = my_pid;
             scrCoopSwitchRoleLog(2, my_pid);
             client_token = my_tok;
@@ -1800,12 +1905,17 @@ function scrCoopAsyncNetwork()
                 if (av != noone && av > 0 && instance_exists(av))
                 {
                     av.remote_room = rm;
+                    av.remote_active = true;
+                    av.has_first_pos = true;
                     av.net_x = rx;
                     av.net_y = ry;
                     av.x = rx;
                     av.y = ry;
+                    av.xprevious = rx;
+                    av.yprevious = ry;
                 }
                 scrCoopBroadcastRoster();
+                scrCoopPushHostStateTcpNow(0);
                 if (rm >= 0 && rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(rm))
                 {
                     scrCoopPushFullRoomStateNow();

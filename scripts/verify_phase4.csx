@@ -174,4 +174,24 @@ foreach (var cn in checkCodes)
     File.WriteAllText(Path.Combine(verifyDir, cn + ".gml"), gml);
     Console.WriteLine($"[Verify-P4] Decompiled {cn} OK ({gml.Length} chars)");
 }
+
+string DecompileSingle(string cn)
+{
+    var c = Data.Code.ByName(cn) ?? throw new Exception("Missing code: " + cn);
+    return new Underanalyzer.Decompiler.DecompileContext(globalCtx, c, settings).DecompileToString();
+}
+
+string gmlRemoteWumCreate = DecompileSingle("gml_Object_obj_remote_wum_Create_0");
+if (!gmlRemoteWumCreate.Contains("FRwear = 0"))
+    throw new Exception("Regression: obj_remote_wum_Create_0 missing FRwear = 0!");
+
+string gmlCoopCore = DecompileSingle("gml_GlobalScript_scrCoopCore");
+if (!gmlCoopCore.Contains("slot_udp_verified") || !gmlCoopCore.Contains("scrCoopPushHostStateTcpNow") || !gmlCoopCore.Contains("host_last_seq = 0"))
+    throw new Exception("Regression: scrCoopCore missing bidirectional UDP verification or host_last_seq reset!");
+
+string gmlCoopEnemies = DecompileSingle("gml_GlobalScript_scrCoopEnemies");
+if (!gmlCoopEnemies.Contains("slot_udp_verified"))
+    throw new Exception("Regression: scrCoopEnemies missing slot_udp_verified gate!");
+
+Console.WriteLine("[Verify-P4] Verified FRwear projector fix + bidirectional UDP/TCP fallback + host_last_seq reset OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

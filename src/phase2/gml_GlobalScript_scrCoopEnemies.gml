@@ -405,7 +405,7 @@ function scrCoopSendUdpOrTcpToPeer(arg0, arg1, arg2)
         {
             if (slot_active[pid])
             {
-                if (udp_sock >= 0 && slot_udp_port[pid] > 0 && string_length(slot_udp_ip[pid]) > 0)
+                if (udp_sock >= 0 && slot_udp_verified[pid] && slot_udp_port[pid] > 0 && string_length(slot_udp_ip[pid]) > 0)
                 {
                     network_send_udp(udp_sock, slot_udp_ip[pid], slot_udp_port[pid], buf, sz);
                 }

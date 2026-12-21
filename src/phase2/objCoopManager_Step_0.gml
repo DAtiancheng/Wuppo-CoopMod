@@ -102,6 +102,20 @@ if (global.coop_mode == 2)
         }
     }
 }
+else if (global.coop_mode == 1)
+{
+    for (var _ui = 2; _ui <= 4; _ui += 1)
+    {
+        if (slot_active[_ui] && slot_udp_verified[_ui])
+        {
+            slot_udp_watchdog[_ui] += 1;
+            if (slot_udp_watchdog[_ui] > 150)
+            {
+                slot_udp_verified[_ui] = false;
+            }
+        }
+    }
+}
 
 if (global.coop_mode != 0)
 {
