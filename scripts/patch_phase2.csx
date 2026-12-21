@@ -242,18 +242,21 @@ void ApplyCoreHooks(CodeImportGroup group)
     );
 
     // Fix vanilla GML `whostalking = -1` (`self`) crash in scrTalkMouthImg / objDialogueAll when cancelling dialogues during Alarm_2 pauses
+    // NOTE: GMS 2.3+ gml_GlobalScript_* entries wrap code in `function name() { ... }`, so NEVER use QueuePrepend/QueueAppend on gml_GlobalScript_*!
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrCancelAllDialoguesAndChoices",
         "alarm[1] = -1;",
         "alarm[1] = -1;\n        alarm[2] = -1;\n        alarm[3] = -1;\n        alarm[6] = -1;\n        visible = false;\n        pos = 0;\n        ds_queue_clear(message);"
     );
-    group.QueuePrepend(
+    group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrGotTalkMouth",
-        "if (whostalking < 0) { return false; }\n"
+        "if (instance_exists(whostalking))",
+        "if (whostalking >= 0 && instance_exists(whostalking))"
     );
-    group.QueuePrepend(
+    group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrTalkMouthImg",
-        "if (whostalking < 0 || !instance_exists(whostalking)) { exit; }\n"
+        "if (instance_exists(whostalking))",
+        "if (whostalking >= 0 && instance_exists(whostalking))"
     );
     group.QueuePrepend(
         "gml_Object_objDialogueAll_Alarm_2",

@@ -244,10 +244,13 @@ if (!gmlCoopBossSync.Contains("pkt35_fnak_gang") || !gmlCoopBossSync.Contains("a
     throw new Exception("Regression: scrCoopBossSync missing pkt=35 gang wake, scrCoopForceClearNonSlabParFnaks, or Pelvin alarm[1] cleanup!");
 
 string gmlCancelDia = DecompileSingle("gml_GlobalScript_scrCancelAllDialoguesAndChoices");
+string gmlGotTalkMouth = DecompileSingle("gml_GlobalScript_scrGotTalkMouth");
 string gmlTalkMouth = DecompileSingle("gml_GlobalScript_scrTalkMouthImg");
 string gmlDiaAlarm2 = DecompileSingle("gml_Object_objDialogueAll_Alarm_2");
-if (!gmlCancelDia.Contains("alarm[2] = -1") || !gmlTalkMouth.Contains("whostalking < 0") || !gmlDiaAlarm2.Contains("whostalking < 0"))
-    throw new Exception("Regression: missing whostalking < 0 / alarm[2] = -1 dialogue cancel crash protection!");
+if (!gmlGotTalkMouth.TrimStart().StartsWith("function ") || !gmlTalkMouth.TrimStart().StartsWith("function "))
+    throw new Exception("Regression: gml_GlobalScript_scrGotTalkMouth / scrTalkMouthImg has top-level code outside function wrapper!");
+if (!gmlCancelDia.Contains("alarm[2] = -1") || !gmlGotTalkMouth.Contains("whostalking >= 0") || !gmlTalkMouth.Contains("whostalking >= 0") || !gmlDiaAlarm2.Contains("whostalking < 0"))
+    throw new Exception("Regression: missing whostalking >= 0 / alarm[2] = -1 dialogue cancel crash protection!");
 
 Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang 4-point sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");
