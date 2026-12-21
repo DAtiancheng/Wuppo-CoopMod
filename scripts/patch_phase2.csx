@@ -1318,6 +1318,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
 
     // --- Final Boss Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBankkrent2Warp",
+        "var x_to = arg0;\n    var y_to = arg1;\n    if (Warp <= 0)",
+        "if (scrCoopIsBankkrent2Puppet())\n    {\n        if (instance_exists(objBankkrent) && variable_instance_exists(objBankkrent, \"coop_bk_net_warping\") && objBankkrent.coop_bk_net_warping)\n        {\n            Warp_busy = true;\n            return false;\n        }\n        Warp = 0;\n        Warp_busy = false;\n        return true;\n    }\n    var x_to = arg0;\n    var y_to = arg1;\n    if (Warp <= 0)"
+    );
     group.QueueAppend("gml_Object_objBankkrent_Step_0", "\nscrCoopSyncRemoteBankkrentBody();\n");
     group.QueuePrepend("gml_Object_objBankkrent_Alarm_11", "if (scrCoopShouldSuppressBankkrentBlink()) { alarmSet(11, 30); exit; }\n");
     group.QueueTrimmedLinesFindReplace(

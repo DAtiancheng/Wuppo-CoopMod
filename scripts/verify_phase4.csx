@@ -172,6 +172,7 @@ string[] checkCodes = {
     "gml_Object_objFnakRock_Alarm_0",
     "gml_Object_objBankkrent_Step_0",
     "gml_Object_objBankkrent_Alarm_11",
+    "gml_GlobalScript_scrBankkrent2Warp",
     "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
     "gml_Object_objBankkrentBossController_Step_0",
     "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
@@ -289,5 +290,19 @@ string gmlBkDefP2Step = DecompileSingle("gml_Object_objBankkrentDefinitiveContro
 if (!gmlBkDefP1Step.Contains("scrCoopSyncRemoteBankkrentBody") || !gmlBkDefP2Step.Contains("scrCoopIsBankkrent2Puppet") || !gmlBkDefP2Step.Contains("coop_auth_light_hp") || !gmlBkDefP2Step.Contains("scrCoopSyncRemoteBankkrentBody"))
     throw new Exception("Regression: Bankkrent Definitive Phase 1/2 Step_0 missing puppet authority gate or body sync!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 4-point sync OK!");
+string gmlBk2Warp = DecompileSingle("gml_GlobalScript_scrBankkrent2Warp");
+if (!gmlBk2Warp.TrimStart().StartsWith("function ") || !gmlBk2Warp.Contains("scrCoopIsBankkrent2Puppet"))
+    throw new Exception("Regression: gml_GlobalScript_scrBankkrent2Warp wrapper broken or missing puppet warp short-circuit!");
+
+if (!gmlCoopBossSync.Contains("scrBankkrentAppearence") || !gmlCoopBossSync.Contains("scrCoopClearBankkrentPrePhase2Cutscene") || !gmlCoopBossSync.Contains("coop_last_push_trig_ms") || !gmlCoopBossSync.Contains("attacked_times"))
+    throw new Exception("Regression: scrCoopBossSync missing Bankkrent face variant sync, PrePhase2 cleanup helper, pkt=35 500ms cooldown, or attacked_times sync!");
+
+string gmlDeathRevive = DecompileSingle("gml_GlobalScript_scrCoopBossDeathRevive");
+if (!gmlDeathRevive.Contains("objBankkrentDefinitiveController") || !gmlDeathRevive.Contains("objBankkrentSpiritBomb") || !gmlDeathRevive.Contains("objBankkrentFredrick"))
+    throw new Exception("Regression: scrCoopBossDeathRevive missing Bankkrent Phase 1/2 silent wipe cleanup!");
+
+if (!gmlCoopCombat.Contains("_cur_dmg * (_target_max / _cur_max)"))
+    throw new Exception("Regression: scrCoopApplyBossInitScaling missing pre-damaged wake HP preservation!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 full sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

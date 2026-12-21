@@ -1095,13 +1095,16 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
 
     var _already_scaled = (variable_instance_exists(id, "coop_base_hp2") && coop_base_hp2 > 0);
     var _base_max = _already_scaled ? max(1, coop_base_hp2) : max(1, Hp[2]);
-    var _pre_dmg = _already_scaled ? 0 : clamp(_base_max - Hp[1], 0, max(0, _base_max - 1));
+    var _cur_max = max(1, Hp[2]);
+    var _cur_dmg = clamp(_cur_max - Hp[1], 0, max(0, _cur_max - 1));
+    var _target_max = (_bmult > 1.01) ? max(1, round(_base_max * _bmult)) : _base_max;
+    var _pre_dmg = _already_scaled ? clamp(round(_cur_dmg * (_target_max / _cur_max)), 0, max(0, _target_max - 1)) : clamp(_base_max - Hp[1], 0, max(0, _base_max - 1));
     coop_base_hp2 = _base_max;
     coop_applied_mult = 1.0;
 
     if (_bmult > 1.01)
     {
-        Hp[2] = max(1, round(_base_max * _bmult));
+        Hp[2] = _target_max;
         Hp[1] = clamp(Hp[2] - _pre_dmg, 1, Hp[2]);
         coop_applied_mult = _bmult;
 
