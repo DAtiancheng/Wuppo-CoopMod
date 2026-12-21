@@ -55,6 +55,15 @@ function scrCoopPushFullRoomStateNow()
     if (scrCoopAmIBossAuthority(my_rm))
     {
         scrCoopSendBossSnapshotNow(true, 1);
+        if (instance_exists(objAllFnakkersAreAMiniBossController))
+        {
+            var _afc_push = instance_find(objAllFnakkersAreAMiniBossController, 0);
+            with (_afc_push)
+            {
+                scrCoopOnLocalBossTriggered();
+            }
+            scrCoopSendBossHpSyncNow(_afc_push);
+        }
     }
     if (scrCoopAmIRoomAuthority(my_rm))
     {
@@ -1811,7 +1820,7 @@ function scrCoopOnLocalBossTriggered()
         return _mk_ret;
     }
     var bkind = scrCoopBossGetSyncKind(id);
-    if (bkind <= 0)
+    if (bkind <= 0 && object_index != objAllFnakkersAreAMiniBossController)
     {
         scrCoopLog("[BOSS_TRIGGER] Local non-puppet Boss initialized objBossHP: " + scrCoopDescribeObject(object_index) + " (hp synced via pkt 22/21/39)");
         return 0;
@@ -1874,9 +1883,13 @@ function scrCoopOnLocalBossTriggered()
         }
     }
 
-    if (scrCoopAmIBossAuthority(my_rm))
+    if (bkind > 0 && scrCoopAmIBossAuthority(my_rm))
     {
         scrCoopSendBossSnapshotNow(true, 1);
+    }
+    else if (object_index == objAllFnakkersAreAMiniBossController && scrCoopAmIRoomAuthority(my_rm))
+    {
+        scrCoopSendEnemySnapshotFullTcpNow();
     }
     return 1;
 }
@@ -1911,12 +1924,116 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask)
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController)
     {
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
     scrCoopLog("[BOSS_TRIGGER] Received pkt=35 BossTrigger from P" + string(s_pid) + " b_obj=" + scrCoopDescribeObject(b_obj) + " hp=" + string(rhp1) + "/" + string(rhp2));
+
+    if (b_obj == objAllFnakkersAreAMiniBossController)
+    {
+        if (!instance_exists(parFnak) || rhp1 <= 0)
+        {
+            return 0;
+        }
+        if (rm_id == rm_44_395)
+        {
+            if (instance_exists(objFnakkerVriendenCreator) && objFnakkerVriendenCreator.STAGE >= 6)
+            {
+                return 0;
+            }
+            if (instance_exists(objFnakPelvin1))
+            {
+                with (objFnakPelvin1) { alarm[1] = -1; }
+            }
+            if (instance_exists(objFnakkerVriendenCreator))
+            {
+                with (objFnakkerVriendenCreator)
+                {
+                    if (STAGE < 4)
+                    {
+                        scrCancelAllDialoguesAndChoices();
+                        if (PARALYZE != -1 && instance_exists(PARALYZE))
+                        {
+                            with (PARALYZE) { instance_destroy(); }
+                            PARALYZE = -1;
+                        }
+                        if (!instance_exists(objInventory) && instance_exists(parMenu))
+                        {
+                            with (parMenu) { instance_destroy(); }
+                        }
+                        if (instance_exists(objFnakdoorUp))
+                        {
+                            with (objFnakdoorUp)
+                            {
+                                M = 1;
+                                scalespd = 0;
+                            }
+                        }
+                        STAGE = 4;
+                        alarmSet(1, 1);
+                    }
+                }
+            }
+        }
+        else if (rm_id == rm_45_398)
+        {
+            if (is_message())
+            {
+                scrCancelAllDialoguesAndChoices();
+            }
+            if (!instance_exists(objInventory) && instance_exists(parMenu))
+            {
+                with (parMenu) { instance_destroy(); }
+            }
+            if (instance_exists(objFnakkerDrumcirkelController))
+            {
+                with (objFnakkerDrumcirkelController)
+                {
+                    if (variable_instance_exists(id, "SFDC_SAMPLE") && SFDC_SAMPLE != -1 && scrSoundIsPlaying(SFDC_SAMPLE))
+                    {
+                        scrSoundStop(SFDC_SAMPLE);
+                    }
+                    instance_destroy();
+                }
+            }
+        }
+        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            objBobo.PARALYZED = 0;
+        }
+        scrMusicEvent(667);
+        with (parFnak)
+        {
+            if (object_index != objFnakSlab1 && object_index != objFnakSlab2)
+            {
+                violent = true;
+            }
+        }
+        if (!instance_exists(objAllFnakkersAreAMiniBossController))
+        {
+            global.coop_force_spawning_boss = true;
+            instance_create(rx, ry, objAllFnakkersAreAMiniBossController);
+            global.coop_force_spawning_boss = false;
+        }
+        if (instance_exists(objAllFnakkersAreAMiniBossController))
+        {
+            var _afc_inst = instance_find(objAllFnakkersAreAMiniBossController, 0);
+            var _want_hp2 = (rhp2 > 0) ? rhp2 : _afc_inst.Hp[2];
+            var _want_hp1 = clamp(rhp1, 1, max(1, _want_hp2));
+            scrCoopEnsureBossHPForInstance(_afc_inst, _want_hp1, _want_hp2, "pkt35_fnak_gang");
+            if (scrCoopAmIBossAuthority(rm_id))
+            {
+                scrCoopSendBossHpSyncNow(_afc_inst);
+            }
+        }
+        if (scrCoopAmIRoomAuthority(rm_id))
+        {
+            scrCoopSendEnemySnapshotFullTcpNow();
+        }
+        return 1;
+    }
 
     if (b_obj == objTLWF)
     {
@@ -2154,6 +2271,37 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
     return 1;
 }
 
+function scrCoopForceClearNonSlabParFnaks()
+{
+    if (instance_exists(objFnakPelvin1))
+    {
+        with (objFnakPelvin1)
+        {
+            alarm[1] = -1;
+        }
+    }
+    if (instance_exists(parFnak))
+    {
+        with (parFnak)
+        {
+            if (object_index != objFnakSlab1 && object_index != objFnakSlab2)
+            {
+                if (variable_instance_exists(id, "Hp")) { Hp[1] = 0; }
+                scrEnemyDie();
+                if (instance_exists(id)) { instance_destroy(); }
+            }
+        }
+    }
+    if (instance_exists(objAllFnakkersAreAMiniBossController))
+    {
+        with (objAllFnakkersAreAMiniBossController)
+        {
+            if (variable_instance_exists(id, "Hp")) { Hp[1] = 0; }
+            instance_destroy();
+        }
+    }
+}
+
 function scrCoopOnAllFnakkersMiniBossCleared()
 {
     if (variable_global_exists("coop_silent_boss_cleanup") && global.coop_silent_boss_cleanup)
@@ -2169,6 +2317,24 @@ function scrCoopOnAllFnakkersMiniBossCleared()
         with (objBossHP)
         {
             instance_destroy();
+        }
+    }
+    if (room == rm_44_395)
+    {
+        if (instance_exists(objFnakPelvin1))
+        {
+            with (objFnakPelvin1) { alarm[1] = -1; }
+        }
+        if (instance_exists(objFnakkerVriendenCreator))
+        {
+            with (objFnakkerVriendenCreator)
+            {
+                if (STAGE < 5 && STAGE != -1)
+                {
+                    alarm[1] = -1;
+                    STAGE = 5;
+                }
+            }
         }
     }
     if (variable_global_exists("coop_downed") && global.coop_downed)
@@ -2384,6 +2550,10 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
     }
     else if (b_obj == objAllFnakkersAreAMiniBossController)
     {
+        if (instance_exists(objFnakPelvin1))
+        {
+            with (objFnakPelvin1) { alarm[1] = -1; }
+        }
         if (room == rm_44_395 && instance_exists(objFnakkerVriendenCreator))
         {
             with (objFnakkerVriendenCreator)
@@ -2396,37 +2566,39 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
                         with (PARALYZE) { instance_destroy(); }
                         PARALYZE = -1;
                     }
-                    with (objFnakdoorUp) { M = 1; }
+                    if (!instance_exists(objInventory) && instance_exists(parMenu))
+                    {
+                        with (parMenu) { instance_destroy(); }
+                    }
+                    if (instance_exists(objFnakdoorUp))
+                    {
+                        with (objFnakdoorUp) { M = 1; }
+                    }
+                    alarm[1] = -1;
                     STAGE = 5;
                 }
             }
         }
         if (room == rm_45_398 && instance_exists(objFnakkerDrumcirkelController))
         {
-            with (objFnakkerDrumcirkelController) { instance_destroy(); }
-        }
-        if (instance_exists(parFnak))
-        {
-            with (parFnak)
+            with (objFnakkerDrumcirkelController)
             {
-                if (object_index == objFnakker1 || (object_index != objFnakSlab1 && object_index != objFnakSlab2 && variable_instance_exists(id, "violent") && violent))
+                if (variable_instance_exists(id, "SFDC_SAMPLE") && SFDC_SAMPLE != -1 && scrSoundIsPlaying(SFDC_SAMPLE))
                 {
-                    if (variable_instance_exists(id, "Hp")) { Hp[1] = 0; }
-                    scrEnemyDie();
+                    scrSoundStop(SFDC_SAMPLE);
                 }
-            }
-        }
-        if (instance_exists(objAllFnakkersAreAMiniBossController))
-        {
-            with (objAllFnakkersAreAMiniBossController)
-            {
-                if (variable_instance_exists(id, "Hp")) { Hp[1] = 0; }
                 instance_destroy();
             }
         }
+        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            objBobo.PARALYZED = 0;
+        }
+        scrCoopForceClearNonSlabParFnaks();
     }
     else if (b_obj == objFnakkerVriendenCreator)
     {
+        scrCoopForceClearNonSlabParFnaks();
         if (instance_exists(objFnakdoorUp))
         {
             with (objFnakdoorUp)
@@ -2438,29 +2610,39 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         {
             with (objFnakkerVriendenCreator)
             {
+                scrCancelAllDialoguesAndChoices();
                 if (PARALYZE != -1 && instance_exists(PARALYZE))
                 {
                     with (PARALYZE) { instance_destroy(); }
                     PARALYZE = -1;
                 }
+                if (!instance_exists(objInventory) && instance_exists(parMenu))
+                {
+                    with (parMenu) { instance_destroy(); }
+                }
+                alarm[1] = -1;
                 STAGE = 9;
             }
+        }
+        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            objBobo.PARALYZED = 0;
         }
     }
     else if (b_obj == objDSFnakkerDrumcirkelChecker)
     {
         if (instance_exists(objFnakkerDrumcirkelController))
         {
-            with (objFnakkerDrumcirkelController) { instance_destroy(); }
+            with (objFnakkerDrumcirkelController)
+            {
+                if (variable_instance_exists(id, "SFDC_SAMPLE") && SFDC_SAMPLE != -1 && scrSoundIsPlaying(SFDC_SAMPLE))
+                {
+                    scrSoundStop(SFDC_SAMPLE);
+                }
+                instance_destroy();
+            }
         }
-        if (instance_exists(objFnakker1))
-        {
-            with (objFnakker1) { Hp[1] = 0; scrEnemyDie(); }
-        }
-        if (instance_exists(objAllFnakkersAreAMiniBossController))
-        {
-            with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
-        }
+        scrCoopForceClearNonSlabParFnaks();
         if (instance_exists(objDSFnakkerDrumcirkelChecker))
         {
             with (objDSFnakkerDrumcirkelChecker)

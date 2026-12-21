@@ -401,6 +401,11 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n    }",
         "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n        scrCoopOnLocalEnemyDamaged(arg[0], arg[1], ZeDamage, arg[3], arg[4]);\n    }"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyDie",
+        "instance_destroy();\n        global.totenemiesKilled += 1;",
+        "instance_destroy();\n        global.totenemiesKilled += 1;\n        if (object_index == parFnak || object_is_ancestor(object_index, parFnak)) { scrCoopOnParFnakDied(); }"
+    );
 
     // Gumgumgun & Shockgun projectiles (objBoboGumball & child objBoboShockball)
     group.QueuePrepend(
@@ -513,9 +518,10 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
 
 void ApplyRegularEnemyHooks(CodeImportGroup group)
 {
-    // Combat Fnakkers (objFnakker1, objFnakiant1 via inheritance, objFnakled1, objFnakSlab1, objFnakSlab2)
+    // Combat Fnakkers (objFnakker1, objFnakFrank1, objFnakiant1 via inheritance, objFnakled1, objFnakSlab1, objFnakSlab2)
     foreach (string fnakStep in new[] {
         "gml_Object_objFnakker1_Step_0",
+        "gml_Object_objFnakFrank1_Step_0",
         "gml_Object_objFnakled1_Step_0",
         "gml_Object_objFnakSlab1_Step_0",
         "gml_Object_objFnakSlab2_Step_0"
@@ -1243,6 +1249,24 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
 
     // --- Fnakker Friends / Church MiniBoss Wave Controller (rm_44_395 / rm_45_398) ---
+    group.QueuePrepend(
+        "gml_Object_objAllFnakkersAreAMiniBossController_Create_0",
+        "if (instance_number(objAllFnakkersAreAMiniBossController) > 1) { instance_destroy(); exit; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n{\n    with (parFnak) { if (object_index != objFnakSlab1 && object_index != objFnakSlab2) { violent = true; } }\n    exit;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
+        "fnakHap[i] = fnak[i].Hp[1];",
+        "fnakHap[i] = max(0, fnak[i].Hp[1]);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
+        "if (HPPP != lastHP)\n{\n    Hp[1] = HPPP;\n    scrBossHPupdate();\n}",
+        "if (HPPP != lastHP)\n{\n    Hp[1] = HPPP;\n    scrBossHPupdate();\n    scrCoopSendBossHpSyncNow(id);\n}"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
         "if (DEAD >= TOTAL_FNAKKERS)\n{\n    instance_destroy();\n}",

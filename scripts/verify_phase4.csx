@@ -58,6 +58,7 @@ string[] checkCodes = {
     "gml_GlobalScript_scrMinimapDrawArea",
     "gml_GlobalScript_scrBoboDraw",
     "gml_GlobalScript_scrEnemyGetHit",
+    "gml_GlobalScript_scrEnemyDie",
     "gml_GlobalScript_scrBossHPupdate",
     "gml_GlobalScript_scrBossInitialize",
     "gml_GlobalScript_scrBosskill",
@@ -145,8 +146,10 @@ string[] checkCodes = {
     "gml_Object_objKnevisSuckin_Step_0",
     "gml_Object_objKnevisSuckin_Collision_objBoboGumball",
     "gml_Object_objChefnaquer_Step_0",
+    "gml_Object_objAllFnakkersAreAMiniBossController_Create_0",
     "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
     "gml_Object_objFnakker1_Step_0",
+    "gml_Object_objFnakFrank1_Step_0",
     "gml_Object_objFnakker1_Alarm_0",
     "gml_Object_objBlione1_Step_0",
     "gml_Object_objBlione1_Alarm_0",
@@ -211,6 +214,28 @@ if (!gmlMgrStep0.Contains("boss_diag_tick"))
 string gmlCoopEnemies = DecompileSingle("gml_GlobalScript_scrCoopEnemies");
 if (!gmlCoopEnemies.Contains("slot_udp_verified"))
     throw new Exception("Regression: scrCoopEnemies missing slot_udp_verified gate!");
+if (!gmlCoopEnemies.Contains("objFnakKnarf1") || !gmlCoopEnemies.Contains("objFnakPelvin1") || !gmlCoopEnemies.Contains("objFnakFrank1") || !gmlCoopEnemies.Contains("objFnakGnurk1") || !gmlCoopEnemies.Contains("scrCoopOnParFnakDied"))
+    throw new Exception("Regression: scrCoopEnemies missing named gang Fnakker sync or scrCoopOnParFnakDied!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + tiered logs + Step_0 throttle OK!");
+string gmlFrankStep = DecompileSingle("gml_Object_objFnakFrank1_Step_0");
+if (!gmlFrankStep.Contains("scrCoopIsEnemyPuppet"))
+    throw new Exception("Regression: objFnakFrank1_Step_0 missing scrCoopIsEnemyPuppet guard!");
+
+string gmlAfcCreate = DecompileSingle("gml_Object_objAllFnakkersAreAMiniBossController_Create_0");
+if (!gmlAfcCreate.Contains("instance_number(objAllFnakkersAreAMiniBossController) > 1"))
+    throw new Exception("Regression: objAllFnakkersAreAMiniBossController_Create_0 missing singleton guard!");
+
+string gmlAfcStep = DecompileSingle("gml_Object_objAllFnakkersAreAMiniBossController_Step_0");
+if (!gmlAfcStep.Contains("scrCoopAmIBossAuthority") || !gmlAfcStep.Contains("scrCoopSendBossHpSyncNow"))
+    throw new Exception("Regression: objAllFnakkersAreAMiniBossController_Step_0 missing authority-only HP bar drive!");
+
+string gmlCoopCombat = DecompileSingle("gml_GlobalScript_scrCoopCombat");
+if (!gmlCoopCombat.Contains("coop_hp_scaled") || !gmlCoopCombat.Contains("scrCoopSendBossHpSyncNow") || !gmlCoopCombat.Contains("scrCoopIsNamedGangFnakObj"))
+    throw new Exception("Regression: scrCoopCombat missing coop_hp_scaled guard, scrCoopSendBossHpSyncNow, or named leader distance relaxation!");
+
+string gmlCoopBossSync = DecompileSingle("gml_GlobalScript_scrCoopBossSync");
+if (!gmlCoopBossSync.Contains("pkt35_fnak_gang") || !gmlCoopBossSync.Contains("alarm[1] = -1") || !gmlCoopBossSync.Contains("scrCoopForceClearNonSlabParFnaks"))
+    throw new Exception("Regression: scrCoopBossSync missing pkt=35 gang wake, scrCoopForceClearNonSlabParFnaks, or Pelvin alarm[1] cleanup!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang 4-point sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

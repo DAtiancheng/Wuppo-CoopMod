@@ -1,3 +1,8 @@
+function scrCoopIsNamedGangFnakObj(arg0)
+{
+    return (arg0 == objFnakKnarf1 || arg0 == objFnakPelvin1 || arg0 == objFnakFrank1 || arg0 == objFnakGnurk1);
+}
+
 function scrCoopEnemyGetSyncKind(arg0)
 {
     var inst = arg0;
@@ -14,6 +19,17 @@ function scrCoopEnemyGetSyncKind(arg0)
             case objFnakiant1:
             case objFnakled1:
                 if ((!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
+                {
+                    kind = 1;
+                }
+                break;
+
+            case objFnakKnarf1:
+            case objFnakPelvin1:
+            case objFnakFrank1:
+            case objFnakGnurk1:
+                var _in_gang_boss = instance_exists(objAllFnakkersAreAMiniBossController);
+                if ((_in_gang_boss || (variable_instance_exists(id, "violent") && violent)) && (!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && (_in_gang_boss ? !scrAmITalking(1) : !scrAmITalking()))
                 {
                     kind = 1;
                 }
@@ -474,7 +490,7 @@ function scrCoopSendEnemySnapshotFullTcpNow()
     with (objCoopManager)
     {
         var max_batch = 28;
-        var is_full = (total_cnt <= max_batch) ? 1 : 0;
+        var is_full = (total_cnt <= max_batch) ? 2 : 0;
         var batch_cnt = min(total_cnt, max_batch);
         buffer_seek(tx_buf, buffer_seek_start, 0);
         buffer_write(tx_buf, buffer_u16, 22352);
@@ -660,13 +676,14 @@ function scrCoopFindOrSpawnPuppetEnemy(arg0, arg1, arg2, arg3, arg4)
             }
         }
     }
-    if (best_unmatched != noone && (eid < 100 || best_dist < 96))
+    var is_unique_leader = scrCoopIsNamedGangFnakObj(obj_idx);
+    if (best_unmatched != noone && (eid < 100 || best_dist < 96 || is_unique_leader))
     {
         scrCoopInitEnemySyncFields(best_unmatched, eid);
         return best_unmatched;
     }
 
-    if (eid >= 100 && rhp1 > 0)
+    if (!is_unique_leader && eid >= 100 && rhp1 > 0)
     {
         var spawned = instance_create(rx, ry, obj_idx);
         if (instance_exists(spawned))
@@ -747,20 +764,30 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
 
     scrCoopEnsureRoomEnemyIds();
 
-    if (is_full == 1)
+    var in_gang_boss = instance_exists(objAllFnakkersAreAMiniBossController);
+    if (is_full >= 1)
     {
         with (parEnemy)
         {
-            if (scrCoopEnemyGetSyncKind(id) > 0 && variable_instance_exists(id, "coop_missing_snaps"))
+            if (scrCoopEnemyGetSyncKind(id) > 0)
             {
-                coop_missing_snaps += 1;
+                if (!variable_instance_exists(id, "coop_missing_snaps") && in_gang_boss)
+                {
+                    coop_missing_snaps = 0;
+                }
+                if (variable_instance_exists(id, "coop_missing_snaps"))
+                {
+                    var fast_purge = (is_full >= 2 && ((variable_instance_exists(id, "coop_has_net") && coop_has_net) || in_gang_boss));
+                    coop_missing_snaps += (fast_purge ? 2 : 1);
+                }
             }
         }
         with (objSpom)
         {
             if (scrCoopEnemyGetSyncKind(id) > 0 && variable_instance_exists(id, "coop_missing_snaps"))
             {
-                coop_missing_snaps += 1;
+                var fast_spom = (is_full >= 2 && variable_instance_exists(id, "coop_has_net") && coop_has_net);
+                coop_missing_snaps += (fast_spom ? 2 : 1);
             }
         }
     }
@@ -810,7 +837,7 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
         }
     }
 
-    if (is_full == 1)
+    if (is_full >= 1)
     {
         with (parEnemy)
         {
@@ -818,7 +845,7 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
             {
                 if (coop_missing_snaps >= 2)
                 {
-                    if (variable_instance_exists(id, "coop_has_net") && coop_has_net)
+                    if ((variable_instance_exists(id, "coop_has_net") && coop_has_net) || in_gang_boss)
                     {
                         Hp[1] = 0;
                         scrEnemyDie();
@@ -1235,4 +1262,23 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
         }
     }
     return 1;
+}
+
+function scrCoopOnParFnakDied()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    if ((variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill) || (variable_global_exists("coop_silent_boss_cleanup") && global.coop_silent_boss_cleanup))
+    {
+        return 0;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm >= 0 && scrCoopSameRoomCount() > 0 && scrCoopAmIRoomAuthority(my_rm))
+    {
+        scrCoopSendEnemySnapshotFullTcpNow();
+        return 1;
+    }
+    return 0;
 }

@@ -818,7 +818,8 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         return 0;
     }
-    if (!boss_flag && best_dist > 280)
+    var _gang_unique = (instance_exists(objAllFnakkersAreAMiniBossController) && scrCoopIsNamedGangFnakObj(obj_idx));
+    if (!boss_flag && !_gang_unique && best_dist > 280)
     {
         return 0;
     }
@@ -930,6 +931,29 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
     if (_is_remote_init)
     {
         var _eff_m = max(1.0, _bmult);
+        if (object_index == objAllFnakkersAreAMiniBossController && variable_instance_exists(id, "TOTAL_FNAKKERS") && _eff_m > 1.01)
+        {
+            var _rsum_fnak = 0;
+            for (var _rfi = 0; _rfi <= TOTAL_FNAKKERS; _rfi += 1)
+            {
+                if (instance_exists(fnak[_rfi]))
+                {
+                    if (!variable_instance_exists(fnak[_rfi], "coop_hp_scaled") || !fnak[_rfi].coop_hp_scaled)
+                    {
+                        fnak[_rfi].Hp[2] = max(1, round(fnak[_rfi].Hp[2] * _eff_m));
+                        fnak[_rfi].Hp[1] = max(1, round(fnak[_rfi].Hp[1] * _eff_m));
+                        fnak[_rfi].coop_hp_scaled = true;
+                    }
+                    fnakHap[_rfi] = fnak[_rfi].Hp[1];
+                    _rsum_fnak += fnak[_rfi].Hp[1];
+                }
+            }
+            if (_rsum_fnak > 0)
+            {
+                Hp[2] = _rsum_fnak;
+                Hp[1] = _rsum_fnak;
+            }
+        }
         coop_base_hp2 = max(1, round(Hp[2] / _eff_m));
         coop_applied_mult = _eff_m;
         return raw_hp_extra;
@@ -972,8 +996,12 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
             {
                 if (instance_exists(fnak[_fi]))
                 {
-                    fnak[_fi].Hp[2] = max(1, round(fnak[_fi].Hp[2] * _bmult));
-                    fnak[_fi].Hp[1] = max(1, round(fnak[_fi].Hp[1] * _bmult));
+                    if (!variable_instance_exists(fnak[_fi], "coop_hp_scaled") || !fnak[_fi].coop_hp_scaled)
+                    {
+                        fnak[_fi].Hp[2] = max(1, round(fnak[_fi].Hp[2] * _bmult));
+                        fnak[_fi].Hp[1] = max(1, round(fnak[_fi].Hp[1] * _bmult));
+                        fnak[_fi].coop_hp_scaled = true;
+                    }
                     fnakHap[_fi] = fnak[_fi].Hp[1];
                     _sum_fnak += fnak[_fi].Hp[1];
                 }
@@ -993,6 +1021,54 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
         scrCoopLog("[BOSS_HP_SCALE] Init scaled " + scrCoopDescribeObject(object_index) + " base=" + string(_base_max) + " -> " + string(Hp[1]) + "/" + string(Hp[2]) + " (pre_dmg=" + string(_pre_dmg) + ", mult=" + string_format(_bmult, 1, 2) + "x)");
     }
     return raw_hp_extra;
+}
+
+function scrCoopSendBossHpSyncNow(arg0)
+{
+    var boss_inst = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0 || scrCoopIsInTitleScreen() || scrCoopSameRoomCount() <= 0 || !scrCoopAmIBossAuthority(my_rm))
+    {
+        return 0;
+    }
+    if (boss_inst == noone || boss_inst <= 0 || !instance_exists(boss_inst) || !variable_instance_exists(boss_inst, "Hp"))
+    {
+        return 0;
+    }
+    var b_obj = boss_inst.object_index;
+    var b_hp1 = boss_inst.Hp[1];
+    var b_hp2 = boss_inst.Hp[2];
+    with (objCoopManager)
+    {
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 22);
+        buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
+        buffer_write(tx_buf, buffer_s16, my_rm);
+        buffer_write(tx_buf, buffer_u16, b_obj);
+        buffer_write(tx_buf, buffer_f32, b_hp1);
+        buffer_write(tx_buf, buffer_f32, b_hp2);
+        var sz = buffer_tell(tx_buf);
+        if (global.coop_mode == 1)
+        {
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
+                {
+                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
+        {
+            network_send_packet(tcp_client, tx_buf, sz);
+        }
+    }
+    return 1;
 }
 
 function scrCoopUpdateDynamicBossScaling()
@@ -1028,53 +1104,46 @@ function scrCoopUpdateDynamicBossScaling()
             coop_base_hp2 = Hp[2];
             coop_applied_mult = 1.0;
         }
-        if (abs(coop_applied_mult - mult) > 0.05)
+        if (abs(coop_applied_mult - mult) > 0.05 && (object_index != objAllFnakkersAreAMiniBossController || am_auth))
         {
             var _old_hp2 = Hp[2];
-            var ratio = 1.0;
-            if (Hp[2] > 0)
+            if (object_index == objAllFnakkersAreAMiniBossController && variable_instance_exists(id, "TOTAL_FNAKKERS"))
             {
-                ratio = clamp(Hp[1] / Hp[2], 0.01, 1.0);
+                var _m_ratio = mult / max(0.1, coop_applied_mult);
+                var _dsum_fnak = 0;
+                for (var _dfi = 0; _dfi <= TOTAL_FNAKKERS; _dfi += 1)
+                {
+                    if (instance_exists(fnak[_dfi]))
+                    {
+                        fnak[_dfi].Hp[2] = max(1, round(fnak[_dfi].Hp[2] * _m_ratio));
+                        fnak[_dfi].Hp[1] = max(1, round(fnak[_dfi].Hp[1] * _m_ratio));
+                        fnak[_dfi].coop_hp_scaled = true;
+                        fnakHap[_dfi] = fnak[_dfi].Hp[1];
+                        _dsum_fnak += fnak[_dfi].Hp[1];
+                    }
+                }
+                Hp[2] = max(1, round(coop_base_hp2 * mult));
+                Hp[1] = clamp(_dsum_fnak, 1, Hp[2]);
             }
-            Hp[2] = max(1, round(coop_base_hp2 * mult));
-            Hp[1] = max(1, round(Hp[2] * ratio));
+            else
+            {
+                var ratio = 1.0;
+                if (Hp[2] > 0)
+                {
+                    ratio = clamp(Hp[1] / Hp[2], 0.01, 1.0);
+                }
+                Hp[2] = max(1, round(coop_base_hp2 * mult));
+                Hp[1] = max(1, round(Hp[2] * ratio));
+            }
             coop_applied_mult = mult;
             scrBossHPupdate();
             scrCoopLog("[BOSS_HP_SCALE] Dynamic rescaled " + scrCoopDescribeObject(object_index) + " base=" + string(coop_base_hp2) + " prevMax=" + string(_old_hp2) + " -> " + string(Hp[1]) + "/" + string(Hp[2]) + " (mult=" + string_format(mult, 1, 2) + "x)");
         }
     }
 
-    if (am_auth && scrCoopSameRoomCount() > 0 && instance_exists(boss_found))
+    if (am_auth && instance_exists(boss_found))
     {
-        var b_obj = boss_found.object_index;
-        var b_hp1 = boss_found.Hp[1];
-        var b_hp2 = boss_found.Hp[2];
-        with (objCoopManager)
-        {
-            buffer_seek(tx_buf, buffer_seek_start, 0);
-            buffer_write(tx_buf, buffer_u16, 22352);
-            buffer_write(tx_buf, buffer_u8, 22);
-            buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
-            buffer_write(tx_buf, buffer_s16, my_rm);
-            buffer_write(tx_buf, buffer_u16, b_obj);
-            buffer_write(tx_buf, buffer_f32, b_hp1);
-            buffer_write(tx_buf, buffer_f32, b_hp2);
-            var sz = buffer_tell(tx_buf);
-            if (global.coop_mode == 1)
-            {
-                for (var c = 2; c <= 4; c += 1)
-                {
-                    if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
-                    {
-                        network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                    }
-                }
-            }
-            else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-            {
-                network_send_packet(tcp_client, tx_buf, sz);
-            }
-        }
+        scrCoopSendBossHpSyncNow(boss_found);
     }
     return 1;
 }
@@ -1133,6 +1202,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             {
                 break;
             }
+            var prev_hp2 = Hp[2];
             if (auth_hp2 > 0)
             {
                 Hp[2] = auth_hp2;
@@ -1142,7 +1212,8 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             {
                 scrCoopEnsureBossHPForInstance(id, auth_hp1, auth_hp2, "pkt22_late_join");
             }
-            if (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0))
+            var hp_changed = (object_index == objAllFnakkersAreAMiniBossController) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
+            if (hp_changed)
             {
                 Hp[1] = auth_hp1;
                 if (instance_exists(objBossHP) && object_index != objMiniBlendbjick)
