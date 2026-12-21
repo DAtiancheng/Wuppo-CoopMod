@@ -58,9 +58,24 @@ function scrCoopPushFullRoomStateNow()
         if (instance_exists(objAllFnakkersAreAMiniBossController))
         {
             var _afc_push = instance_find(objAllFnakkersAreAMiniBossController, 0);
-            with (_afc_push)
+            var _need_gang_trig = false;
+            with (objCoopManager)
             {
-                scrCoopOnLocalBossTriggered();
+                for (var _ci = 1; _ci <= 4; _ci += 1)
+                {
+                    if (_ci != global.coop_local_pid && slot_active[_ci] && slot_room[_ci] == my_rm && !slot_in_boss[_ci])
+                    {
+                        _need_gang_trig = true;
+                        break;
+                    }
+                }
+            }
+            if (_need_gang_trig)
+            {
+                with (_afc_push)
+                {
+                    scrCoopOnLocalBossTriggered();
+                }
             }
             scrCoopSendBossHpSyncNow(_afc_push);
         }
@@ -2003,7 +2018,6 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         {
             objBobo.PARALYZED = 0;
         }
-        scrMusicEvent(667);
         with (parFnak)
         {
             if (object_index != objFnakSlab1 && object_index != objFnakSlab2)
@@ -2013,6 +2027,7 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         }
         if (!instance_exists(objAllFnakkersAreAMiniBossController))
         {
+            scrMusicEvent(667);
             global.coop_force_spawning_boss = true;
             instance_create(rx, ry, objAllFnakkersAreAMiniBossController);
             global.coop_force_spawning_boss = false;
@@ -2623,6 +2638,14 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
                 alarm[1] = -1;
                 STAGE = 9;
             }
+        }
+        if (instance_exists(objFnakSlab1))
+        {
+            with (objFnakSlab1) { M = 1; }
+        }
+        if (instance_exists(objFnakSlab2))
+        {
+            with (objFnakSlab2) { M = 1; }
         }
         if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
         {

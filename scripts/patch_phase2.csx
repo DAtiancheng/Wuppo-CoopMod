@@ -240,6 +240,35 @@ void ApplyCoreHooks(CodeImportGroup group)
         "objCamera.ROOMSWAPDIRECTION = arg0;",
         "if (scrCoopPreRoomChangeGuard(arg0))\n    {\n        exit;\n    }\n    objCamera.ROOMSWAPDIRECTION = arg0;"
     );
+
+    // Fix vanilla GML `whostalking = -1` (`self`) crash in scrTalkMouthImg / objDialogueAll when cancelling dialogues during Alarm_2 pauses
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrCancelAllDialoguesAndChoices",
+        "alarm[1] = -1;",
+        "alarm[1] = -1;\n        alarm[2] = -1;\n        alarm[3] = -1;\n        alarm[6] = -1;\n        visible = false;\n        pos = 0;\n        ds_queue_clear(message);"
+    );
+    group.QueuePrepend(
+        "gml_GlobalScript_scrGotTalkMouth",
+        "if (whostalking < 0) { return false; }\n"
+    );
+    group.QueuePrepend(
+        "gml_GlobalScript_scrTalkMouthImg",
+        "if (whostalking < 0 || !instance_exists(whostalking)) { exit; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objDialogueAll_Alarm_2",
+        "if (whostalking < 0 || !instance_exists(whostalking) || !is_message()) { visible = false; exit; }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDialogueAllDraw2",
+        "var GuiScale = gusc2 * global.guiScale;",
+        "var GuiScale = gusc2 * global.guiScale;\n    if (visible && whostalking < 0)\n    {\n        visible = false;\n        if (is_message()) { message_clear_everything(); }\n        exit;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDialogueAll_Step_0",
+        "if (instance_exists(whostalking))",
+        "if (whostalking >= 0 && instance_exists(whostalking))"
+    );
 }
 
 // ============================================================================

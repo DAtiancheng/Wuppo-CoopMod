@@ -66,6 +66,12 @@ string[] checkCodes = {
     "gml_GlobalScript_scrLoadGame2",
     "gml_GlobalScript_scrRestartToTitleScreen",
     "gml_GlobalScript_scrRoomChange",
+    "gml_GlobalScript_scrCancelAllDialoguesAndChoices",
+    "gml_GlobalScript_scrGotTalkMouth",
+    "gml_GlobalScript_scrTalkMouthImg",
+    "gml_GlobalScript_scrDialogueAllDraw2",
+    "gml_Object_objDialogueAll_Alarm_2",
+    "gml_Object_objDialogueAll_Step_0",
     "gml_Object_objTheLift_Step_0",
     "gml_GlobalScript_scrBoboDontLeaveMapOnAccident",
     "gml_GlobalScript_scrBoboDead",
@@ -236,6 +242,12 @@ if (!gmlCoopCombat.Contains("coop_hp_scaled") || !gmlCoopCombat.Contains("scrCoo
 string gmlCoopBossSync = DecompileSingle("gml_GlobalScript_scrCoopBossSync");
 if (!gmlCoopBossSync.Contains("pkt35_fnak_gang") || !gmlCoopBossSync.Contains("alarm[1] = -1") || !gmlCoopBossSync.Contains("scrCoopForceClearNonSlabParFnaks"))
     throw new Exception("Regression: scrCoopBossSync missing pkt=35 gang wake, scrCoopForceClearNonSlabParFnaks, or Pelvin alarm[1] cleanup!");
+
+string gmlCancelDia = DecompileSingle("gml_GlobalScript_scrCancelAllDialoguesAndChoices");
+string gmlTalkMouth = DecompileSingle("gml_GlobalScript_scrTalkMouthImg");
+string gmlDiaAlarm2 = DecompileSingle("gml_Object_objDialogueAll_Alarm_2");
+if (!gmlCancelDia.Contains("alarm[2] = -1") || !gmlTalkMouth.Contains("whostalking < 0") || !gmlDiaAlarm2.Contains("whostalking < 0"))
+    throw new Exception("Regression: missing whostalking < 0 / alarm[2] = -1 dialogue cancel crash protection!");
 
 Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang 4-point sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");
