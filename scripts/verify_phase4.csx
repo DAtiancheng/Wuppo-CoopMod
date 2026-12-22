@@ -179,7 +179,9 @@ string[] checkCodes = {
     "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
     "gml_Object_objBankkrentBossController_Step_0",
     "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
-    "gml_Object_objBankkrentDefinitiveController_Step_0"
+    "gml_Object_objBankkrentDefinitiveController_Step_0",
+    "gml_Object_objBramFight_Step_2",
+    "gml_Object_objBramFight_Destroy_0"
 };
 
 string verifyDir = @"c:\Antigravity\Wuppo-CoopMod\decompiled\verified_phase4";
@@ -327,5 +329,16 @@ string gmlDiaAllStep = DecompileSingle("gml_Object_objDialogueAll_Step_0");
 if (!gmlDiaChoiceStep.Contains("scrCoopIsDialogueInputBlocked") || !gmlDiaAllStep.Contains("scrCoopIsDialogueInputBlocked"))
     throw new Exception("Regression: objDialogueChoice_Step_0 / objDialogueAll_Step_0 missing scrCoopIsDialogueInputBlocked guard!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue menu isolation OK!");
+if (!gmlCoopCore.Contains("coop_debug.prev.log") || !gmlCoopCore.Contains("scrCoopShowNetToast") || !gmlMgrStep0.Contains("host_last_seen") || !gmlMgrStep0.Contains("18000") || !gmlMenuDraw.Contains("net_toast_timer"))
+    throw new Exception("Regression: missing 18s ghost-slot heartbeat timeout, 3s critical net toast, or 512KB coop_debug.log startup rotation!");
+
+if (!gmlDeathRevive.Contains("objSpierBlione") || !gmlDeathRevive.Contains("objChefnaquer") || !gmlDeathRevive.Contains("objHarft") || !gmlDeathRevive.Contains("objBramFight"))
+    throw new Exception("Regression: scrCoopSilentClearBossForWipe missing SpierBlione / Chefnaquer / Harft / BramFight wipe cleanup!");
+
+string gmlBramStep2 = DecompileSingle("gml_Object_objBramFight_Step_2");
+string gmlBramDestroy = DecompileSingle("gml_Object_objBramFight_Destroy_0");
+if (!gmlCoopBossReg.Contains("bkind = 14") || !gmlBramStep2.Contains("scrCoopHasStandingBramPeer") || !gmlBramStep2.Contains("objEnemyGumball") || !gmlBramDestroy.Contains("coop_silent_boss_cleanup"))
+    throw new Exception("Regression: objBramFight bkind=14 sparring sync or silent wipe guard missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat & BramFight sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

@@ -980,6 +980,11 @@ function scrCoopIsEscMapMenuOpen()
 function scrCoopHudDraw()
 {
     scrCoopDebugHudDraw();
+    if (net_toast_timer > 0 && string_length(net_toast_msg) > 0 && !instance_exists(objCoopMenu) && !scrCoopIsEscMapMenuOpen())
+    {
+        var nt_col = (net_toast_kind == 1) ? make_colour_rgb(255, 195, 120) : make_colour_rgb(140, 255, 185);
+        scrCoopDrawText(global.view_width - 11, 7, net_toast_msg, fa_right, nt_col, 0.68);
+    }
     if (global.coop_mode == 0 || instance_exists(objCoopMenu))
     {
         exit;

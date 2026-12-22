@@ -1,3 +1,27 @@
+function scrCoopHasStandingBramPeer()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !instance_exists(objCoopManager))
+    {
+        return false;
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if (my_rm < 0)
+    {
+        return false;
+    }
+    with (obj_remote_wum)
+    {
+        if (remote_active && remote_room == my_rm && DEAD == 0 && abs(move - 5) > 0.05)
+        {
+            if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 function scrCoopGetBossAggroTarget()
 {
     if (!variable_instance_exists(id, "coop_aggro_inst") || !variable_instance_exists(id, "coop_aggro_timer") || !variable_instance_exists(id, "coop_aggro_frame"))
@@ -14,7 +38,7 @@ function scrCoopGetBossAggroTarget()
     if (instance_exists(objBobo))
     {
         var b_inst = instance_find(objBobo, 0);
-        var local_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed));
+        var local_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objDSboboCantDie) && objDSboboCantDie.DEAD));
         if (!local_dead)
         {
             cands[cnt] = b_inst;
@@ -26,7 +50,8 @@ function scrCoopGetBossAggroTarget()
     {
         with (obj_remote_wum)
         {
-            if (remote_active && remote_room == my_rm && DEAD == 0 && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
+            var _bram_ko = (instance_exists(objBramFight) && abs(move - 5) < 0.05);
+            if (remote_active && remote_room == my_rm && DEAD == 0 && !_bram_ko && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
             {
                 if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
                 {

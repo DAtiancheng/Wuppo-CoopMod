@@ -220,8 +220,42 @@ function scrCoopBootLogInit()
     global.coop_debug_hotkeys = false;
     global.coop_log_level = 1;
 
+    if (file_exists("coop_debug.log"))
+    {
+        var _rot_buf = buffer_load("coop_debug.log");
+        if (_rot_buf >= 0)
+        {
+            var _rot_sz = buffer_get_size(_rot_buf);
+            buffer_delete(_rot_buf);
+            if (_rot_sz > 524288)
+            {
+                if (file_exists("coop_debug.prev.log"))
+                {
+                    file_delete("coop_debug.prev.log");
+                }
+                file_copy("coop_debug.log", "coop_debug.prev.log");
+                file_delete("coop_debug.log");
+                scrCoopLogLevel("[Coop] Rotated oversized coop_debug.log (" + string(_rot_sz) + " bytes) -> coop_debug.prev.log", 1);
+            }
+        }
+    }
+
     gml_release_mode(false);
     exception_unhandled_handler(scrCoopOnException);
+}
+
+function scrCoopShowNetToast(arg0, arg1)
+{
+    var tmsg = string(arg0);
+    var tkind = arg1;
+    if (string_length(tmsg) <= 0 || !instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    objCoopManager.net_toast_msg = tmsg;
+    objCoopManager.net_toast_kind = tkind;
+    objCoopManager.net_toast_timer = 195;
+    return 1;
 }
 
 function scrCoopIsChinese()
@@ -716,6 +750,8 @@ function scrCoopDisconnect(arg0)
         udp_rx_watchdog = 0;
         local_seq = 1;
         host_last_seq = 0;
+        host_last_seen = current_time;
+        client_roster_init = false;
         enemy_tx_seq = 1;
         boss_tx_seq = 1;
         last_synced_room = -99;
@@ -731,6 +767,7 @@ function scrCoopDisconnect(arg0)
             if (was_online)
             {
                 scrCoopLogLevel("[Coop] Disconnected: " + msg, 1);
+                scrCoopShowNetToast(msg, 1);
             }
         }
         else
@@ -1176,6 +1213,8 @@ function scrCoopStartJoin()
         udp_rx_watchdog = 0;
         local_seq = 1;
         host_last_seq = 0;
+        host_last_seen = current_time;
+        client_roster_init = false;
         enemy_tx_seq = 1;
         boss_tx_seq = 1;
         last_synced_room = -99;
@@ -1796,10 +1835,21 @@ function scrCoopAsyncNetwork()
                 if (slot_active[i] && slot_tcp_sock[i] == sock)
                 {
                     var left_name = slot_name[i];
+                    var left_rm_dc = slot_room[i];
+                    var was_ok_dc = slot_proto_ok[i];
                     slot_tcp_sock[i] = -1;
                     scrCoopClearSlot(i);
                     global.coop_status_msg = scrCoopText(left_name + " 已离开房间 (" + string(scrCoopOnlineCount()) + "/4)", left_name + " left (" + string(scrCoopOnlineCount()) + "/4)");
+                    if (was_ok_dc)
+                    {
+                        scrCoopShowNetToast(global.coop_status_msg, 1);
+                    }
                     scrCoopBroadcastRoster();
+                    var _my_rm_dc = scrCoopGetActualRoom();
+                    if (left_rm_dc >= 0 && left_rm_dc == _my_rm_dc && scrCoopAmIRoomAuthority(_my_rm_dc))
+                    {
+                        scrCoopPushFullRoomStateNow();
+                    }
                     break;
                 }
             }
@@ -1845,6 +1895,21 @@ function scrCoopAsyncNetwork()
         {
             exit;
         }
+        if (global.coop_mode == 2)
+        {
+            host_last_seen = current_time;
+        }
+        else if (global.coop_mode == 1 && n_id != udp_sock)
+        {
+            for (var _si = 2; _si <= 4; _si += 1)
+            {
+                if (slot_active[_si] && slot_tcp_sock[_si] == n_id)
+                {
+                    slot_last_seen[_si] = current_time;
+                    break;
+                }
+            }
+        }
         var pkt = buffer_read(buf, buffer_u8);
 
         if (pkt == 1 && global.coop_mode == 1)
@@ -1867,6 +1932,7 @@ function scrCoopAsyncNetwork()
                         scrCoopLogLevel("[Host] Rejected client on P" + string(i) + " (" + cname + "): protocol v" + string(pver) + " != v" + string(scrCoopProtocolVersion()), 1);
                         scrCoopClearSlot(i);
                         global.coop_status_msg = scrCoopText("已拒绝旧版/不兼容客户端连接 (协议 v" + string(pver) + " != v" + string(scrCoopProtocolVersion()) + ")", "Rejected mismatched client (proto v" + string(pver) + " != v" + string(scrCoopProtocolVersion()) + ")");
+                        scrCoopShowNetToast(global.coop_status_msg, 1);
                         scrCoopBroadcastRoster();
                         break;
                     }
@@ -1878,6 +1944,7 @@ function scrCoopAsyncNetwork()
                     slot_color_idx[i] = ccol;
                     scrCoopHostUpdateSlotRoom(i, crm);
                     global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
+                    scrCoopShowNetToast(global.coop_status_msg, 0);
                     scrCoopLogLevel("[Host] Client P" + string(i) + " (" + slot_name[i] + ") joined on rm=" + string(crm) + " proto=v" + string(pver), 1);
                     scrCoopBroadcastRoster();
                     scrCoopPushHostStateTcpNow(0);
@@ -1905,6 +1972,8 @@ function scrCoopAsyncNetwork()
             client_udp_ready = false;
             udp_rx_watchdog = 0;
             host_last_seq = 0;
+            host_last_seen = current_time;
+            client_roster_init = false;
             last_synced_room = -99;
             last_req_sync_room = -99;
             global.coop_local_pid = my_pid;
@@ -1916,6 +1985,7 @@ function scrCoopAsyncNetwork()
             slot_color_idx[my_pid] = global.coop_color_idx;
             slot_room[my_pid] = scrCoopGetActualRoom();
             global.coop_status_msg = scrCoopText("已加入房间! 分配编号 P" + string(my_pid), "Connected as P" + string(my_pid));
+            scrCoopShowNetToast(global.coop_status_msg, 0);
             scrCoopLog("[Client] Assigned PID=P" + string(my_pid) + " host_boss_scale=" + string(host_bscale) + " log=" + string(global.coop_log_file));
             scrCoopSendClientHello();
             scrCoopSendStateTick();
@@ -1925,6 +1995,8 @@ function scrCoopAsyncNetwork()
             host_boss_scale_mode = buffer_read(buf, buffer_u8);
             for (var i = 1; i <= 4; i += 1)
             {
+                var was_act = slot_active[i];
+                var old_nm = slot_name[i];
                 var act = buffer_read(buf, buffer_u8);
                 if (act)
                 {
@@ -1948,13 +2020,22 @@ function scrCoopAsyncNetwork()
                             av.remote_color_idx = ci;
                             av.remote_room = rm;
                         }
+                        if (client_roster_init && !was_act && i >= 2)
+                        {
+                            scrCoopShowNetToast(scrCoopText(nm + " 加入联机!", nm + " joined!"), 0);
+                        }
                     }
                 }
                 else if (i != global.coop_local_pid)
                 {
                     scrCoopClearSlot(i);
+                    if (client_roster_init && was_act && i >= 2)
+                    {
+                        scrCoopShowNetToast(scrCoopText(old_nm + " 已离开房间", old_nm + " left"), 1);
+                    }
                 }
             }
+            client_roster_init = true;
             var _my_cur_rm = scrCoopGetActualRoom();
             if (_my_cur_rm >= 0 && scrCoopSameRoomCount() > 0)
             {
@@ -2054,6 +2135,7 @@ function scrCoopAsyncNetwork()
                 var left_rm = slot_room[who];
                 scrCoopClearSlot(who);
                 global.coop_status_msg = scrCoopText(left_nm + " 已断开连接", left_nm + " disconnected");
+                scrCoopShowNetToast(global.coop_status_msg, 1);
                 scrCoopBroadcastRoster();
                 if (left_rm >= 0 && left_rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(left_rm))
                 {

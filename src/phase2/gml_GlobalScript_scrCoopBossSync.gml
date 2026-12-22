@@ -480,6 +480,21 @@ function scrCoopSendBossSnapshotNow()
                 }
             }
         }
+        else if (bkind == 14)
+        {
+            if (variable_instance_exists(id, "free") && free) { form_flags = form_flags | 1; }
+            if (!variable_instance_exists(id, "FIGHT_WON") || FIGHT_WON) { form_flags = form_flags | 2; }
+            bvx = variable_instance_exists(id, "wspeed") ? wspeed : 0;
+            bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
+            b_sub_img = variable_instance_exists(id, "curItem") ? curItem : 62;
+            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
+            bp1 = variable_instance_exists(id, "move") ? move : 0;
+            bp2 = variable_instance_exists(id, "pd") ? pd : 0;
+            bp3 = variable_instance_exists(id, "FIGHT_chargebullet") ? FIGHT_chargebullet : 0;
+            bp4 = variable_instance_exists(id, "FIGHT_nextcolor") ? FIGHT_nextcolor : 16711680;
+            bp5 = variable_instance_exists(id, "FIGHT_healers") ? FIGHT_healers : 0;
+            bp6 = variable_instance_exists(id, "MOVE") ? MOVE : 0;
+        }
         if (instance_exists(objBossHP))
         {
             form_flags = form_flags | 16384;
@@ -1021,6 +1036,29 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             ATTACK = r_bp1;
             M = r_bp2;
             speed = 0;
+        }
+        else if (b_obj == objBramFight)
+        {
+            free = (form_flags & 1) ? 1 : 0;
+            FIGHT_WON = ((form_flags & 2) != 0);
+            var _bf_item = round(r_sub_img);
+            FIGHT_healers = round(r_bp5);
+            if (_bf_item > 0 && curItem != _bf_item && wepswap == 0)
+            {
+                scrWEAPTO(_bf_item, 16777215, max(1, FIGHT_healers));
+            }
+            dir = (r_dir < 0) ? -1 : 1;
+            wspeed = rvx;
+            vsp = rvy;
+            move = r_bp1;
+            pd = r_bp2;
+            FIGHT_chargebullet = round(r_bp3);
+            FIGHT_nextcolor = round(r_bp4);
+            MOVE = 0;
+            if (!instance_exists(objBossHP) && r_hp1 > 0)
+            {
+                scrCoopEnsureBossHPForInstance(id, r_hp1, r_hp2, "pkt33_bramfight");
+            }
         }
         else if (b_obj == objBlafknoft)
         {
@@ -1607,6 +1645,18 @@ function scrCoopPuppetStepBoss()
     {
         scrBlioneAnimations();
     }
+    else if (object_index == objBramFight)
+    {
+        MOVE = 0;
+        fhsp = 0;
+        fvsp = 0;
+        alarmSet(2, 30);
+        if (variable_instance_exists(id, "DustWall") && DustWall != -1 && instance_exists(DustWall) && DustWall.y >= 328)
+        {
+            DustWall.y = 328;
+            DustWall.vspeed = 0;
+        }
+    }
     else if (object_index == objDustboss)
     {
         if (variable_instance_exists(id, "DustWall") && DustWall != -1 && instance_exists(DustWall))
@@ -2019,6 +2069,40 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         return 0;
     }
 
+    if (obj_idx == objEnemyGumball)
+    {
+        var _eg = instance_create(px, py, objEnemyGumball);
+        if (instance_exists(_eg))
+        {
+            _eg.hspeed = vx;
+            _eg.vspeed = vy;
+            if (grav > 0.5)
+            {
+                var _bcol = round(grav - 1);
+                _eg.dmg *= 3;
+                _eg.sprite_index = sprBazGumball;
+                _eg.image_xscale *= 2;
+                _eg.image_yscale *= 2;
+                _eg.Hp[2] += 8;
+                _eg.Hp[1] = _eg.Hp[2];
+                _eg.cluster = 10;
+                _eg.alarm[0] = 40;
+                if (_bcol > 0) { _eg.image_blend = _bcol; }
+                scrSoundSpecPitch(120, false, 1, 0.75);
+            }
+            else
+            {
+                scrSoundSpecPitch(207, false, 1, 0.75);
+            }
+            if (instance_exists(objBramFight))
+            {
+                var _bf_fire = instance_create(px, py, objGumballFire);
+                _bf_fire.BOBO = instance_find(objBramFight, 0);
+            }
+            with (_eg) { deltamove_convert(); }
+        }
+        return 1;
+    }
     if (obj_idx == objDustbossatk1)
     {
         if (instance_exists(objDustboss))
@@ -2858,12 +2942,51 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController && b_obj != objBankkrentBossController && b_obj != objBankkrentDefinitivePhase1Controller && b_obj != objBankkrentDefinitiveController)
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController && b_obj != objBankkrentBossController && b_obj != objBankkrentDefinitivePhase1Controller && b_obj != objBankkrentDefinitiveController && b_obj != objBramFight)
     {
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
     scrCoopLog("[BOSS_TRIGGER] Received pkt=35 BossTrigger from P" + string(s_pid) + " b_obj=" + scrCoopDescribeObject(b_obj) + " hp=" + string(rhp1) + "/" + string(rhp2));
+
+    if (b_obj == objBramFight)
+    {
+        if (rhp1 > 0)
+        {
+            scrCancelAllDialoguesAndChoices();
+            if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+            {
+                objBobo.PARALYZED = 0;
+            }
+            if (!instance_exists(objBramFight))
+            {
+                global.coop_force_spawning_boss = true;
+                if (instance_exists(objBram))
+                {
+                    with (instance_find(objBram, 0))
+                    {
+                        scrEnemyHP(674);
+                        scrChangeToWum1(674);
+                    }
+                }
+                else
+                {
+                    instance_create(rx, ry, objBramFight);
+                }
+                global.coop_force_spawning_boss = false;
+                scrMusicEvent(708);
+            }
+            if (instance_exists(objBramFight))
+            {
+                scrCoopEnsureBossHPForInstance(instance_find(objBramFight, 0), rhp1, rhp2, "pkt35_bramfight");
+            }
+            if (scrCoopAmIBossAuthority(rm_id))
+            {
+                scrCoopSendBossSnapshotNow(true, 1);
+            }
+        }
+        return 1;
+    }
 
     if (b_obj == objBankkrentDefinitiveController)
     {
@@ -3371,6 +3494,10 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
     {
         return 0;
     }
+    if (b_obj == objBramFight && variable_instance_exists(id, "FIGHT_WON") && !FIGHT_WON)
+    {
+        bossid = -2;
+    }
     scrCoopLog("[BOSS_DEFEATED] Local Boss defeated, broadcasting pkt=39 b_obj=" + scrCoopDescribeObject(b_obj) + " bossid=" + string(bossid));
 
     with (objCoopManager)
@@ -3381,7 +3508,7 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
         buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
         buffer_write(tx_buf, buffer_s16, my_rm);
         buffer_write(tx_buf, buffer_u16, clamp(round(b_obj), 0, 65000));
-        buffer_write(tx_buf, buffer_s16, clamp(round(bossid), -1, 500));
+        buffer_write(tx_buf, buffer_s16, clamp(round(bossid), -2, 500));
         var sz = buffer_tell(tx_buf);
 
         if (global.coop_mode == 1)
@@ -3649,6 +3776,10 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         }
         with (b_obj)
         {
+            if (b_obj == objBramFight)
+            {
+                FIGHT_WON = (bossid != -2);
+            }
             if (variable_instance_exists(id, "Hp"))
             {
                 Hp[1] = 0;

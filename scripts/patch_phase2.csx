@@ -1350,6 +1350,42 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if (DEAD >= TOTAL_FNAKKERS)\n{\n    scrCoopOnAllFnakkersMiniBossCleared();\n    instance_destroy();\n}"
     );
 
+    // --- Side Boss Bram Sparring Fight (objBramFight, rm_11_8) ---
+    group.QueuePrepend(
+        "gml_Object_objBramFight_Destroy_0",
+        "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n{\n    if (DustWall != -1 && instance_exists(DustWall)) { with (DustWall) { instance_destroy(); } }\n    exit;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBramFight_Step_2",
+        "if (instance_number(objDSboboCantDie))\n{\n    if (objDSboboCantDie.DEAD)\n    {",
+        "if (scrCoopIsBossPuppet())\n{\n    scrCoopPuppetStepBoss();\n    exit;\n}\nscrCoopOnBossAuthorityStep();\nif (instance_number(objDSboboCantDie))\n{\n    if (objDSboboCantDie.DEAD && !scrCoopHasStandingBramPeer())\n    {"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBramFight_Step_2",
+        "wspeedM = 2;\n    pd = point_direction(x, y, objBobo.x, objBobo.y);",
+        "var _coop_btx = scrCoopBossTgtX();\n    var _coop_bty = scrCoopBossTgtY();\n    wspeedM = 2;\n    pd = point_direction(x, y, _coop_btx, _coop_bty);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBramFight_Step_2",
+        "if (objBobo.x < (x - 50))\n    {\n        FIGHT_dir = -1;\n    }\n    if (objBobo.x > (x + 50))\n    {\n        FIGHT_dir = 1;\n    }\n    var checkX = objBobo.x - (FIGHT_dir * prefDist);\n    if (checkX > 64 && checkX < 555)\n    {\n        WalkToX = objBobo.x - (FIGHT_dir * prefDist);\n    }\n    else\n    {\n        WalkToX = objBobo.x + (FIGHT_dir * prefDist);\n    }",
+        "if (_coop_btx < (x - 50))\n    {\n        FIGHT_dir = -1;\n    }\n    if (_coop_btx > (x + 50))\n    {\n        FIGHT_dir = 1;\n    }\n    var checkX = _coop_btx - (FIGHT_dir * prefDist);\n    if (checkX > 64 && checkX < 555)\n    {\n        WalkToX = _coop_btx - (FIGHT_dir * prefDist);\n    }\n    else\n    {\n        WalkToX = _coop_btx + (FIGHT_dir * prefDist);\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBramFight_Step_2",
+        "var myTargX = objBobo.x;\n    var myTargY = objBobo.y;",
+        "var myTargX = _coop_btx;\n    var myTargY = _coop_bty;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBramFight_Step_2",
+        "}\n                }\n                iShot = -1;\n                alarmSet(2, alrm2_default);",
+        "scrCoopSendBossProj(objEnemyGumball, x, y, hspeed, vspeed, (cluster > 0) ? (1 + image_blend) : 0);\n                    }\n                }\n                iShot = -1;\n                alarmSet(2, alrm2_default);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBramFight_Step_2",
+        "scrEatItem();\n                FIGHT_heal_cooldown = 200;",
+        "scrEatItem();\n                FIGHT_heal_cooldown = 200;\n                scrCoopSendBossHpSyncNow(id);"
+    );
+
     // --- Final Boss Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8) ---
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBankkrent2Warp",

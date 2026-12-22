@@ -840,7 +840,7 @@ function scrCoopExecuteLocalInstantKill()
         return "objBankkrentBossController";
     }
 
-    // 16. Harft / Zwepel
+    // 16. Harft / Zwepel & Bram sparring fight
     if (instance_exists(objHarft))
     {
         with (objHarft)
@@ -850,6 +850,16 @@ function scrCoopExecuteLocalInstantKill()
             scrEnemyDie();
         }
         return "objHarft";
+    }
+    if (instance_exists(objBramFight))
+    {
+        with (objBramFight)
+        {
+            FIGHT_WON = true;
+            Hp[1] = 0;
+            instance_destroy();
+        }
+        return "objBramFight(布拉姆)";
     }
 
     // 17. 普通房间清怪兜底：秒杀当前房间内所有可战斗普通敌怪

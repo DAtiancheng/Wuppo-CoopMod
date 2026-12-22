@@ -14,6 +14,10 @@ if (debug_toast_timer > 0)
 {
     debug_toast_timer -= 1;
 }
+if (net_toast_timer > 0)
+{
+    net_toast_timer -= 1;
+}
 if (debug_pending_warp_rm >= 0 && room == debug_pending_warp_rm)
 {
     scrCoopApplyPostBossWarpSetup();
@@ -189,19 +193,53 @@ if (global.coop_mode != 0)
     }
 
     ping_tick += 1;
-    if (ping_tick >= 120)
+    if (ping_tick >= 90)
     {
         ping_tick = 0;
         if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
         {
-            buffer_seek(tx_buf, buffer_seek_start, 0);
-            buffer_write(tx_buf, buffer_u16, 22352);
-            buffer_write(tx_buf, buffer_u8, 5);
-            buffer_write(tx_buf, buffer_u32, current_time);
-            network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+            if ((current_time - host_last_seen) > 18000)
+            {
+                scrCoopLogLevel("[Client] Host heartbeat timeout (>18s without packets), disconnecting.", 1);
+                scrCoopDisconnect(scrCoopText("与房主连接超时 (18s 无响应)", "Connection to Host timed out (18s)"));
+            }
+            else
+            {
+                buffer_seek(tx_buf, buffer_seek_start, 0);
+                buffer_write(tx_buf, buffer_u16, 22352);
+                buffer_write(tx_buf, buffer_u8, 5);
+                buffer_write(tx_buf, buffer_u32, current_time);
+                network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+            }
         }
         else if (global.coop_mode == 1)
         {
+            var _evicted_same_rm = false;
+            var _my_cur_rm_hb = scrCoopGetActualRoom();
+            for (var _ti = 2; _ti <= 4; _ti += 1)
+            {
+                if (slot_active[_ti])
+                {
+                    var _slot_tmo = slot_proto_ok[_ti] ? 18000 : 8000;
+                    if ((current_time - slot_last_seen[_ti]) > _slot_tmo)
+                    {
+                        var _tmo_name = slot_name[_ti];
+                        var _tmo_rm = slot_room[_ti];
+                        var _tmo_ok = slot_proto_ok[_ti];
+                        scrCoopLogLevel("[Host] Evicting timed-out slot P" + string(_ti) + " (" + _tmo_name + ") idle=" + string(current_time - slot_last_seen[_ti]) + "ms", 1);
+                        scrCoopClearSlot(_ti);
+                        if (_tmo_ok)
+                        {
+                            global.coop_status_msg = scrCoopText(_tmo_name + " 连接超时已掉线 (" + string(scrCoopOnlineCount()) + "/4)", _tmo_name + " timed out (" + string(scrCoopOnlineCount()) + "/4)");
+                            scrCoopShowNetToast(global.coop_status_msg, 1);
+                        }
+                        if (_tmo_rm >= 0 && _tmo_rm == _my_cur_rm_hb)
+                        {
+                            _evicted_same_rm = true;
+                        }
+                    }
+                }
+            }
             buffer_seek(tx_buf, buffer_seek_start, 0);
             buffer_write(tx_buf, buffer_u16, 22352);
             buffer_write(tx_buf, buffer_u8, 5);
@@ -215,6 +253,10 @@ if (global.coop_mode != 0)
                 }
             }
             scrCoopBroadcastRoster();
+            if (_evicted_same_rm && _my_cur_rm_hb >= 0 && scrCoopAmIRoomAuthority(_my_cur_rm_hb))
+            {
+                scrCoopPushFullRoomStateNow();
+            }
         }
     }
 }

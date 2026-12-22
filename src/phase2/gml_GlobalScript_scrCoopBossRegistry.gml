@@ -204,6 +204,10 @@ function scrCoopBossGetSyncKind(arg0)
                 }
                 break;
 
+            case objBramFight:
+                bkind = 14;
+                break;
+
             default:
                 bkind = 0;
                 break;
@@ -322,6 +326,10 @@ function scrCoopFindActiveSyncBoss()
     {
         var hf = instance_find(objHarft, 0);
         if (scrCoopBossGetSyncKind(hf) > 0) { return hf; }
+    }
+    if (instance_exists(objBramFight))
+    {
+        return instance_find(objBramFight, 0);
     }
     if (instance_exists(objBankkrentDefinitiveController))
     {
