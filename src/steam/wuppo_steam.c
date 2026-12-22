@@ -36,8 +36,9 @@
 #define k_ELobbyTypeFriendsOnly   1
 #define k_ELobbyTypePublic        2
 
-#define k_ELobbyComparisonEqual   0
-#define k_EFriendFlagImmediate    0x04
+#define k_ELobbyComparisonEqual         0
+#define k_ELobbyDistanceFilterWorldwide 3
+#define k_EFriendFlagImmediate          0x04
 
 #define k_EP2PSendUnreliable          0
 #define k_EP2PSendUnreliableNoDelay   1
@@ -197,6 +198,7 @@ typedef uint8_t     (__cdecl *PFN_MM_SetLobbyType)(void* self, uint64_t lobbyId,
 typedef uint8_t     (__cdecl *PFN_MM_SetLobbyJoinable)(void* self, uint64_t lobbyId, uint8_t bJoinable);
 typedef uint64_t    (__cdecl *PFN_MM_RequestLobbyList)(void* self);
 typedef void        (__cdecl *PFN_MM_AddRequestLobbyListStringFilter)(void* self, const char* key, const char* val, int cmp);
+typedef void        (__cdecl *PFN_MM_AddRequestLobbyListDistanceFilter)(void* self, int eLobbyDistanceFilter);
 typedef uint64_t    (__cdecl *PFN_MM_GetLobbyByIndex)(void* self, int idx);
 typedef int         (__cdecl *PFN_MM_GetNumLobbyMembers)(void* self, uint64_t lobbyId);
 typedef uint64_t    (__cdecl *PFN_MM_GetLobbyMemberByIndex)(void* self, uint64_t lobbyId, int idx);
@@ -262,6 +264,7 @@ static struct {
     PFN_MM_SetLobbyJoinable SetLobbyJoinable;
     PFN_MM_RequestLobbyList RequestLobbyList;
     PFN_MM_AddRequestLobbyListStringFilter AddRequestLobbyListStringFilter;
+    PFN_MM_AddRequestLobbyListDistanceFilter AddRequestLobbyListDistanceFilter;
     PFN_MM_GetLobbyByIndex GetLobbyByIndex;
     PFN_MM_GetNumLobbyMembers GetNumLobbyMembers;
     PFN_MM_GetLobbyMemberByIndex GetLobbyMemberByIndex;
@@ -448,14 +451,22 @@ static void update_host_lobby_and_rp(void) {
     void* mm = S.ctx_matchmaking;
     void* fr = S.ctx_friends;
     char num_buf[16];
+    char port_buf[16];
+    char my_id_buf[32];
     char connect_buf[64];
     char status_buf[96];
 
     snprintf(num_buf, sizeof(num_buf), "%d", g_online_count);
+    snprintf(port_buf, sizeof(port_buf), "%u", (unsigned)g_host_port);
+    snprintf(my_id_buf, sizeof(my_id_buf), "%llu", (unsigned long long)g_my_steam_id);
     if (mm) {
         S.SetLobbyData(mm, g_current_lobby, "wuppo_coop_proto", g_proto_ver);
         S.SetLobbyData(mm, g_current_lobby, "host_name", g_host_name);
         S.SetLobbyData(mm, g_current_lobby, "slots_used", num_buf);
+        S.SetLobbyData(mm, g_current_lobby, "host_port", port_buf);
+        if (g_my_steam_id != 0) {
+            S.SetLobbyData(mm, g_current_lobby, "host_steam_id", my_id_buf);
+        }
     }
     if (fr) {
         snprintf(connect_buf, sizeof(connect_buf), "+connect_lobby %llu", (unsigned long long)g_current_lobby);
@@ -604,6 +615,10 @@ static void leave_session_internal(void) {
         void* mm = S.ctx_matchmaking;
         void* fr = S.ctx_friends;
         if (mm && g_current_lobby != 0) {
+            if (g_role == ROLE_HOST) {
+                S.SetLobbyJoinable(mm, g_current_lobby, 0);
+                S.SetLobbyData(mm, g_current_lobby, "wuppo_coop_proto", "0");
+            }
             S.LeaveLobby(mm, g_current_lobby);
         }
         if (fr) {
@@ -730,11 +745,6 @@ static int poll_api_call_result(uint64_t hCall, void* out_buf, int primary_sz, i
 static void add_browser_lobby_unique(uint64_t lobby_id, int is_friend, uint64_t friend_id) {
     if (lobby_id == 0) return;
     if (g_current_lobby != 0 && lobby_id == g_current_lobby) return;
-    void* mm = S.ctx_matchmaking;
-    if (mm && g_my_steam_id != 0) {
-        uint64_t owner_chk = S.GetLobbyOwner(mm, lobby_id);
-        if (owner_chk != 0 && owner_chk == g_my_steam_id) return;
-    }
     for (int i = 0; i < g_browser_count; i++) {
         if (g_browser_list[i].lobby_id == lobby_id) {
             if (is_friend && !g_browser_list[i].is_friend) {
@@ -750,6 +760,7 @@ static void add_browser_lobby_unique(uint64_t lobby_id, int is_friend, uint64_t 
     g_browser_list[g_browser_count].friend_id = friend_id;
     g_browser_count++;
 
+    void* mm = S.ctx_matchmaking;
     if (mm) S.RequestLobbyData(mm, lobby_id);
 }
 
@@ -1221,9 +1232,10 @@ GM_EXPORT double __cdecl wuppo_steam_init(void) {
     BIND_SYM(GetLobbyData,                      "SteamAPI_ISteamMatchmaking_GetLobbyData");
     BIND_SYM(SetLobbyType,                      "SteamAPI_ISteamMatchmaking_SetLobbyType");
     BIND_SYM(SetLobbyJoinable,                  "SteamAPI_ISteamMatchmaking_SetLobbyJoinable");
-    BIND_SYM(RequestLobbyList,                  "SteamAPI_ISteamMatchmaking_RequestLobbyList");
-    BIND_SYM(AddRequestLobbyListStringFilter,   "SteamAPI_ISteamMatchmaking_AddRequestLobbyListStringFilter");
-    BIND_SYM(GetLobbyByIndex,                   "SteamAPI_ISteamMatchmaking_GetLobbyByIndex");
+    BIND_SYM(RequestLobbyList,                   "SteamAPI_ISteamMatchmaking_RequestLobbyList");
+    BIND_SYM(AddRequestLobbyListStringFilter,    "SteamAPI_ISteamMatchmaking_AddRequestLobbyListStringFilter");
+    BIND_SYM(AddRequestLobbyListDistanceFilter,  "SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter");
+    BIND_SYM(GetLobbyByIndex,                    "SteamAPI_ISteamMatchmaking_GetLobbyByIndex");
     BIND_SYM(GetNumLobbyMembers,                "SteamAPI_ISteamMatchmaking_GetNumLobbyMembers");
     BIND_SYM(GetLobbyMemberByIndex,             "SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex");
     BIND_SYM(GetLobbyMemberLimit,               "SteamAPI_ISteamMatchmaking_GetLobbyMemberLimit");
@@ -1544,7 +1556,8 @@ GM_EXPORT double __cdecl wuppo_steam_search_lobbies(const char* proto_ver) {
         }
     }
 
-    /* 2. Query global Public lobbies matching wuppo_coop_proto */
+    /* 2. Query global Public lobbies matching wuppo_coop_proto (Worldwide so VPN/accelerators never hide lobbies) */
+    S.AddRequestLobbyListDistanceFilter(mm, k_ELobbyDistanceFilterWorldwide);
     S.AddRequestLobbyListStringFilter(mm, "wuppo_coop_proto", g_search_proto, k_ELobbyComparisonEqual);
     g_call_lobby_list = S.RequestLobbyList(mm);
     g_search_state = (g_call_lobby_list != 0) ? 1 : ((g_browser_count > 0) ? 2 : -1);
@@ -1568,25 +1581,37 @@ GM_EXPORT const char* __cdecl wuppo_steam_get_lobbies_str(void) {
     for (int i = 0; i < g_browser_count; i++) {
         uint64_t lid = g_browser_list[i].lobby_id;
         if (lid == 0) continue;
+        if (g_current_lobby != 0 && lid == g_current_lobby) continue;
 
-        int is_fr = g_browser_list[i].is_friend;
-        uint64_t owner_id = S.GetLobbyOwner(mm, lid);
-        if (g_my_steam_id != 0 && owner_id != 0 && owner_id == g_my_steam_id) {
+        const char* pver = S.GetLobbyData(mm, lid, "wuppo_coop_proto");
+        if (!pver) pver = "";
+        if (pver[0] != '\0' && strcmp(pver, g_search_proto) != 0) {
             continue;
         }
-        if (!is_fr && fr && owner_id != 0 && owner_id != g_my_steam_id) {
+
+        uint64_t owner_id = S.GetLobbyOwner(mm, lid);
+        if (owner_id == 0) {
+            const char* owner_str = S.GetLobbyData(mm, lid, "host_steam_id");
+            if (owner_str && *owner_str) {
+                owner_id = _strtoui64(owner_str, NULL, 10);
+            }
+        }
+
+        int is_fr = g_browser_list[i].is_friend ? 1 : 0;
+        if (g_my_steam_id != 0 && owner_id != 0 && owner_id == g_my_steam_id) {
+            is_fr = 2; /* Same Steam account on another window (local dual-box) */
+        } else if (!is_fr && fr && owner_id != 0 && owner_id != g_my_steam_id) {
             if (S.HasFriend(fr, owner_id, k_EFriendFlagImmediate)) {
                 is_fr = 1;
             }
         }
 
-        const char* pver = S.GetLobbyData(mm, lid, "wuppo_coop_proto");
-        if (!pver) pver = "";
-
         const char* hname_raw = S.GetLobbyData(mm, lid, "host_name");
         char hname[96] = "";
         if (hname_raw && *hname_raw) {
             sanitize_pipe_newline(hname, sizeof(hname), hname_raw);
+        } else if (is_fr == 2 && fr) {
+            sanitize_pipe_newline(hname, sizeof(hname), S.GetPersonaName(fr));
         } else if (fr && g_browser_list[i].friend_id != 0) {
             sanitize_pipe_newline(hname, sizeof(hname), S.GetFriendPersonaName(fr, g_browser_list[i].friend_id));
         } else if (fr && owner_id != 0) {
@@ -1607,14 +1632,24 @@ GM_EXPORT const char* __cdecl wuppo_steam_get_lobbies_str(void) {
         int max_m = S.GetLobbyMemberLimit(mm, lid);
         if (max_m <= 0 || max_m > 4) max_m = 4;
 
-        char row[220];
-        int rlen = snprintf(row, sizeof(row), "\n%llu|%d|%d|%d|%s|%s",
+        int hport = 0;
+        const char* port_str = S.GetLobbyData(mm, lid, "host_port");
+        if (port_str && *port_str) {
+            int parsed_p = atoi(port_str);
+            if (parsed_p >= 1024 && parsed_p <= 65530) {
+                hport = parsed_p;
+            }
+        }
+
+        char row[240];
+        int rlen = snprintf(row, sizeof(row), "\n%llu|%d|%d|%d|%s|%s|%d",
                             (unsigned long long)lid,
-                            is_fr ? 1 : 0,
+                            is_fr,
                             members,
                             max_m,
                             (*pver ? pver : g_search_proto),
-                            hname);
+                            hname,
+                            hport);
         if (rlen > 0 && (size_t)(pos + rlen + 1) < sizeof(g_ret_lobbies)) {
             memcpy(g_ret_lobbies + pos, row, (size_t)rlen);
             pos += rlen;

@@ -30,6 +30,7 @@ for (var _li = 0; _li < 16; _li += 1)
     lobby_max_arr[_li] = 4;
     lobby_ver_arr[_li] = "2";
     lobby_name_arr[_li] = "";
+    lobby_port_arr[_li] = global.coop_host_port;
 }
 
 did_lock_diable = false;
