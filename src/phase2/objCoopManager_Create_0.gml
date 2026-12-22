@@ -112,12 +112,5 @@ var _st_boot_ok = wuppo_steam_init();
 scrCoopLog("[Steam] Boot init: ready=" + string(_st_boot_ok) + " diag=" + string(wuppo_steam_get_last_error()) + " steam_active=" + string(variable_global_exists("STEAM_ACTIVE") ? global.STEAM_ACTIVE : -1));
 scrCoopSyncSteamAutoNickname();
 debug_hb = 0;
-if (scrCoopSteamIsReady())
-{
-    global.coop_status_msg = scrCoopText("Steam 联机就绪 — 可创建房间邀请好友或搜 Steam 房", "Steam Co-op Ready — Host & Invite or Search Steam Rooms");
-}
-else
-{
-    global.coop_status_msg = scrCoopText("就绪 — 可创建房间或输入 IP:Port 直连", "Ready — Host a room or enter IP:Port to Join");
-}
+global.coop_status_msg = scrCoopText("就绪", "Ready");
 scrCoopLog("[objCoopManager] Create_0 finished! lang=" + string(global.language) + " titlescreen=" + string(global.titlescreen));

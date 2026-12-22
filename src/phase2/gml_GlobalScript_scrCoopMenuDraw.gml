@@ -416,7 +416,7 @@ function scrCoopToggleSteamVisibility()
 {
     if (!scrCoopSteamIsReady())
     {
-        global.coop_status_msg = scrCoopText("未检测到 Steam 在线状态 · 仍可使用下方 IP:Port 直连", "Steam offline — Use IP:Port below for direct co-op");
+        global.coop_status_msg = scrCoopText("未检测到 Steam 登录", "Steam offline");
         scrSound(1);
         return 0;
     }
@@ -430,8 +430,8 @@ function scrCoopToggleSteamVisibility()
     if (global.coop_mode == 1 && variable_global_exists("coop_steam_transport") && global.coop_steam_transport)
     {
         wuppo_steam_host_update_meta(scrCoopOnlineCount(), global.coop_steam_public ? 1 : 0, global.coop_nickname);
-        var vis_txt = global.coop_steam_public ? scrCoopText("公开大厅 (所有人可搜)", "Public Lobby") : scrCoopText("仅好友可进", "Friends Only");
-        global.coop_status_msg = scrCoopText("Steam 房间权限已切换为: " + vis_txt, "Steam Lobby visibility: " + vis_txt);
+        var vis_txt = global.coop_steam_public ? scrCoopText("公开大厅", "Public") : scrCoopText("仅好友", "Friends Only");
+        global.coop_status_msg = scrCoopText("房间权限: " + vis_txt, "Lobby: " + vis_txt);
     }
     scrSound(2);
     return 1;
@@ -440,9 +440,9 @@ function scrCoopToggleSteamVisibility()
 function scrCoopMenuStep()
 {
     panel_w = 361;
-    panel_h = 328;
+    panel_h = 298;
     x = round((global.view_width - panel_w) * 0.5);
-    y = round((global.view_height - panel_h) * 0.5);
+    y = max(24, round((global.view_height - panel_h) * 0.5) + 4);
     ui_time += 1;
     cursor_blink = (cursor_blink + 1) mod 40;
 
@@ -460,7 +460,9 @@ function scrCoopMenuStep()
     var tpressL = window_has_focus() && (edit_field == -1) && (global.menu_left || keyboard_check_pressed(vk_left));
     var tpressR = window_has_focus() && (edit_field == -1) && (global.menu_right || keyboard_check_pressed(vk_right));
 
-    var close_hovered = (curx > ((x + panel_w) - 38) && curx < ((x + panel_w) - 12) && cury >= (y - 16) && cury <= (y + 4));
+    var tab_x = (x + panel_w) - 52;
+    var tab_y = y - 22;
+    var close_hovered = (curx >= (tab_x + 12) && curx <= (tab_x + 38) && cury >= (tab_y + 3) && cury <= (y + 2));
     if (m_click && close_hovered)
     {
         if (edit_field != -1) { scrCoopCommitEditField(); }
@@ -505,9 +507,9 @@ function scrCoopMenuStep()
             if (tpressL) { sel_sub = 0; scrSound(2); }
         }
 
-        var lb_start_y = y + 84;
-        var lb_row_h = 32;
-        var lb_bot_y = y + 261;
+        var lb_start_y = y + 50;
+        var lb_row_h = 35;
+        var lb_bot_y = y + 238;
         if (curx >= (x + 18) && curx <= (x + panel_w - 18))
         {
             for (var lr = 0; lr < vis_cnt; lr += 1)
@@ -533,7 +535,7 @@ function scrCoopMenuStep()
                 var my_ver = string(scrCoopProtocolVersion());
                 if (string_length(pick_ver) > 0 && pick_ver != my_ver)
                 {
-                    var vmsg = scrCoopText("该房间协议版本不兼容 (对方 v" + pick_ver + " / 本地 v" + my_ver + ")", "Protocol mismatch (Room v" + pick_ver + " / Local v" + my_ver + ")");
+                    var vmsg = scrCoopText("协议版本不匹配 v" + pick_ver + " / v" + my_ver, "Protocol mismatch v" + pick_ver + " / v" + my_ver);
                     global.coop_status_msg = vmsg;
                     scrCoopShowNetToast(vmsg, 1);
                     scrSound(1);
@@ -676,8 +678,8 @@ function scrCoopMenuStep()
     }
 
     var start_x = x + 18;
-    var start_y = y + 113;
-    var row_h = 24;
+    var start_y = y + 104;
+    var row_h = 23;
     hover_part = 0;
 
     if (curx >= start_x && curx <= (x + panel_w - 18))
@@ -685,7 +687,7 @@ function scrCoopMenuStep()
         for (var r = 0; r < 6; r += 1)
         {
             var ry = start_y + (r * row_h);
-            if (cury >= ry && cury < (ry + 22))
+            if (cury >= ry && cury < (ry + 21))
             {
                 sel_row = r;
                 if (r == 0 || r == 1 || r == 2)
@@ -772,7 +774,7 @@ function scrCoopMenuStep()
             }
             else
             {
-                global.coop_status_msg = scrCoopText("Boss 血量倍率已锁定 · 仅限创建房间前修改", "Boss HP Scaling locked while in a room");
+                global.coop_status_msg = scrCoopText("仅限建房前修改倍率", "Locked while in a room");
                 scrSound(1);
             }
         }
@@ -817,7 +819,7 @@ function scrCoopMenuStep()
                 if (edit_field != -1) { scrCoopCommitEditField(); }
                 if (!scrCoopSteamIsReady())
                 {
-                    global.coop_status_msg = scrCoopText("未检测到 Steam 在线登录 · 请确认 Steam 已启动", "Steam not online — Start Steam client first");
+                    global.coop_status_msg = scrCoopText("未检测到 Steam 登录", "Steam offline");
                     scrSound(1);
                 }
                 else if (global.coop_mode == 0 && (!variable_global_exists("coop_steam_joining") || !global.coop_steam_joining))
@@ -892,7 +894,7 @@ function scrCoopMenuStep()
             }
             else
             {
-                global.coop_status_msg = scrCoopText("Boss 血量倍率已锁定 · 仅限创建房间前修改", "Boss HP Scaling locked while in a room");
+                global.coop_status_msg = scrCoopText("仅限建房前修改倍率", "Locked while in a room");
                 scrSound(1);
             }
         }
@@ -903,7 +905,7 @@ function scrCoopMenuStep()
                 if (global.coop_mode != 0 || (variable_global_exists("coop_steam_joining") && global.coop_steam_joining))
                 {
                     scrSound(3);
-                    scrCoopDisconnect(scrCoopText("已手动断开连接", "Disconnected"));
+                    scrCoopDisconnect(scrCoopText("已断开连接", "Disconnected"));
                 }
                 else
                 {
@@ -936,11 +938,14 @@ function scrCoopMenuDraw()
     }
     var curx = global.CursorXgui;
     var cury = global.CursorYgui;
-    var close_hovered = (curx > ((x + panel_w) - 38) && curx < ((x + panel_w) - 12) && cury >= (y - 16) && cury <= (y + 4));
+    var tab_x = (x + panel_w) - 52;
+    var tab_y = y - 22;
+    var close_hovered = (curx >= (tab_x + 12) && curx <= (tab_x + 38) && cury >= (tab_y + 3) && cury <= (y + 2));
 
-    draw_sprite_ext(sprWindowIcons, 0, x + panel_w, y - 1, 1, 1, 0, c_maroon, 1);
+    draw_sprite_part_ext(sprWindowIcons, 0, 27, 0, 23, 39, tab_x, tab_y, 1, 1, c_maroon, 1);
+    draw_sprite_part_ext(sprWindowIcons, 0, 78, 0, 23, 39, tab_x + 23, tab_y, 1, 1, c_maroon, 1);
     scrShaderHighlight(close_hovered, 3);
-    draw_sprite_ext(sprWindowIcons, 5, (x + panel_w) - 4, y, 1, 1, 0, c_white, 1);
+    draw_sprite_part_ext(sprWindowIcons, 5, 73, 6, 18, 17, tab_x + 16, tab_y + 5, 1, 1, c_white, 1);
     scrShaderHighlight(false, false);
 
     draw_set_alpha_optimalised(1);
@@ -968,29 +973,21 @@ function scrCoopMenuDraw()
         }
         scrCoopDrawText(x + panel_w - 22, y + 16, st_badge, fa_right, st_col, 0.82);
 
-        draw_set_alpha_optimalised(0.35);
-        draw_set_kolor_optimalised(0);
-        scrDrawRectangle(x + 16, y + 43, x + panel_w - 16, y + 76, false);
-        draw_set_alpha_optimalised(1);
-        draw_set_kolor_optimalised(16777215);
-        scrCoopDrawText(x + 22, y + 48, scrCoopText("提示: 优先展示正在游玩的 Steam 好友房间 (含仅好友房) 与公开大厅", "Shows active Steam Friends' rooms (incl. Friends-Only) & Public lobbies"), fa_left, make_colour_rgb(220, 235, 250), 0.66);
-        scrCoopDrawText(x + 22, y + 61, scrCoopText("也可直接在 Steam 好友列表右键【加入游戏】或接受 Shift+Tab 邀请", "You can also right-click a Friend -> Join Game or accept Shift+Tab invites"), fa_left, 12632256, 0.64);
-
         var vis_cnt = min(5, lobby_cnt);
-        var lb_start_y = y + 84;
-        var lb_row_h = 32;
+        var lb_start_y = y + 50;
+        var lb_row_h = 35;
         var lb_tile_x = x + 18;
 
         if (vis_cnt <= 0)
         {
             draw_set_alpha_optimalised(0.26);
             draw_set_kolor_optimalised(0);
-            scrDrawRectangle(x + 18, lb_start_y, x + panel_w - 18, lb_start_y + 162, false);
+            scrDrawRectangle(x + 18, y + 46, x + panel_w - 18, y + 230, false);
             draw_set_alpha_optimalised(1);
             var empty_txt = (lobby_search_state == "searching")
-                ? scrCoopText("正在检索 Steam 好友与全球公开联机房间...", "Searching Steam Friends & global public lobbies...")
-                : scrCoopText("暂未发现可加入的 Steam 房间 — 可点下方【刷新列表】或让房主直接邀请你", "No open Steam lobbies found — Click Refresh or ask Host to Invite you");
-            scrCoopDrawText(x + (panel_w * 0.5), lb_start_y + 72, empty_txt, fa_center, 14474460, 0.72);
+                ? scrCoopText("正在搜索房间...", "Searching...")
+                : scrCoopText("可点下方【刷新列表】或让房主直接邀请你", "Click Refresh below or ask Host to Invite you");
+            scrCoopDrawText(x + (panel_w * 0.5), y + 132, empty_txt, fa_center, 14474460, 0.76);
         }
         else
         {
@@ -1003,10 +1000,10 @@ function scrCoopMenuDraw()
                 scrShaderHighlight(false, false);
 
                 var is_fr = (lobby_friend_arr[lr] == 1);
-                var tag_txt = is_fr ? scrCoopText("[好友] ", "[Friend] ") : scrCoopText("[公开] ", "[Public] ");
+                var tag_txt = is_fr ? scrCoopText("【好友】", "[Friend] ") : scrCoopText("【公开】", "[Public] ");
                 var tag_col = is_fr ? make_colour_rgb(130, 255, 175) : make_colour_rgb(155, 225, 255);
                 var h_nm = scrCoopTruncateVisual(lobby_name_arr[lr], 14);
-                var cnt_txt = "(" + string(lobby_mem_arr[lr]) + "/" + string(lobby_max_arr[lr]) + ")";
+                var cnt_txt = string(lobby_mem_arr[lr]) + "/" + string(lobby_max_arr[lr]);
                 scrCoopDrawText(lb_tile_x + 8, lry + 6, tag_txt + h_nm, fa_left, tag_col, 0.80);
                 scrCoopDrawText(lb_tile_x + 238, lry + 6, cnt_txt, fa_right, make_colour_rgb(255, 240, 175), 0.78);
 
@@ -1015,7 +1012,7 @@ function scrCoopMenuDraw()
             }
         }
 
-        var lb_bot_y = y + 261;
+        var lb_bot_y = y + 238;
         var ref_hot = (lobby_sel == 5 && sel_sub == 0);
         var ret_hot = (lobby_sel == 5 && sel_sub == 1);
         draw_sprite_stretched(sprOpDE_button, ref_hot ? 1 : 0, lb_tile_x + 12, lb_bot_y, 140, 25);
@@ -1024,31 +1021,29 @@ function scrCoopMenuDraw()
         draw_sprite_stretched(sprOpDE_button, ret_hot ? 1 : 0, lb_tile_x + 172, lb_bot_y, 140, 25);
         scrCoopDrawText(lb_tile_x + 242, lb_bot_y + 5, scrCoopText("返回上页", "Back"), fa_center, 16777215, 0.85);
 
-        scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 20, scrCoopText("点击任意房间一键免组网穿透进房  |  按 ESC 返回上一页", "Click any room for NAT-free Steam P2P join  |  ESC to go back"), fa_center, 11579568, 0.68);
+        scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 19, scrCoopText("按 ESC 返回上一页", "Press ESC to go back"), fa_center, 11579568, 0.68);
         exit;
     }
 
-    scrCoopDrawText(start_x + 12, y + 16, scrCoopText("WUPPO 在线联机 (2-4人)", "WUPPO ONLINE CO-OP (2-4P)"), fa_left, 16777215, 0.95);
+    scrCoopDrawText(start_x + 12, y + 16, scrCoopText("WUPPO 在线联机", "WUPPO ONLINE CO-OP"), fa_left, 16777215, 0.95);
 
     var badge_str = scrCoopText("未连接", "OFFLINE");
     var badge_col = 12632256;
     if (variable_global_exists("coop_steam_joining") && global.coop_steam_joining)
     {
-        badge_str = scrCoopText("Steam 进房中...", "STEAM JOINING");
+        badge_str = scrCoopText("连接中...", "JOINING...");
         badge_col = make_colour_rgb(255, 225, 110);
     }
     else if (global.coop_mode == 1)
     {
-        var h_prefix = (variable_global_exists("coop_steam_transport") && global.coop_steam_transport) ? "Steam房主 P1 (" : "房主 P1 (";
-        badge_str = scrCoopText(h_prefix + string(scrCoopOnlineCount()) + "/4)", "HOST P1 (" + string(scrCoopOnlineCount()) + "/4)");
+        badge_str = scrCoopText("房主 P1 " + string(scrCoopOnlineCount()) + "/4", "HOST P1 " + string(scrCoopOnlineCount()) + "/4");
         badge_col = make_colour_rgb(120, 255, 160);
     }
     else if (global.coop_mode == 2)
     {
         if (global.coop_local_pid >= 2)
         {
-            var c_prefix = (variable_global_exists("coop_steam_transport") && global.coop_steam_transport) ? "Steam P" : "客机 P";
-            badge_str = scrCoopText(c_prefix + string(global.coop_local_pid), "CLIENT P" + string(global.coop_local_pid));
+            badge_str = scrCoopText("客机 P" + string(global.coop_local_pid), "CLIENT P" + string(global.coop_local_pid));
             badge_col = make_colour_rgb(110, 220, 255);
         }
         else
@@ -1061,21 +1056,20 @@ function scrCoopMenuDraw()
 
     draw_set_alpha_optimalised(0.38);
     draw_set_kolor_optimalised(0);
-    scrDrawRectangle(x + 16, y + 42, x + panel_w - 16, y + 108, false);
-    draw_set_alpha_optimalised(0.16);
-    draw_set_kolor_optimalised(16777215);
-    scrDrawRectangle(x + 20, y + 61, x + panel_w - 20, y + 62, false);
+    scrDrawRectangle(x + 16, y + 43, x + panel_w - 16, y + 100, false);
     draw_set_alpha_optimalised(1);
     draw_set_kolor_optimalised(16777215);
 
-    scrCoopDrawText(x + 22, y + 45, scrCoopTruncateVisual(global.coop_status_msg, 46), fa_left, make_colour_rgb(255, 240, 175), 0.74);
-
     if (global.coop_mode != 0 && instance_exists(objCoopManager))
     {
-        draw_set_alpha_optimalised(0.14);
+        draw_set_alpha_optimalised(0.16);
         draw_set_kolor_optimalised(16777215);
-        scrDrawRectangle(x + 180, y + 64, x + 181, y + 105, false);
+        scrDrawRectangle(x + 20, y + 60, x + panel_w - 20, y + 61, false);
+        draw_set_alpha_optimalised(0.14);
+        scrDrawRectangle(x + 180, y + 63, x + 181, y + 97, false);
         draw_set_alpha_optimalised(1);
+
+        scrCoopDrawText(x + 22, y + 45, scrCoopTruncateVisual(global.coop_status_msg, 46), fa_left, make_colour_rgb(255, 240, 175), 0.74);
 
         var my_rm = scrCoopGetActualRoom();
         var cell_idx = 0;
@@ -1086,7 +1080,7 @@ function scrCoopMenuDraw()
                 var g_col = cell_idx mod 2;
                 var g_row = cell_idx div 2;
                 var cell_x = (g_col == 0) ? (x + 22) : (x + 186);
-                var cell_y = (g_row == 0) ? (y + 66) : (y + 86);
+                var cell_y = (g_row == 0) ? (y + 64) : (y + 81);
 
                 var has_ping = (i != 1 && objCoopManager.slot_ping[i] > 0);
                 var nick_budget = has_ping ? 8 : 10;
@@ -1122,7 +1116,7 @@ function scrCoopMenuDraw()
                     ping_str = " " + string(objCoopManager.slot_ping[i]) + "ms";
                 }
 
-                var cell_txt = "P" + string(i) + ": " + short_nick + " · " + loc_str + ping_str;
+                var cell_txt = "P" + string(i) + " " + short_nick + " · " + loc_str + ping_str;
                 var cell_col = 15132390;
                 if (i == global.coop_local_pid)
                 {
@@ -1139,15 +1133,12 @@ function scrCoopMenuDraw()
     }
     else
     {
-        var offline_hint = scrCoopSteamIsReady()
-            ? scrCoopText("支持 Steam 免组网直连 (建房后邀请好友 / 搜 Steam 房) 或 IP:Port 直连", "Steam P2P Ready (Host & Invite / Search Steam Rooms) or IP:Port")
-            : scrCoopText("当前无在线房间 — 可创建房间或输入 IP:Port 加入", "No active session — Host a room or enter IP:Port to Join");
-        scrCoopDrawText(x + 22, y + 75, offline_hint, fa_left, 13816530, 0.68);
+        scrCoopDrawText(x + (panel_w * 0.5), y + 65, scrCoopTruncateVisual(global.coop_status_msg, 46), fa_center, make_colour_rgb(255, 240, 175), 0.78);
     }
 
     var caret = (cursor_blink < 20) ? "_" : " ";
-    var start_y = y + 113;
-    var row_h = 24;
+    var start_y = y + 104;
+    var row_h = 23;
     var tile_x = x + 18;
     var st_ready = scrCoopSteamIsReady();
 
@@ -1161,18 +1152,18 @@ function scrCoopMenuDraw()
             row_w = 236;
         }
         scrShaderHighlight(true, is_sel ? 0.72 : 1);
-        draw_sprite_stretched(sprOpDE_tile, 0, tile_x, ry, row_w, 21);
+        draw_sprite_stretched(sprOpDE_tile, 0, tile_x, ry, row_w, 20);
         scrShaderHighlight(false, false);
 
         if (r == 0)
         {
-            scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("创建端口", "Host Port"), fa_left, 16777215, 0.84);
+            scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("创建端口", "Host Port"), fa_left, 16777215, 0.84);
             var port_disp = (edit_field == 0) ? (edit_buf + caret) : string(global.coop_host_port);
             var pcol = (edit_field == 0) ? make_colour_rgb(255, 240, 110) : make_colour_rgb(185, 235, 255);
-            scrCoopDrawText(tile_x + 106, ry + 4, "[" + port_disp + "]", fa_left, pcol, 0.84);
+            scrCoopDrawText(tile_x + 106, ry + 3, port_disp, fa_left, pcol, 0.84);
 
             var btn_hot = (is_sel && (hover_part == 1 || sel_sub == 1));
-            draw_sprite_stretched(sprOpDE_button, btn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 22);
+            draw_sprite_stretched(sprOpDE_button, btn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 21);
             var hbtn_txt = (global.coop_mode == 1) ? scrCoopText("重开房间", "Re-Host") : scrCoopText("创建房间", "Host");
             scrCoopDrawText(x + panel_w - 59, ry + 3, hbtn_txt, fa_center, 16777215, 0.84);
         }
@@ -1181,64 +1172,64 @@ function scrCoopMenuDraw()
             var sbtn_hot = (is_sel && (hover_part == 1 || sel_sub == 1));
             if (!st_ready)
             {
-                scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("Steam 联机: 未登录/离线", "Steam P2P: Offline"), fa_left, 9868950, 0.80);
-                draw_sprite_stretched_ext(sprOpDE_button, 2, x + panel_w - 101, ry - 1, 84, 22, c_gray, 0.55);
+                scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("Steam 未登录", "Steam Offline"), fa_left, 9868950, 0.80);
+                draw_sprite_stretched_ext(sprOpDE_button, 2, x + panel_w - 101, ry - 1, 84, 21, c_gray, 0.55);
                 scrCoopDrawText(x + panel_w - 59, ry + 3, scrCoopText("搜 Steam 房", "Steam List"), fa_center, 8421504, 0.78);
             }
             else if (global.coop_mode == 2 || (variable_global_exists("coop_steam_joining") && global.coop_steam_joining))
             {
                 var via_st = (variable_global_exists("coop_steam_transport") && global.coop_steam_transport);
-                var tr_txt = via_st ? scrCoopText("通道: Steam P2P 免组网穿透", "Mode: Steam P2P Relay") : scrCoopText("通道: IP:Port 直连模式", "Mode: Direct IP:Port");
-                scrCoopDrawText(tile_x + 8, ry + 4, tr_txt, fa_left, make_colour_rgb(160, 235, 255), 0.80);
+                var tr_txt = via_st ? scrCoopText("联机方式: Steam 直连", "Mode: Steam P2P") : scrCoopText("联机方式: IP 直连", "Mode: Direct IP");
+                scrCoopDrawText(tile_x + 8, ry + 3, tr_txt, fa_left, make_colour_rgb(160, 235, 255), 0.80);
                 var can_inv_cli = (string_length(wuppo_steam_get_lobby_id_str()) > 0);
                 if (can_inv_cli)
                 {
-                    draw_sprite_stretched(sprOpDE_button, sbtn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 22);
+                    draw_sprite_stretched(sprOpDE_button, sbtn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 21);
                     scrCoopDrawText(x + panel_w - 59, ry + 3, scrCoopText("邀请好友", "Invite"), fa_center, 16777215, 0.84);
                 }
                 else
                 {
-                    draw_sprite_stretched_ext(sprOpDE_button, 2, x + panel_w - 101, ry - 1, 84, 22, c_gray, 0.55);
+                    draw_sprite_stretched_ext(sprOpDE_button, 2, x + panel_w - 101, ry - 1, 84, 21, c_gray, 0.55);
                     scrCoopDrawText(x + panel_w - 59, ry + 3, scrCoopText("邀请好友", "Invite"), fa_center, 8421504, 0.84);
                 }
             }
             else
             {
-                scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("Steam 权限", "Steam Room"), fa_left, 16777215, 0.84);
-                var vis_val = global.coop_steam_public ? scrCoopText("< 公开大厅 >", "< Public >") : scrCoopText("< 仅好友 >", "< Friends >");
+                scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("Steam 权限", "Steam Room"), fa_left, 16777215, 0.84);
+                var vis_val = global.coop_steam_public ? scrCoopText("公开大厅", "Public") : scrCoopText("仅好友", "Friends Only");
                 var vis_col = global.coop_steam_public ? make_colour_rgb(145, 255, 190) : make_colour_rgb(160, 225, 255);
-                scrCoopDrawText(tile_x + 162, ry + 4, vis_val, fa_center, vis_col, 0.82);
+                scrCoopDrawText(tile_x + 162, ry + 3, vis_val, fa_center, vis_col, 0.82);
 
-                draw_sprite_stretched(sprOpDE_button, sbtn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 22);
+                draw_sprite_stretched(sprOpDE_button, sbtn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 21);
                 var sbtn_lbl = (global.coop_mode == 1) ? scrCoopText("邀请好友", "Invite") : scrCoopText("搜 Steam 房", "Steam List");
                 scrCoopDrawText(x + panel_w - 59, ry + 3, sbtn_lbl, fa_center, 16777215, 0.80);
             }
         }
         else if (r == 2)
         {
-            scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("直连地址", "IP:Port"), fa_left, 16777215, 0.84);
+            scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("直连地址", "IP:Port"), fa_left, 16777215, 0.84);
             var raw_ip_str = (edit_field == 1) ? (edit_buf + caret) : global.coop_join_addr;
             var ip_disp = scrCoopTruncateVisual(raw_ip_str, 21);
             var icol = (edit_field == 1) ? make_colour_rgb(255, 240, 110) : make_colour_rgb(185, 255, 200);
-            scrCoopDrawText(tile_x + 76, ry + 4, ip_disp, fa_left, icol, 0.76);
+            scrCoopDrawText(tile_x + 76, ry + 3, ip_disp, fa_left, icol, 0.76);
 
             var btn_hot = (is_sel && (hover_part == 1 || sel_sub == 1));
-            draw_sprite_stretched(sprOpDE_button, btn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 22);
+            draw_sprite_stretched(sprOpDE_button, btn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 21);
             scrCoopDrawText(x + panel_w - 59, ry + 3, scrCoopText("加入房间", "Join"), fa_center, 16777215, 0.84);
         }
         else if (r == 3)
         {
-            scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("玩家昵称 (点击修改)", "Player Nickname"), fa_left, 16777215, 0.84);
+            scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("玩家昵称", "Nickname"), fa_left, 16777215, 0.84);
             var nm_disp = (edit_field == 2) ? (edit_buf + caret) : global.coop_nickname;
             var ncol = (edit_field == 2) ? make_colour_rgb(255, 240, 110) : 16777215;
-            scrCoopDrawText(tile_x + 252, ry + 4, "[" + nm_disp + "]", fa_center, ncol, 0.84);
+            scrCoopDrawText(tile_x + 252, ry + 3, nm_disp, fa_center, ncol, 0.84);
         }
         else if (r == 4)
         {
-            scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("角色外观颜色", "Wum Tint Color"), fa_left, 16777215, 0.84);
-            draw_sprite_ext(sprOpDE_arrows, 0, tile_x + 188, ry + 4, 1, 1, 0, c_white, 1);
+            scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("角色外观颜色", "Wum Tint Color"), fa_left, 16777215, 0.84);
+            draw_sprite_ext(sprOpDE_arrows, 0, tile_x + 188, ry + 3, 1, 1, 0, c_white, 1);
             var cval = scrCoopGetColorValue(global.coop_color_idx);
-            scrCoopDrawText(tile_x + 252, ry + 4, scrCoopGetColorName(global.coop_color_idx), fa_center, cval, 0.84);
+            scrCoopDrawText(tile_x + 252, ry + 3, scrCoopGetColorName(global.coop_color_idx), fa_center, cval, 0.84);
         }
         else if (r == 5)
         {
@@ -1250,16 +1241,16 @@ function scrCoopMenuDraw()
             }
             var lbl_col = bscale_editable ? 16777215 : 9868950;
             var val_col = bscale_editable ? 16777215 : 10526880;
-            scrCoopDrawText(tile_x + 8, ry + 4, scrCoopText("Boss 血量动态倍率", "Boss HP Scaling"), fa_left, lbl_col, 0.84);
+            scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("Boss 血量倍率", "Boss HP Scaling"), fa_left, lbl_col, 0.84);
             if (bscale_editable)
             {
-                draw_sprite_ext(sprOpDE_arrows, 0, tile_x + 188, ry + 4, 1, 1, 0, c_white, 1);
+                draw_sprite_ext(sprOpDE_arrows, 0, tile_x + 188, ry + 3, 1, 1, 0, c_white, 1);
             }
             else
             {
-                draw_sprite_ext(sprOpDE_arrows, 0, tile_x + 188, ry + 4, 1, 1, 0, c_gray, 0.30);
+                draw_sprite_ext(sprOpDE_arrows, 0, tile_x + 188, ry + 3, 1, 1, 0, c_gray, 0.30);
             }
-            scrCoopDrawText(tile_x + 252, ry + 4, scrCoopGetBossScaleName(eff_bmode), fa_center, val_col, 0.78);
+            scrCoopDrawText(tile_x + 252, ry + 3, scrCoopGetBossScaleName(eff_bmode), fa_center, val_col, 0.78);
         }
     }
 
@@ -1282,7 +1273,7 @@ function scrCoopMenuDraw()
     draw_sprite_stretched(sprOpDE_button, back_hot ? 1 : 0, tile_x + 172, bot_y, 140, 25);
     scrCoopDrawText(tile_x + 242, bot_y + 5, scrCoopText("返回游戏", "Back"), fa_center, 16777215, 0.85);
 
-    scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 20, scrCoopText("支持 Steam 好友直连 / Ctrl+V 粘贴地址  |  按 F8 随时开关面板", "Steam Friends P2P / Ctrl+V paste  |  Press F8 anytime to toggle"), fa_center, 11579568, 0.66);
+    scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 19, scrCoopText("按 F8 开关面板", "Press F8 to toggle"), fa_center, 11579568, 0.66);
 }
 
 function scrCoopHasModalUiOpen()

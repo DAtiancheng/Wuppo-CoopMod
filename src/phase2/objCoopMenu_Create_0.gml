@@ -5,9 +5,9 @@ if (instance_number(objCoopMenu) > 1)
 }
 
 panel_w = 361;
-panel_h = 328;
+panel_h = 298;
 x = round((global.view_width - panel_w) * 0.5);
-y = round((global.view_height - panel_h) * 0.5);
+y = max(24, round((global.view_height - panel_h) * 0.5) + 4);
 
 sub_page = 0;
 sel_row = 0;

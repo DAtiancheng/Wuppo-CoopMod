@@ -413,11 +413,11 @@ function scrCoopGetBossScaleName(arg0)
     switch (arg0)
     {
         case 0:
-            return scrCoopText("关闭 (1.0x)", "Off (1.0x)");
+            return scrCoopText("关闭 1.0x", "Off 1.0x");
         case 2:
-            return scrCoopText("高难 (+100%/人)", "Hard (+100%/P)");
+            return scrCoopText("高难 每人+1.0x", "Hard +1.0x/P");
         default:
-            return scrCoopText("标准 (+50%/人)", "Auto (+50%/P)");
+            return scrCoopText("标准 每人+0.5x", "Auto +0.5x/P");
     }
 }
 
@@ -739,29 +739,29 @@ function scrCoopFormatSteamError(arg0)
     var ek = string(arg0);
     if (ek == "self_lobby")
     {
-        return scrCoopText("无法通过 Steam 加入同账号创建的房间（本机双开请用下方 127.0.0.1:25777 加入）", "Cannot join own Steam account lobby (use 127.0.0.1:25777 for dual-box)");
+        return scrCoopText("不能加入同账号 Steam 房，本机双开请用 IP 直连", "Cannot join own Steam lobby (use 127.0.0.1 for dual-box)");
     }
     if (ek == "lobby_full")
     {
-        return scrCoopText("该 Steam 房间人数已满 (4/4)!", "Steam lobby is full (4/4)!");
+        return scrCoopText("房间人数已满 4/4", "Lobby is full (4/4)");
     }
     if (ek == "lobby_not_found")
     {
-        return scrCoopText("该 Steam 房间已关闭或不存在!", "Steam lobby closed or not found!");
+        return scrCoopText("房间已关闭或不存在", "Lobby closed or not found");
     }
     if (ek == "steam_offline")
     {
-        return scrCoopText("Steam 未就绪或处于离线模式!", "Steam is offline or not ready!");
+        return scrCoopText("Steam 未登录或离线", "Steam is offline");
     }
     if (ek == "invalid_lobby_id")
     {
-        return scrCoopText("无效的 Steam 房间号或邀请链接!", "Invalid Steam Lobby ID or link!");
+        return scrCoopText("无效的房间号或邀请链接", "Invalid Lobby ID or link");
     }
     if (string_length(ek) <= 0)
     {
-        return scrCoopText("加入 Steam 房间失败", "Failed to join Steam lobby");
+        return scrCoopText("加入房间失败", "Failed to join lobby");
     }
-    return scrCoopText("加入 Steam 房间失败 (" + ek + ")", "Steam join failed (" + ek + ")");
+    return scrCoopText("加入房间失败: " + ek, "Join failed: " + ek);
 }
 
 function scrCoopIsSteamLobbyTargetStr(arg0)
@@ -787,14 +787,14 @@ function scrCoopTriggerSteamInvite()
 {
     if (!scrCoopSteamIsReady())
     {
-        global.coop_status_msg = scrCoopText("Steam 未在线登录，无法呼出好友邀请", "Steam is offline");
+        global.coop_status_msg = scrCoopText("未检测到 Steam 登录", "Steam is offline");
         scrSound(1);
         return 0;
     }
     var lid = wuppo_steam_get_lobby_id_str();
     if (string_length(lid) <= 0)
     {
-        global.coop_status_msg = scrCoopText("Steam 大厅仍在创建中，请稍候 1 秒再试", "Steam lobby still creating, wait 1s");
+        global.coop_status_msg = scrCoopText("房间创建中，请稍候", "Lobby creating, please wait");
         scrSound(1);
         return 0;
     }
@@ -806,13 +806,13 @@ function scrCoopTriggerSteamInvite()
     var ov_rc = round(wuppo_steam_open_invite_dialog());
     if (ov_rc == 1)
     {
-        global.coop_status_msg = scrCoopText("已呼出 Steam 好友邀请 (同时已复制进房链接)", "Opened Steam Invite (join link also copied)");
-        scrCoopShowNetToast(scrCoopText("已呼出 Steam 好友邀请界面", "Steam Invite opened"), 0);
+        global.coop_status_msg = scrCoopText("已打开 Steam 好友邀请", "Steam Invite opened");
+        scrCoopShowNetToast(scrCoopText("已打开 Steam 好友邀请", "Steam Invite opened"), 0);
     }
     else
     {
-        global.coop_status_msg = scrCoopText("Steam 覆盖未开启 · 已复制进房链接到剪贴板 (可粘贴发给好友)", "Steam Overlay disabled - Join link copied to clipboard!");
-        scrCoopShowNetToast(scrCoopText("已复制 Steam 进房链接到剪贴板!", "Copied Steam join link!"), 0);
+        global.coop_status_msg = scrCoopText("Steam 覆盖未开启，已复制进房链接", "Overlay disabled - Join link copied");
+        scrCoopShowNetToast(scrCoopText("已复制进房链接", "Copied Steam join link"), 0);
     }
     scrSound(3);
     return 1;
@@ -830,9 +830,9 @@ function scrCoopSteamTick()
         {
             host_steam_lobby_announced = true;
             wuppo_steam_host_update_meta(scrCoopOnlineCount(), global.coop_steam_public ? 1 : 0, global.coop_nickname);
-            var vis_lbl = global.coop_steam_public ? scrCoopText("公开", "Public") : scrCoopText("仅好友", "Friends");
-            global.coop_status_msg = scrCoopText("Steam 房间就绪 [" + vis_lbl + "] · 点【邀请好友】或 Shift+Tab 邀请", "Steam Lobby Ready [" + vis_lbl + "] - Click Invite or Shift+Tab");
-            scrCoopShowNetToast(scrCoopText("Steam 联机大厅已就绪，可邀请好友!", "Steam Lobby Ready!"), 0);
+            var vis_lbl = global.coop_steam_public ? scrCoopText("公开大厅", "Public") : scrCoopText("仅好友", "Friends");
+            global.coop_status_msg = scrCoopText("房间已创建 · " + vis_lbl, "Lobby Ready - " + vis_lbl);
+            scrCoopShowNetToast(scrCoopText("房间已创建", "Lobby Ready"), 0);
             scrCoopLog("[Steam] Host lobby ready: id=" + hlid + " public=" + string(global.coop_steam_public));
         }
     }
@@ -1268,17 +1268,17 @@ function scrCoopStartHost()
             if (wuppo_steam_host_start(port, global.coop_steam_public ? 1 : 0, global.coop_nickname, string(scrCoopProtocolVersion())) > 0.5)
             {
                 global.coop_steam_transport = true;
-                global.coop_status_msg = scrCoopText("房主监听 :" + string(port) + " · 正在创建 Steam 联机大厅...", "Hosting :" + string(port) + " - Creating Steam Lobby...");
+                global.coop_status_msg = scrCoopText("正在创建房间...", "Creating Lobby...");
                 scrCoopLog("[Steam] Started CreateLobby (port=" + string(port) + ", public=" + string(global.coop_steam_public) + ")");
             }
             else
             {
-                global.coop_status_msg = scrCoopText("房主监听中 :" + string(port) + " · 等待队友加入", "Hosting on :" + string(port) + " - Waiting");
+                global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(port), "Hosting on :" + string(port));
             }
         }
         else
         {
-            global.coop_status_msg = scrCoopText("房主监听中 :" + string(port) + " · 等待队友加入", "Hosting on :" + string(port) + " - Waiting");
+            global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(port), "Hosting on :" + string(port));
         }
         scrCoopLog("[Host] Hosting started on port " + string(port) + " tcp=" + string(tcp_server) + " udp=" + string(udp_sock));
     }
@@ -1523,11 +1523,11 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
         last_req_sync_room = -99;
         if (via_steam)
         {
-            global.coop_status_msg = scrCoopText("Steam P2P 已就绪 · 正在与 " + steam_lbl + " 握手...", "Steam P2P ready - Handshaking with " + steam_lbl + "...");
+            global.coop_status_msg = scrCoopText("正在连接 " + steam_lbl + "...", "Connecting to " + steam_lbl + "...");
         }
         else
         {
-            global.coop_status_msg = scrCoopText("正在直连 " + tip + ":" + string(tport) + " ...", "Connecting to " + tip + ":" + string(tport) + " ...");
+            global.coop_status_msg = scrCoopText("正在连接 " + tip + ":" + string(tport) + "...", "Connecting to " + tip + ":" + string(tport) + "...");
         }
         var rc = network_connect_async(tcp_client, tip, tport);
         if (rc < 0)
@@ -2293,7 +2293,7 @@ function scrCoopAsyncNetwork()
             slot_name[my_pid] = global.coop_nickname;
             slot_color_idx[my_pid] = global.coop_color_idx;
             slot_room[my_pid] = scrCoopGetActualRoom();
-            global.coop_status_msg = scrCoopText("已加入房间! 分配编号 P" + string(my_pid), "Connected as P" + string(my_pid));
+            global.coop_status_msg = scrCoopText("已加入房间 P" + string(my_pid), "Connected as P" + string(my_pid));
             scrCoopShowNetToast(global.coop_status_msg, 0);
             scrCoopLog("[Client] Assigned PID=P" + string(my_pid) + " host_boss_scale=" + string(host_bscale) + " log=" + string(global.coop_log_file));
             scrCoopSendClientHello();
