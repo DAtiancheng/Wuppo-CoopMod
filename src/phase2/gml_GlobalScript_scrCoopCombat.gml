@@ -856,7 +856,7 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     }
     var _pre_hit_hp1 = best_inst.Hp[1];
     var _is_sewer_vermin = (best_inst.object_index == parSewerVermin || object_is_ancestor(best_inst.object_index, parSewerVermin));
-    var _is_bulga_hit = (best_inst.object_index == objBulga);
+    var _is_bulga_hit = (best_inst.object_index == objBulga || best_inst.object_index == objBulgaSelfdestruct);
     dummy.coop_is_remote = true;
     dummy.coop_is_dummy = true;
     dummy.x = hx;
@@ -1428,12 +1428,23 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             if (hp_changed)
             {
                 Hp[1] = auth_hp1;
-                if (object_index == objVerminCreator && auth_hp1 > 0 && instance_exists(objBulga))
+                if (object_index == objVerminCreator && auth_hp1 > 0)
                 {
-                    with (objBulga)
+                    if (instance_exists(objBulga))
                     {
-                        Hp[1] = auth_hp1;
-                        if (Hp[2] < auth_hp1) { Hp[2] = auth_hp1; }
+                        with (objBulga)
+                        {
+                            Hp[1] = auth_hp1;
+                            if (Hp[2] < auth_hp1) { Hp[2] = auth_hp1; }
+                        }
+                    }
+                    if (instance_exists(objBulgaSelfdestruct))
+                    {
+                        with (objBulgaSelfdestruct)
+                        {
+                            Hp[1] = auth_hp1;
+                            if (Hp[2] < auth_hp1) { Hp[2] = auth_hp1; }
+                        }
                     }
                 }
                 if (instance_exists(objBossHP) && object_index != objMiniBlendbjick)

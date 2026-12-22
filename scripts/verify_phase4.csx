@@ -346,12 +346,14 @@ if (!gmlCoopBossReg.Contains("bkind = 14") || !gmlBramStep2.Contains("scrCoopHas
     throw new Exception("Regression: objBramFight bkind=14 sparring sync or silent wipe guard missing!");
 
 string gmlEnemyHP = DecompileSingle("gml_GlobalScript_scrEnemyHP");
+string gmlEnemyGotHit = DecompileSingle("gml_GlobalScript_scrEnemyGotHit");
 string gmlVerminAlarm0 = DecompileSingle("gml_Object_objVerminCreator_Alarm_0");
 string gmlVerminCol = DecompileSingle("gml_Object_parSewerVermin_Collision_parBoboAtk");
-if (!gmlEnemyHP.TrimStart().StartsWith("function ") || !gmlEnemyHP.Contains("scrCoopScaleVerminWaveMobHp"))
-    throw new Exception("Regression: gml_GlobalScript_scrEnemyHP wrapper broken or missing scrCoopScaleVerminWaveMobHp!");
-if (!gmlCoopCombat.Contains("_is_sewer_vermin") || !gmlCoopCombat.Contains("_dif_vhp") || !gmlCoopCombat.Contains("scrCoopScaleVerminWaveMobHp") || !gmlVerminAlarm0.Contains("coop_last_sent_hp1") || !gmlVerminAlarm0.Contains("scrCoopSendBossHpSyncNow") || !gmlVerminCol.Contains("scrCoopAmIBossAuthority"))
-    throw new Exception("Regression: Sewer Vermin Boss remote damage deduction / pkt=22 authority HP sync missing!");
+string gmlBulgaSdStep = DecompileSingle("gml_Object_objBulgaSelfdestruct_Step_0");
+if (!gmlEnemyHP.TrimStart().StartsWith("function ") || !gmlEnemyHP.Contains("scrCoopScaleVerminWaveMobHp") || !gmlEnemyGotHit.TrimStart().StartsWith("function ") || !gmlEnemyGotHit.Contains("objBulgaSelfdestruct"))
+    throw new Exception("Regression: gml_GlobalScript_scrEnemyHP / scrEnemyGotHit wrapper broken or missing Sewer Vermin / BulgaSelfdestruct guard!");
+if (!gmlCoopCombat.Contains("_is_sewer_vermin") || !gmlCoopCombat.Contains("_dif_vhp") || !gmlCoopCombat.Contains("scrCoopScaleVerminWaveMobHp") || !gmlVerminAlarm0.Contains("coop_last_sent_hp1") || !gmlVerminAlarm0.Contains("scrCoopSendBossHpSyncNow") || !gmlVerminCol.Contains("scrCoopAmIBossAuthority") || !gmlBulgaSdStep.Contains("scrCoopIsEnemyPuppet") || !gmlCoopEnemies.Contains("kind = 9"))
+    throw new Exception("Regression: Sewer Vermin Boss remote damage deduction / pkt=22 authority HP sync / BulgaSelfdestruct kind=9 sync missing!");
 
 Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin HP sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

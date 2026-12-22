@@ -103,6 +103,10 @@ function scrCoopEnemyGetSyncKind(arg0)
                 }
                 break;
 
+            case objBulgaSelfdestruct:
+                kind = 9;
+                break;
+
             default:
                 kind = 0;
                 break;
@@ -393,6 +397,15 @@ function scrCoopWriteEnemyRecord(arg0, arg1, arg2)
             p1 = FLOAT;
             p2 = brkIMG;
         }
+        else if (kind == 9)
+        {
+            vx = 0;
+            vy = 0;
+            d_s8 = 1;
+            eflags = clamp(round(size), 1, 6);
+            p1 = fill;
+            p2 = col;
+        }
 
         var cur_hp1 = variable_instance_exists(id, "Hp") ? Hp[1] : 1;
         var cur_eid = variable_instance_exists(id, "coop_eid") ? coop_eid : 1;
@@ -677,13 +690,14 @@ function scrCoopFindOrSpawnPuppetEnemy(arg0, arg1, arg2, arg3, arg4)
         }
     }
     var is_unique_leader = scrCoopIsNamedGangFnakObj(obj_idx);
-    if (best_unmatched != noone && (eid < 100 || best_dist < 96 || is_unique_leader))
+    var is_singleton_mob = (obj_idx == objBulga || obj_idx == objBulgaSelfdestruct);
+    if (best_unmatched != noone && (eid < 100 || best_dist < 96 || is_unique_leader || is_singleton_mob))
     {
         scrCoopInitEnemySyncFields(best_unmatched, eid);
         return best_unmatched;
     }
 
-    if (!is_unique_leader && eid >= 100 && rhp1 > 0)
+    if (!is_unique_leader && eid >= 100 && (rhp1 > 0 || obj_idx == objBulgaSelfdestruct))
     {
         var spawned = instance_create(rx, ry, obj_idx);
         if (instance_exists(spawned))
@@ -822,12 +836,28 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
                 coop_net_flags = rflags;
                 coop_net_p1 = rp1;
                 coop_net_p2 = rp2;
-                if (rhp1 > 0)
+                if (rhp1 > 0 || object_index == objBulgaSelfdestruct)
                 {
                     Hp[1] = rhp1;
                     if (Hp[2] < rhp1)
                     {
                         Hp[2] = rhp1;
+                    }
+                }
+                if (object_index == objBulgaSelfdestruct)
+                {
+                    if (first_pkt)
+                    {
+                        scrMusicEventReplace(869);
+                    }
+                    if (instance_exists(objBulga))
+                    {
+                        with (objBulga)
+                        {
+                            x = -9999;
+                            y = -9999;
+                            instance_destroy();
+                        }
                     }
                 }
                 if (rm_id == rm_24_399 && rx > 210 && instance_exists(objVerminCage) && (obj_idx == parSewerVermin || object_is_ancestor(obj_idx, parSewerVermin)))
@@ -853,9 +883,16 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
             {
                 if (coop_missing_snaps >= 2)
                 {
-                    if ((variable_instance_exists(id, "coop_has_net") && coop_has_net) || in_gang_boss)
+                    if (object_index == objBulgaSelfdestruct && instance_exists(objVerminCreator))
                     {
-                        Hp[1] = 0;
+                        coop_missing_snaps = 2;
+                    }
+                    else if ((variable_instance_exists(id, "coop_has_net") && coop_has_net) || in_gang_boss)
+                    {
+                        if (object_index != objBulga)
+                        {
+                            Hp[1] = 0;
+                        }
                         scrEnemyDie();
                     }
                     else
@@ -1145,6 +1182,36 @@ function scrCoopPuppetStepEnemy()
         eyeAlpha = 1;
         FLOAT = coop_net_p1;
         brkIMG = round(coop_net_p2);
+    }
+    else if (kind == 9)
+    {
+        hspeed = 0;
+        vspeed = 0;
+        speed = 0;
+        var _bsd_sz = clamp(coop_net_flags & 15, 1, 6);
+        if (_bsd_sz != size)
+        {
+            size = _bsd_sz;
+            image_xscale = 0.8;
+            image_yscale = 0.8;
+            alarmSet(0, 1);
+        }
+        fill = clamp(coop_net_p1, 0, 100);
+        if (coop_net_p2 > 0)
+        {
+            col = round(coop_net_p2);
+        }
+        if (image_xscale < 1)
+        {
+            image_xscale = mean(image_xscale, 1);
+            if (image_xscale > 0.99)
+            {
+                image_xscale = 1;
+            }
+        }
+        image_yscale = image_xscale;
+        startimg = 4 + ((size - 1) * 4);
+        ani += ((0.01 * fill) + (1 * size));
     }
     return 1;
 }

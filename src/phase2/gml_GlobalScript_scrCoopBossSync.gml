@@ -3785,7 +3785,7 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
             {
                 with (objBulgaSelfdestruct)
                 {
-                    explosion_size = explosion_size_max;
+                    explosion_size = (size >= 6 || (size >= 5 && fill >= 65)) ? explosion_size_max : max(0.1, explosion_size);
                     instance_destroy();
                 }
             }

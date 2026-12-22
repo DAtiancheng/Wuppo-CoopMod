@@ -475,6 +475,11 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
     // Forward authoritative local damage to all same-room peers over TCP
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrEnemyGotHit",
+        "var tcan_die = object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller;",
+        "var tcan_die = object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && !(object_index == objBulgaSelfdestruct && scrCoopIsEnemyPuppet());"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGotHit",
         "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n    }",
         "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n        scrCoopOnLocalEnemyDamaged(arg[0], arg[1], ZeDamage, arg[3], arg[4]);\n    }"
     );
@@ -640,6 +645,7 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         "gml_Object_objKnelf_Step_0",
         "gml_Object_objKregp_Step_0",
         "gml_Object_objBulga_Step_0",
+        "gml_Object_objBulgaSelfdestruct_Step_0",
         "gml_Object_objMuilkruip_Step_0",
         "gml_Object_objOldTwnKneft1_Step_0",
         "gml_Object_objWaterKneft_Step_0",
@@ -712,9 +718,14 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
             "if (instance_number(objVerminCreator) && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || scrCoopAmIBossAuthority(scrCoopGetActualRoom())))"
         );
     }
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_parSewerVermin_Collision_parBoboAtk",
+        "if (object_index == objBulga)\n    {\n        Hp[1] = objVerminCreator.Hp[1];\n    }",
+        "if (object_index == objBulga || object_index == objBulgaSelfdestruct)\n    {\n        Hp[1] = objVerminCreator.Hp[1];\n        if (Hp[1] <= 0 && instance_exists(id)) { scrEnemyDie(); }\n    }"
+    );
     group.QueuePrepend(
         "gml_Object_objBulga_Destroy_0",
-        "if ((variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup) || x < -5000) { exit; }\n"
+        "if ((variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup) || (variable_global_exists(\"coop_handling_remote_bosskill\") && global.coop_handling_remote_bosskill) || x < -5000 || (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()) && instance_exists(objBulgaSelfdestruct))) { exit; }\n"
     );
     group.QueuePrepend(
         "gml_Object_objBulgaSelfdestruct_Destroy_0",
