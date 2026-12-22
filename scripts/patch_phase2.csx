@@ -802,6 +802,12 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
     }
     group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
     group.QueuePrepend("gml_Object_objTLWF_Step_0", "if (scrCoopIsBossPuppet() && ANGRY) { scrCoopPuppetStepBoss(); exit; }\nif (ANGRY) { scrCoopOnBossAuthorityStep(); }\n");
+    group.QueueAppend("gml_Object_objHarft_Create_0", "\nscrCoopScaleHarftHpTick();\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDreamBoboGumball_Step_0",
+        "hp -= 1;\n                        if (CheckAlarm(10) < 120)\n                        {\n                            alarmSet(10, alarm[10] + 10);\n                        }\n                        if (hp <= 0)",
+        "hp -= 1;\n                        if (!variable_instance_exists(id, \"Hp\")) { Hp[2] = max(1, hp + 1); }\n                        Hp[1] = max(0, hp);\n                        scrCoopOnLocalEnemyDamaged(id, -1, 1, other.x, other.y);\n                        if (CheckAlarm(10) < 120)\n                        {\n                            alarmSet(10, alarm[10] + 10);\n                        }\n                        if (hp <= 0 && !scrCoopIsBossPuppet())"
+    );
 
     // Boss Arena Boundary Lockdown & Vertical Fall Rescue
     group.QueueTrimmedLinesFindReplace(

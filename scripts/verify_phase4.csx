@@ -176,7 +176,11 @@ string[] checkCodes = {
     "gml_Object_parSewerVermin_Collision_parBoboAtk",
     "gml_Object_parSewerVermin_Destroy_0",
     "gml_Object_objBulga_Destroy_0",
+    "gml_Object_objBulgaSelfdestruct_Step_0",
     "gml_Object_objBulgaSelfdestruct_Destroy_0",
+    "gml_Object_objHarft_Create_0",
+    "gml_Object_objHarft_Step_0",
+    "gml_Object_objDreamBoboGumball_Step_0",
     "gml_Object_objFnakRock_Alarm_0",
     "gml_Object_objBankkrent_Step_0",
     "gml_Object_objBankkrent_Alarm_11",
@@ -355,5 +359,10 @@ if (!gmlEnemyHP.TrimStart().StartsWith("function ") || !gmlEnemyHP.Contains("scr
 if (!gmlCoopCombat.Contains("_is_sewer_vermin") || !gmlCoopCombat.Contains("_dif_vhp") || !gmlCoopCombat.Contains("scrCoopScaleVerminWaveMobHp") || !gmlVerminAlarm0.Contains("coop_last_sent_hp1") || !gmlVerminAlarm0.Contains("scrCoopSendBossHpSyncNow") || !gmlVerminCol.Contains("scrCoopAmIBossAuthority") || !gmlBulgaSdStep.Contains("scrCoopIsEnemyPuppet") || !gmlCoopEnemies.Contains("kind = 9"))
     throw new Exception("Regression: Sewer Vermin Boss remote damage deduction / pkt=22 authority HP sync / BulgaSelfdestruct kind=9 sync missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin HP sync OK!");
+string gmlHarftCreate = DecompileSingle("gml_Object_objHarft_Create_0");
+string gmlDreamGumStep = DecompileSingle("gml_Object_objDreamBoboGumball_Step_0");
+if (!gmlCoopCombat.Contains("coop_base_buik_max") || !gmlCoopCombat.Contains("scrCoopScaleSpierBlioneGuards") || !gmlCoopCombat.Contains("scrCoopScaleHarftHpTick") || !gmlCoopCombat.Contains("_dsum_slab") || !gmlHarftCreate.Contains("scrCoopScaleHarftHpTick") || !gmlDreamGumStep.Contains("scrCoopOnLocalEnemyDamaged"))
+    throw new Exception("Regression: missing Knevis buik_max/waste scaling, Harft HP scaling, SpierBlione guard scaling, or SlabFnakker/Vermin dynamic scaling!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin & full Boss HP scaling OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

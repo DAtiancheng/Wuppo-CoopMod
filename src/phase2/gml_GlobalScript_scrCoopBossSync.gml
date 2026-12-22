@@ -346,6 +346,8 @@ function scrCoopSendBossSnapshotNow()
             bvy = vspeed;
             b_sub_img = variable_instance_exists(id, "img") ? img : 0;
             b_dir = 1;
+            b_hp1 = variable_instance_exists(id, "hp") ? hp : 0;
+            b_hp2 = (variable_instance_exists(id, "coop_base_harft_hp") && variable_instance_exists(id, "coop_applied_mult")) ? max(1, round(coop_base_harft_hp * coop_applied_mult)) : 150;
             bp1 = variable_instance_exists(id, "ATTACK") ? ATTACK : 0;
             bp2 = variable_instance_exists(id, "M") ? M : 0;
         }
@@ -1024,6 +1026,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             {
                 scrBossInitialize((r_hp2 > 0) ? r_hp2 : Hp[2]);
                 Hp[1] = r_hp1;
+                scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
                 if (variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
                 {
                     scrBossHPupdate();
@@ -1042,10 +1045,37 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
         }
         else if (b_obj == objHarft)
         {
-            img = r_sub_img;
-            ATTACK = r_bp1;
-            M = r_bp2;
-            speed = 0;
+            if (round(r_bp1) == 99)
+            {
+                if (!variable_instance_exists(id, "coop_harft_dying") || !coop_harft_dying)
+                {
+                    coop_harft_dying = true;
+                    sprite_index = sprHarft_laugh;
+                    attack_order_at = 9999;
+                    TALKING = false;
+                    ani = 0;
+                    hp = 100;
+                    prog = 0;
+                    ATTACK = 99;
+                    x = centerx;
+                    y = centery;
+                    M = 0;
+                    speed = 0;
+                }
+            }
+            else
+            {
+                img = r_sub_img;
+                ATTACK = r_bp1;
+                M = r_bp2;
+                speed = 0;
+                if (r_hp1 > 0)
+                {
+                    hp = r_hp1;
+                    Hp[1] = r_hp1;
+                    Hp[2] = max(r_hp1, r_hp2);
+                }
+            }
         }
         else if (b_obj == objBramFight)
         {
@@ -3229,6 +3259,7 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         {
             with (objBlione1) { angry = true; }
         }
+        scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
         scrCoopEnsureBossHPForInstance(_sb_inst, rhp1, rhp2, "pkt35_spierblione");
         if (scrCoopAmIBossAuthority(rm_id))
         {

@@ -850,6 +850,39 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         scrCoopWakeUpBankkrentPhase2(max(1, post_hp1 + dmg_val), post_hp2);
     }
+    if (best_inst.object_index == objHarft)
+    {
+        with (best_inst)
+        {
+            if (variable_instance_exists(id, "hp") && ATTACK < 99)
+            {
+                var _hdmg = scrDmg(choose(1, 2, 3), 0, hx, hy);
+                _hdmg.COLOR = image_blend;
+                hp -= max(1, dmg_val);
+                Hp[1] = max(0, hp);
+                if (CheckAlarm(10) < 120)
+                {
+                    alarmSet(10, alarm[10] + 10);
+                }
+                if (hp <= 0 && scrCoopAmIBossAuthority(rm_id))
+                {
+                    sprite_index = sprHarft_laugh;
+                    attack_order_at = 9999;
+                    TALKING = false;
+                    ani = 0;
+                    hp = 0;
+                    Hp[1] = 0;
+                    prog = 0;
+                    ATTACK = 99;
+                    x = centerx;
+                    y = centery;
+                    M = 0;
+                    scrCoopSendBossSnapshotNow(true, 1);
+                }
+            }
+        }
+        return 1;
+    }
     if (!variable_instance_exists(best_inst, "Hp"))
     {
         return 0;
@@ -1082,11 +1115,11 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
 function scrCoopScaleVerminWaveMobHp(arg0)
 {
     var base_hp2 = arg0;
-    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !instance_exists(objVerminCreator))
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
     {
         return base_hp2;
     }
-    if ((object_index == parSewerVermin || object_is_ancestor(object_index, parSewerVermin)) && object_index != objBulga && object_index != objBulgaSelfdestruct)
+    if (instance_exists(objVerminCreator) && (object_index == parSewerVermin || object_is_ancestor(object_index, parSewerVermin)) && object_index != objBulga && object_index != objBulgaSelfdestruct)
     {
         var _vc_inst = instance_find(objVerminCreator, 0);
         var _v_mult = (instance_exists(_vc_inst) && variable_instance_exists(_vc_inst, "coop_applied_mult") && _vc_inst.coop_applied_mult > 1.01) ? _vc_inst.coop_applied_mult : scrCoopGetBossHpMultiplier();
@@ -1095,7 +1128,81 @@ function scrCoopScaleVerminWaveMobHp(arg0)
             return max(1, round(base_hp2 * _v_mult));
         }
     }
+    if ((object_index == objKnevisWaste || object_index == objKnevisTand) && (room == rm_18_404 || instance_exists(objKnevis)))
+    {
+        var _kn_inst = instance_find(objKnevis, 0);
+        var _kn_mult = (instance_exists(_kn_inst) && variable_instance_exists(_kn_inst, "coop_applied_mult") && _kn_inst.coop_applied_mult > 1.01) ? _kn_inst.coop_applied_mult : scrCoopGetBossHpMultiplier();
+        if (_kn_mult > 1.01)
+        {
+            return max(1, round(base_hp2 * _kn_mult));
+        }
+    }
     return base_hp2;
+}
+
+function scrCoopScaleSpierBlioneGuards(arg0)
+{
+    var _gmult = max(1.0, arg0);
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || room != rm_18_9 || !instance_exists(objBlione1))
+    {
+        return 0;
+    }
+    with (objBlione1)
+    {
+        if (object_index == objBlione1 && (!variable_instance_exists(id, "CONVERSATION") || CONVERSATION == ""))
+        {
+            if (!variable_instance_exists(id, "coop_guard_base_hp2") || coop_guard_base_hp2 <= 0)
+            {
+                coop_guard_base_hp2 = max(1, Hp[2]);
+                coop_guard_mult = 1.0;
+            }
+            if (abs(coop_guard_mult - _gmult) > 0.05 && Hp[1] > 0)
+            {
+                var _g_ratio = clamp(Hp[1] / max(1, Hp[2]), 0.01, 1.0);
+                Hp[2] = max(1, round(coop_guard_base_hp2 * _gmult));
+                Hp[1] = clamp(round(Hp[2] * _g_ratio), 1, Hp[2]);
+                coop_guard_mult = _gmult;
+            }
+        }
+    }
+    return 1;
+}
+
+function scrCoopScaleHarftHpTick()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !variable_instance_exists(id, "hp"))
+    {
+        return 0;
+    }
+    if ((variable_instance_exists(id, "ATTACK") && ATTACK >= 99) || (variable_instance_exists(id, "coop_harft_dying") && coop_harft_dying))
+    {
+        return 0;
+    }
+    if (!variable_instance_exists(id, "coop_base_harft_hp") || coop_base_harft_hp <= 0)
+    {
+        coop_base_harft_hp = max(1, hp);
+        coop_applied_mult = 1.0;
+        Hp[2] = coop_base_harft_hp;
+        Hp[1] = max(0, hp);
+    }
+    var _hmult = max(1.0, scrCoopGetBossHpMultiplier());
+    if (abs(coop_applied_mult - _hmult) > 0.05)
+    {
+        var _old_max = max(1, round(coop_base_harft_hp * coop_applied_mult));
+        var _new_max = max(1, round(coop_base_harft_hp * _hmult));
+        var _ratio = clamp(hp / _old_max, 0.01, 1.0);
+        hp = clamp(round(_new_max * _ratio), 1, _new_max);
+        coop_applied_mult = _hmult;
+        Hp[2] = _new_max;
+        Hp[1] = hp;
+        scrCoopLog("[BOSS_HP_SCALE] Scaled objHarft base=" + string(coop_base_harft_hp) + " -> " + string(hp) + "/" + string(_new_max) + " (mult=" + string_format(_hmult, 1, 2) + "x)");
+    }
+    else
+    {
+        Hp[2] = max(1, round(coop_base_harft_hp * coop_applied_mult));
+        Hp[1] = max(0, hp);
+    }
+    return 1;
 }
 
 function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
@@ -1103,17 +1210,29 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
     var raw_hp2 = arg0;
     var raw_hp1 = arg1;
     var raw_hp_extra = arg2;
-    if (object_index == objKnevis)
-    {
-        coop_base_hp2 = Hp[2];
-        coop_applied_mult = 1.0;
-        return raw_hp_extra;
-    }
     var _is_remote_init = (variable_global_exists("coop_force_spawning_boss") && global.coop_force_spawning_boss);
     var _bmult = scrCoopGetBossHpMultiplier();
+    if (object_index == objKnevis)
+    {
+        var _kn_base_bmax = (variable_instance_exists(id, "coop_base_buik_max") && coop_base_buik_max > 0) ? coop_base_buik_max : max(1, ballen_in_mijn_buik_max);
+        coop_base_buik_max = _kn_base_bmax;
+        coop_base_hp2 = Hp[2];
+        var _kn_eff = max(1.0, _bmult);
+        coop_applied_mult = _kn_eff;
+        ballen_in_mijn_buik_max = (_kn_eff > 1.01) ? max(1, round(_kn_base_bmax * _kn_eff)) : _kn_base_bmax;
+        if (_kn_eff > 1.01)
+        {
+            scrCoopLog("[BOSS_HP_SCALE] Init scaled objKnevis stomach threshold base=" + string(_kn_base_bmax) + " -> " + string(ballen_in_mijn_buik_max) + " (segments=" + string(Hp[2]) + ", mult=" + string_format(_kn_eff, 1, 2) + "x)");
+        }
+        return raw_hp_extra;
+    }
     if (_is_remote_init)
     {
         var _eff_m = max(1.0, _bmult);
+        if (object_index == objSpierBlione && room == rm_18_9)
+        {
+            scrCoopScaleSpierBlioneGuards(_eff_m);
+        }
         if (object_index == objAllFnakkersAreAMiniBossController && variable_instance_exists(id, "TOTAL_FNAKKERS") && _eff_m > 1.01)
         {
             var _rsum_fnak = 0;
@@ -1157,6 +1276,10 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
         Hp[1] = clamp(Hp[2] - _pre_dmg, 1, Hp[2]);
         coop_applied_mult = _bmult;
 
+        if (object_index == objSpierBlione && room == rm_18_9)
+        {
+            scrCoopScaleSpierBlioneGuards(_bmult);
+        }
         if (object_index == objSlabFnakkerBoss && variable_instance_exists(id, "slabber"))
         {
             var _sum_slab = 0;
@@ -1164,8 +1287,12 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
             {
                 if (slabber[_si] != -1 && instance_exists(slabber[_si]))
                 {
-                    slabber[_si].Hp[2] = max(1, round(slabber[_si].Hp[2] * _bmult));
-                    slabber[_si].Hp[1] = max(1, round(slabber[_si].Hp[1] * _bmult));
+                    if (!variable_instance_exists(slabber[_si], "coop_hp_scaled") || !slabber[_si].coop_hp_scaled)
+                    {
+                        slabber[_si].Hp[2] = max(1, round(slabber[_si].Hp[2] * _bmult));
+                        slabber[_si].Hp[1] = max(1, round(slabber[_si].Hp[1] * _bmult));
+                        slabber[_si].coop_hp_scaled = true;
+                    }
                     _sum_slab += slabber[_si].Hp[1];
                 }
             }
@@ -1272,11 +1399,12 @@ function scrCoopUpdateDynamicBossScaling()
             }
         }
     }
-    if (boss_found == noone || boss_found.object_index == objKnevis)
+    if (boss_found == noone)
     {
         return 0;
     }
 
+    var _rescaled_wave_boss = false;
     with (boss_found)
     {
         if (!variable_instance_exists(id, "coop_base_hp2"))
@@ -1284,12 +1412,38 @@ function scrCoopUpdateDynamicBossScaling()
             coop_base_hp2 = Hp[2];
             coop_applied_mult = 1.0;
         }
-        if (abs(coop_applied_mult - mult) > 0.05 && (object_index != objAllFnakkersAreAMiniBossController || am_auth))
+        if (object_index == objKnevis)
+        {
+            if (abs(coop_applied_mult - mult) > 0.05)
+            {
+                if (!variable_instance_exists(id, "coop_base_buik_max") || coop_base_buik_max <= 0)
+                {
+                    coop_base_buik_max = max(1, ballen_in_mijn_buik_max);
+                }
+                var _kn_ratio = mult / max(0.1, coop_applied_mult);
+                ballen_in_mijn_buik_max = max(1, round(coop_base_buik_max * mult));
+                ballen_in_mijn_buik = clamp(round(ballen_in_mijn_buik * _kn_ratio), 0, ballen_in_mijn_buik_max);
+                ballen_in_mijn_buik_prev = clamp(round(ballen_in_mijn_buik_prev * _kn_ratio), 0, ballen_in_mijn_buik);
+                with (objKnevisTand)
+                {
+                    Hp[2] = max(1, round(Hp[2] * _kn_ratio));
+                    Hp[1] = clamp(round(Hp[1] * _kn_ratio), 1, Hp[2]);
+                }
+                with (objKnevisWaste)
+                {
+                    Hp[2] = max(1, round(Hp[2] * _kn_ratio));
+                    Hp[1] = clamp(round(Hp[1] * _kn_ratio), 1, Hp[2]);
+                }
+                coop_applied_mult = mult;
+                scrCoopLog("[BOSS_HP_SCALE] Dynamic rescaled objKnevis stomach threshold -> " + string(ballen_in_mijn_buik_max) + " (mult=" + string_format(mult, 1, 2) + "x)");
+            }
+        }
+        else if (abs(coop_applied_mult - mult) > 0.05 && ((object_index != objAllFnakkersAreAMiniBossController && object_index != objSlabFnakkerBoss && object_index != objVerminCreator) || am_auth))
         {
             var _old_hp2 = Hp[2];
+            var _m_ratio = mult / max(0.1, coop_applied_mult);
             if (object_index == objAllFnakkersAreAMiniBossController && variable_instance_exists(id, "TOTAL_FNAKKERS"))
             {
-                var _m_ratio = mult / max(0.1, coop_applied_mult);
                 var _dsum_fnak = 0;
                 for (var _dfi = 0; _dfi <= TOTAL_FNAKKERS; _dfi += 1)
                 {
@@ -1304,6 +1458,24 @@ function scrCoopUpdateDynamicBossScaling()
                 }
                 Hp[2] = max(1, round(coop_base_hp2 * mult));
                 Hp[1] = clamp(_dsum_fnak, 1, Hp[2]);
+                _rescaled_wave_boss = true;
+            }
+            else if (object_index == objSlabFnakkerBoss && variable_instance_exists(id, "slabber"))
+            {
+                var _dsum_slab = 0;
+                for (var _dsi = 0; _dsi <= 1; _dsi += 1)
+                {
+                    if (slabber[_dsi] != -1 && instance_exists(slabber[_dsi]))
+                    {
+                        slabber[_dsi].Hp[2] = max(1, round(slabber[_dsi].Hp[2] * _m_ratio));
+                        slabber[_dsi].Hp[1] = clamp(round(slabber[_dsi].Hp[1] * _m_ratio), 1, slabber[_dsi].Hp[2]);
+                        slabber[_dsi].coop_hp_scaled = true;
+                        _dsum_slab += slabber[_dsi].Hp[1];
+                    }
+                }
+                Hp[2] = max(1, round(coop_base_hp2 * mult));
+                Hp[1] = (_dsum_slab > 0) ? clamp(_dsum_slab, 1, Hp[2]) : max(1, round(Hp[2] * clamp(Hp[1] / max(1, _old_hp2), 0.01, 1.0)));
+                _rescaled_wave_boss = true;
             }
             else
             {
@@ -1314,6 +1486,44 @@ function scrCoopUpdateDynamicBossScaling()
                 }
                 Hp[2] = max(1, round(coop_base_hp2 * mult));
                 Hp[1] = max(1, round(Hp[2] * ratio));
+                if (object_index == objVerminCreator)
+                {
+                    var _vc_nhp1 = Hp[1];
+                    var _vc_nhp2 = Hp[2];
+                    if (instance_exists(objBulga))
+                    {
+                        with (objBulga)
+                        {
+                            Hp[2] = max(_vc_nhp2, _vc_nhp1);
+                            Hp[1] = _vc_nhp1;
+                        }
+                    }
+                    if (instance_exists(objBulgaSelfdestruct))
+                    {
+                        with (objBulgaSelfdestruct)
+                        {
+                            if (Hp[1] > 0)
+                            {
+                                Hp[2] = max(Hp[2], _vc_nhp1);
+                                Hp[1] = _vc_nhp1;
+                            }
+                        }
+                    }
+                    with (parSewerVermin)
+                    {
+                        if (object_index != objBulga && object_index != objBulgaSelfdestruct)
+                        {
+                            Hp[2] = max(1, round(Hp[2] * _m_ratio));
+                            Hp[1] = clamp(round(Hp[1] * _m_ratio), 1, Hp[2]);
+                        }
+                    }
+                    _rescaled_wave_boss = true;
+                }
+                else if (object_index == objSpierBlione && room == rm_18_9)
+                {
+                    scrCoopScaleSpierBlioneGuards(mult);
+                    _rescaled_wave_boss = true;
+                }
             }
             coop_applied_mult = mult;
             scrBossHPupdate();
@@ -1321,9 +1531,13 @@ function scrCoopUpdateDynamicBossScaling()
         }
     }
 
-    if (am_auth && instance_exists(boss_found))
+    if (am_auth && instance_exists(boss_found) && boss_found.object_index != objKnevis)
     {
         scrCoopSendBossHpSyncNow(boss_found);
+        if (_rescaled_wave_boss)
+        {
+            scrCoopSendEnemySnapshotFullTcpNow();
+        }
     }
     return 1;
 }

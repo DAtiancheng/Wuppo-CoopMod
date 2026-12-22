@@ -156,6 +156,10 @@ function scrCoopGetBossAggroTarget()
 }
 function scrCoopOnBossAuthorityStep()
 {
+    if (object_index == objHarft)
+    {
+        scrCoopScaleHarftHpTick();
+    }
     if (variable_instance_exists(id, "coop_was_puppet") && coop_was_puppet)
     {
         coop_was_puppet = false;

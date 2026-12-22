@@ -165,7 +165,7 @@ function scrCoopBossGetSyncKind(arg0)
                 break;
 
             case objHarft:
-                if (!variable_instance_exists(id, "TALKING") || !TALKING)
+                if ((!variable_instance_exists(id, "TALKING") || !TALKING) && (!variable_instance_exists(id, "coop_harft_dying") || !coop_harft_dying))
                 {
                     bkind = 8;
                 }
