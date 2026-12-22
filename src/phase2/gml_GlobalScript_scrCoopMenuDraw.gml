@@ -700,6 +700,7 @@ function scrCoopMenuStep()
                     {
                         hover_part = 0;
                     }
+                    sel_sub = hover_part;
                 }
             }
         }
@@ -1158,7 +1159,7 @@ function scrCoopMenuDraw()
         if (r == 0)
         {
             scrCoopDrawText(tile_x + 8, ry + 3, scrCoopText("创建端口", "Host Port"), fa_left, 16777215, 0.84);
-            var port_disp = (edit_field == 0) ? (edit_buf + caret) : string(global.coop_host_port);
+            var port_disp = (edit_field == 0) ? (edit_buf + caret) : string(scrCoopGetActiveHostPort());
             var pcol = (edit_field == 0) ? make_colour_rgb(255, 240, 110) : make_colour_rgb(185, 235, 255);
             scrCoopDrawText(tile_x + 106, ry + 3, port_disp, fa_left, pcol, 0.84);
 
@@ -1200,9 +1201,18 @@ function scrCoopMenuDraw()
                 var vis_col = global.coop_steam_public ? make_colour_rgb(145, 255, 190) : make_colour_rgb(160, 225, 255);
                 scrCoopDrawText(tile_x + 162, ry + 3, vis_val, fa_center, vis_col, 0.82);
 
-                draw_sprite_stretched(sprOpDE_button, sbtn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 21);
+                var host_no_st_lob = (global.coop_mode == 1 && (!variable_global_exists("coop_steam_transport") || !global.coop_steam_transport));
                 var sbtn_lbl = (global.coop_mode == 1) ? scrCoopText("邀请好友", "Invite") : scrCoopText("搜 Steam 房", "Steam List");
-                scrCoopDrawText(x + panel_w - 59, ry + 3, sbtn_lbl, fa_center, 16777215, 0.80);
+                if (host_no_st_lob)
+                {
+                    draw_sprite_stretched_ext(sprOpDE_button, 2, x + panel_w - 101, ry - 1, 84, 21, c_gray, 0.55);
+                    scrCoopDrawText(x + panel_w - 59, ry + 3, sbtn_lbl, fa_center, 8421504, 0.80);
+                }
+                else
+                {
+                    draw_sprite_stretched(sprOpDE_button, sbtn_hot ? 1 : 0, x + panel_w - 101, ry - 1, 84, 21);
+                    scrCoopDrawText(x + panel_w - 59, ry + 3, sbtn_lbl, fa_center, 16777215, 0.80);
+                }
             }
         }
         else if (r == 2)
@@ -1383,7 +1393,8 @@ function scrCoopHudDraw()
         if (global.coop_mode == 1)
         {
             var h_tr = (variable_global_exists("coop_steam_transport") && global.coop_steam_transport && string_length(wuppo_steam_get_lobby_id_str()) > 0) ? "Steam+:" : ":";
-            hud_txt = scrCoopText("联机房主 " + h_tr + string(global.coop_host_port) + " · " + string(online_n) + "/4人 · 同房:" + string(same_n) + auth_tag + boss_tag, "Host " + h_tr + string(global.coop_host_port) + " | " + string(online_n) + "/4P | Here:" + string(same_n) + auth_tag + boss_tag);
+            var h_act_p = scrCoopGetActiveHostPort();
+            hud_txt = scrCoopText("联机房主 " + h_tr + string(h_act_p) + " · " + string(online_n) + "/4人 · 同房:" + string(same_n) + auth_tag + boss_tag, "Host " + h_tr + string(h_act_p) + " | " + string(online_n) + "/4P | Here:" + string(same_n) + auth_tag + boss_tag);
         }
         else if (global.coop_mode == 2)
         {

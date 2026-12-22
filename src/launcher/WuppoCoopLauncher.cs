@@ -428,12 +428,11 @@ namespace WuppoCoop
                 WriteFileAtomic(dllPath, dllBytes);
                 RecordCachedSha(new FileInfo(dllPath), expectedDllSha);
             }
-            catch
+            catch (Exception ex)
             {
-                if (!File.Exists(dllPath))
-                {
-                    throw;
-                }
+                throw new IOException(
+                    "无法更新 wuppo_steam.dll（文件可能正被运行中的 Wuppo.exe 占用），请先关闭所有游戏窗口后重试。\n详情: " + ex.Message,
+                    ex);
             }
         }
 

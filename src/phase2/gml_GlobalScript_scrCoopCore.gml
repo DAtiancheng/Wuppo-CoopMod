@@ -430,10 +430,20 @@ function scrCoopConfigPath()
     return working_directory + "savedata\\coop_config.ini";
 }
 
+function scrCoopGetActiveHostPort()
+{
+    if (variable_global_exists("coop_mode") && global.coop_mode == 1 && variable_global_exists("coop_actual_host_port") && global.coop_actual_host_port >= 1024)
+    {
+        return global.coop_actual_host_port;
+    }
+    return global.coop_host_port;
+}
+
 function scrCoopLoadConfig()
 {
     global.coop_nickname = "Wum";
     global.coop_host_port = 25777;
+    global.coop_actual_host_port = 25777;
     global.coop_join_addr = "127.0.0.1:25777";
     global.coop_color_idx = 0;
     global.coop_boss_scale_mode = 1;
@@ -487,6 +497,7 @@ function scrCoopLoadConfig()
     {
         global.coop_host_port = 25777;
     }
+    global.coop_actual_host_port = global.coop_host_port;
     if (string_length(global.coop_join_addr) <= 0)
     {
         global.coop_join_addr = "127.0.0.1:" + string(global.coop_host_port);
@@ -791,6 +802,12 @@ function scrCoopTriggerSteamInvite()
         scrSound(1);
         return 0;
     }
+    if (global.coop_mode == 1 && (!variable_global_exists("coop_steam_transport") || !global.coop_steam_transport))
+    {
+        global.coop_status_msg = scrCoopText("当前为端口直连，点【重开房间】可重试 Steam 建房", "Direct port mode - Click Re-Host to retry Steam Lobby");
+        scrSound(1);
+        return 0;
+    }
     var lid = wuppo_steam_get_lobby_id_str();
     if (string_length(lid) <= 0)
     {
@@ -825,15 +842,41 @@ function scrCoopSteamTick()
 
     if (global.coop_mode == 1 && variable_global_exists("coop_steam_transport") && global.coop_steam_transport && !host_steam_lobby_announced)
     {
+        if (steam_host_timer > 0)
+        {
+            steam_host_timer -= 1;
+        }
+        var hst = round(wuppo_steam_get_host_state());
         var hlid = wuppo_steam_get_lobby_id_str();
-        if (string_length(hlid) > 0)
+        if (hst == 2 && string_length(hlid) > 0)
         {
             host_steam_lobby_announced = true;
+            var act_p = scrCoopGetActiveHostPort();
             wuppo_steam_host_update_meta(scrCoopOnlineCount(), global.coop_steam_public ? 1 : 0, global.coop_nickname);
             var vis_lbl = global.coop_steam_public ? scrCoopText("公开大厅", "Public") : scrCoopText("仅好友", "Friends");
-            global.coop_status_msg = scrCoopText("房间已创建 · " + vis_lbl, "Lobby Ready - " + vis_lbl);
-            scrCoopShowNetToast(scrCoopText("房间已创建", "Lobby Ready"), 0);
-            scrCoopLog("[Steam] Host lobby ready: id=" + hlid + " public=" + string(global.coop_steam_public));
+            global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(act_p) + " · " + vis_lbl, "Lobby Ready :" + string(act_p) + " - " + vis_lbl);
+            if (act_p != global.coop_host_port)
+            {
+                scrCoopShowNetToast(scrCoopText("房间已创建 · 自动切换至端口 " + string(act_p), "Lobby Ready · Port " + string(act_p)), 0);
+            }
+            else
+            {
+                scrCoopShowNetToast(scrCoopText("房间已创建", "Lobby Ready"), 0);
+            }
+            scrCoopLog("[Steam] Host lobby ready: id=" + hlid + " port=" + string(act_p) + " public=" + string(global.coop_steam_public));
+        }
+        else if (hst < 0 || steam_host_timer <= 0)
+        {
+            var herr = wuppo_steam_get_last_error();
+            wuppo_steam_leave();
+            global.coop_steam_transport = false;
+            host_steam_lobby_announced = true;
+            steam_host_timer = 0;
+            var fb_port = scrCoopGetActiveHostPort();
+            var fb_msg = scrCoopText("Steam 建房超时，已降级为端口 " + string(fb_port) + " 直连", "Steam Lobby failed, fallback to :" + string(fb_port) + " direct");
+            global.coop_status_msg = fb_msg;
+            scrCoopShowNetToast(fb_msg, 1);
+            scrCoopLogLevel("[Steam] CreateLobby failed/timed out (hst=" + string(hst) + " err=" + string(herr) + ") -> fallback to direct port " + string(fb_port), 1);
         }
     }
 
@@ -849,6 +892,13 @@ function scrCoopSteamTick()
             if (global.coop_mode != 0 && string_length(cur_lid) > 0 && cur_lid == inv_lob)
             {
                 scrCoopShowNetToast(scrCoopText("你当前已在该 Steam 房间中", "Already in this Steam lobby"), 0);
+            }
+            else if (global.coop_mode != 0)
+            {
+                var busy_inv_msg = scrCoopText("当前已在联机房间中，请先断开连接再接受新邀请", "Already in a co-op room - Disconnect before joining another");
+                global.coop_status_msg = busy_inv_msg;
+                scrCoopShowNetToast(busy_inv_msg, 1);
+                scrCoopLog("[Steam] Ignored external invite lobby=" + inv_lob + " while active in coop_mode=" + string(global.coop_mode));
             }
             else if (string_length(inv_lob) > 0)
             {
@@ -948,8 +998,10 @@ function scrCoopDisconnectExt(arg0, arg1)
             global.coop_steam_joining = false;
             global.coop_steam_join_label = "";
             host_steam_lobby_announced = false;
+            steam_host_timer = 0;
             steam_join_timer = 0;
         }
+        global.coop_actual_host_port = global.coop_host_port;
         global.coop_mode = 0;
         global.coop_local_pid = 0;
         if (variable_global_exists("coop_downed") && global.coop_downed)
@@ -1233,21 +1285,36 @@ function scrCoopStartHost()
     scrCoopDisconnect("");
     with (objCoopManager)
     {
-        var port = global.coop_host_port;
-        tcp_server = network_create_server(network_socket_tcp, port, 8);
-        if (tcp_server < 0)
+        var base_port = clamp(round(global.coop_host_port), 1024, 65530);
+        var actual_port = -1;
+        var max_offset = min(15, 65530 - base_port);
+        for (var p_off = 0; p_off <= max_offset; p_off += 1)
         {
-            scrCoopLog("[Host] Failed to bind TCP port " + string(port));
-            scrCoopDisconnect(scrCoopText("创建失败: TCP 端口 " + string(port) + " 被占用!", "Host failed: TCP port " + string(port) + " busy!"));
+            var try_p = base_port + p_off;
+            var try_tcp = network_create_server(network_socket_tcp, try_p, 8);
+            if (try_tcp < 0)
+            {
+                continue;
+            }
+            var try_udp = network_create_socket_ext(network_socket_udp, try_p);
+            if (try_udp < 0)
+            {
+                network_destroy(try_tcp);
+                continue;
+            }
+            tcp_server = try_tcp;
+            udp_sock = try_udp;
+            actual_port = try_p;
+            break;
+        }
+        if (actual_port < 0)
+        {
+            var end_p = base_port + max_offset;
+            scrCoopLog("[Host] Failed to bind TCP/UDP on ports " + string(base_port) + ".." + string(end_p));
+            scrCoopDisconnect(scrCoopText("创建失败: 端口 " + string(base_port) + "-" + string(end_p) + " 均被占用", "Host failed: ports " + string(base_port) + "-" + string(end_p) + " busy"));
             exit;
         }
-        udp_sock = network_create_socket_ext(network_socket_udp, port);
-        if (udp_sock < 0)
-        {
-            scrCoopLog("[Host] Failed to bind UDP port " + string(port));
-            scrCoopDisconnect(scrCoopText("创建失败: UDP 端口 " + string(port) + " 被占用!", "Host failed: UDP port " + string(port) + " busy!"));
-            exit;
-        }
+        global.coop_actual_host_port = actual_port;
         global.coop_mode = 1;
         global.coop_local_pid = 1;
         scrCoopSwitchRoleLog(1, 1);
@@ -1262,25 +1329,49 @@ function scrCoopStartHost()
         slot_ping[1] = 0;
         local_seq = 1;
         host_steam_lobby_announced = false;
+        steam_host_timer = 0;
         global.coop_steam_transport = false;
+        var shifted_port = (actual_port != base_port);
+        if (shifted_port)
+        {
+            scrCoopLogLevel("[Host] Preferred port " + string(base_port) + " busy -> auto-bound port " + string(actual_port), 1);
+        }
         if (scrCoopSteamIsReady())
         {
-            if (wuppo_steam_host_start(port, global.coop_steam_public ? 1 : 0, global.coop_nickname, string(scrCoopProtocolVersion())) > 0.5)
+            if (wuppo_steam_host_start(actual_port, global.coop_steam_public ? 1 : 0, global.coop_nickname, string(scrCoopProtocolVersion())) > 0.5)
             {
                 global.coop_steam_transport = true;
-                global.coop_status_msg = scrCoopText("正在创建房间...", "Creating Lobby...");
-                scrCoopLog("[Steam] Started CreateLobby (port=" + string(port) + ", public=" + string(global.coop_steam_public) + ")");
+                steam_host_timer = 600;
+                if (shifted_port)
+                {
+                    var sp_msg = scrCoopText("端口 " + string(base_port) + " 被占用，已切换至 " + string(actual_port) + " · 正在创建房间...", "Port " + string(base_port) + " busy -> :" + string(actual_port) + " · Creating Lobby...");
+                    global.coop_status_msg = sp_msg;
+                    scrCoopShowNetToast(scrCoopText("端口被占用，已自动切换至 " + string(actual_port), "Auto-switched to port " + string(actual_port)), 0);
+                }
+                else
+                {
+                    global.coop_status_msg = scrCoopText("正在创建房间...", "Creating Lobby...");
+                }
+                scrCoopLog("[Steam] Started CreateLobby (port=" + string(actual_port) + ", public=" + string(global.coop_steam_public) + ")");
             }
             else
             {
-                global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(port), "Hosting on :" + string(port));
+                global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(actual_port), "Hosting on :" + string(actual_port));
+                if (shifted_port)
+                {
+                    scrCoopShowNetToast(scrCoopText("端口被占用，已自动切换至 " + string(actual_port), "Auto-switched to port " + string(actual_port)), 0);
+                }
             }
         }
         else
         {
-            global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(port), "Hosting on :" + string(port));
+            global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(actual_port), "Hosting on :" + string(actual_port));
+            if (shifted_port)
+            {
+                scrCoopShowNetToast(scrCoopText("端口被占用，已自动切换至 " + string(actual_port), "Auto-switched to port " + string(actual_port)), 0);
+            }
         }
-        scrCoopLog("[Host] Hosting started on port " + string(port) + " tcp=" + string(tcp_server) + " udp=" + string(udp_sock));
+        scrCoopLog("[Host] Hosting started on port " + string(actual_port) + " (cfg=" + string(base_port) + ") tcp=" + string(tcp_server) + " udp=" + string(udp_sock));
     }
     if (instance_exists(objPause))
     {

@@ -1583,6 +1583,7 @@ void RegisterSteamExtension()
     AddSteamFn("wuppo_steam_get_user_id_str",       S);
     AddSteamFn("wuppo_steam_poll",                  D);
     AddSteamFn("wuppo_steam_host_start",            D, D, D, S, S);
+    AddSteamFn("wuppo_steam_get_host_state",        D);
     AddSteamFn("wuppo_steam_host_update_meta",      D, D, D, S);
     AddSteamFn("wuppo_steam_get_lobby_id_str",      S);
     AddSteamFn("wuppo_steam_get_join_link",         S);

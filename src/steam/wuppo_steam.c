@@ -69,6 +69,11 @@
 #define ROLE_HOST    1
 #define ROLE_CLIENT  2
 
+#define HOST_STATE_IDLE      0
+#define HOST_STATE_CREATING  1
+#define HOST_STATE_READY     2
+#define HOST_STATE_FAILED   -1
+
 #define JOIN_STATE_IDLE      0
 #define JOIN_STATE_ENTERING  1
 #define JOIN_STATE_READY     2
@@ -316,6 +321,7 @@ static int      g_online_count = 1;
 static char     g_host_name[64] = "Wum";
 static char     g_proto_ver[16] = "2";
 static uint64_t g_call_create_lobby = 0;
+static int      g_host_state = HOST_STATE_IDLE;
 static DWORD    g_last_member_sweep_tick = 0;
 static HostSteamPeer g_peers[MAX_STEAM_PEERS];
 
@@ -611,6 +617,7 @@ static void leave_session_internal(void) {
     g_current_lobby = 0;
     g_host_steam_id = 0;
     g_call_create_lobby = 0;
+    g_host_state = HOST_STATE_IDLE;
     g_call_join_lobby = 0;
     g_joining_lobby_target = 0;
     g_join_state = JOIN_STATE_IDLE;
@@ -722,6 +729,12 @@ static int poll_api_call_result(uint64_t hCall, void* out_buf, int primary_sz, i
 
 static void add_browser_lobby_unique(uint64_t lobby_id, int is_friend, uint64_t friend_id) {
     if (lobby_id == 0) return;
+    if (g_current_lobby != 0 && lobby_id == g_current_lobby) return;
+    void* mm = S.ctx_matchmaking;
+    if (mm && g_my_steam_id != 0) {
+        uint64_t owner_chk = S.GetLobbyOwner(mm, lobby_id);
+        if (owner_chk != 0 && owner_chk == g_my_steam_id) return;
+    }
     for (int i = 0; i < g_browser_count; i++) {
         if (g_browser_list[i].lobby_id == lobby_id) {
             if (is_friend && !g_browser_list[i].is_friend) {
@@ -737,7 +750,6 @@ static void add_browser_lobby_unique(uint64_t lobby_id, int is_friend, uint64_t 
     g_browser_list[g_browser_count].friend_id = friend_id;
     g_browser_count++;
 
-    void* mm = S.ctx_matchmaking;
     if (mm) S.RequestLobbyData(mm, lobby_id);
 }
 
@@ -807,25 +819,29 @@ static int flush_tcp_out_buffer(SOCKET s, uint8_t* buf, int* plen) {
     return 0;
 }
 
-static void queue_or_send_tcp(SOCKET s, int is_connected, uint8_t* out_buf, int* out_len, const uint8_t* data, int len) {
-    if (len <= 0) return;
+static int queue_or_send_tcp(SOCKET s, int is_connected, uint8_t* out_buf, int* out_len, const uint8_t* data, int len) {
+    if (len <= 0) return 1;
     if (is_connected && *out_len == 0 && s != INVALID_SOCKET) {
         int sent = send(s, (const char*)data, len, 0);
-        if (sent >= len) return;
+        if (sent >= len) return 1;
         if (sent > 0) {
             data += sent;
             len -= sent;
+        } else if (sent == 0) {
+            return 0;
         } else {
             int err = WSAGetLastError();
             if (err != WSAEWOULDBLOCK && err != WSAEINPROGRESS && err != WSAENOTCONN) {
-                return;
+                return 0;
             }
         }
     }
-    if (*out_len + len <= TCP_OUT_BUF_CAP) {
-        memcpy(out_buf + *out_len, data, (size_t)len);
-        *out_len += len;
+    if (*out_len + len > TCP_OUT_BUF_CAP) {
+        return 0;
     }
+    memcpy(out_buf + *out_len, data, (size_t)len);
+    *out_len += len;
+    return 1;
 }
 
 static void pump_host_bridge(void) {
@@ -869,7 +885,9 @@ static void pump_host_bridge(void) {
         HostSteamPeer* p = ensure_host_peer(r_id, nonce);
         if (!p) continue;
         p->last_rx_tick = now;
-        queue_or_send_tcp(p->tcp_sock, p->tcp_connected, p->tcp_out_buf, &p->tcp_out_len, g_io_buf + 4, (int)(got - 4));
+        if (!queue_or_send_tcp(p->tcp_sock, p->tcp_connected, p->tcp_out_buf, &p->tcp_out_len, g_io_buf + 4, (int)(got - 4))) {
+            destroy_host_peer(p, 1, 1);
+        }
     }
 
     /* 3. Drain P2P Channel 1 (Unreliable UDP datagram -> peer's dedicated local UDP socket -> 127.0.0.1:g_host_port) */
@@ -952,7 +970,10 @@ static void pump_host_bridge(void) {
                 int n = recv(p->tcp_sock, (char*)(chunk_pkt + 4), P2P_TCP_CHUNK_MAX, 0);
                 if (n > 0) {
                     memcpy(chunk_pkt, &p->nonce, 4);
-                    S.SendP2PPacket(net, p->steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP);
+                    if (!S.SendP2PPacket(net, p->steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP)) {
+                        peer_closed = 1;
+                        break;
+                    }
                 } else if (n == 0) {
                     peer_closed = 1;
                     break;
@@ -965,7 +986,7 @@ static void pump_host_bridge(void) {
                 }
             }
             if (peer_closed) {
-                /* Host GML closed the peer's TCP socket (e.g. room full / version mismatch kick) */
+                /* Host GML closed the peer's TCP socket or P2P send failed: close cleanly without dropping mid-stream bytes */
                 destroy_host_peer(p, 1, 1);
                 continue;
             }
@@ -1035,7 +1056,11 @@ static void pump_client_bridge(void) {
         uint32_t nonce = 0;
         memcpy(&nonce, g_io_buf, 4);
         if (nonce != 0 && nonce != g_cli_nonce) continue;
-        queue_or_send_tcp(g_cli_tcp_sock, (g_cli_tcp_sock != INVALID_SOCKET), g_cli_tcp_out_buf, &g_cli_tcp_out_len, g_io_buf + 4, (int)(got - 4));
+        if (g_cli_sent_connect && g_cli_tcp_sock == INVALID_SOCKET) continue;
+        if (!queue_or_send_tcp(g_cli_tcp_sock, (g_cli_tcp_sock != INVALID_SOCKET), g_cli_tcp_out_buf, &g_cli_tcp_out_len, g_io_buf + 4, (int)(got - 4))) {
+            close_sock(&g_cli_tcp_sock);
+            g_cli_tcp_out_len = 0;
+        }
     }
 
     /* 4. Drain P2P Channel 1 (Host -> Client UDP datagram) */
@@ -1059,6 +1084,7 @@ static void pump_client_bridge(void) {
     if (g_cli_tcp_sock != INVALID_SOCKET) {
         if (!flush_tcp_out_buffer(g_cli_tcp_sock, g_cli_tcp_out_buf, &g_cli_tcp_out_len)) {
             close_sock(&g_cli_tcp_sock);
+            g_cli_tcp_out_len = 0;
         } else {
             int r_guard = 0;
             while (r_guard++ < 64) {
@@ -1066,14 +1092,20 @@ static void pump_client_bridge(void) {
                 int n = recv(g_cli_tcp_sock, (char*)(chunk_pkt + 4), P2P_TCP_CHUNK_MAX, 0);
                 if (n > 0) {
                     memcpy(chunk_pkt, &g_cli_nonce, 4);
-                    S.SendP2PPacket(net, g_host_steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP);
+                    if (!S.SendP2PPacket(net, g_host_steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP)) {
+                        close_sock(&g_cli_tcp_sock);
+                        g_cli_tcp_out_len = 0;
+                        break;
+                    }
                 } else if (n == 0) {
                     close_sock(&g_cli_tcp_sock);
+                    g_cli_tcp_out_len = 0;
                     break;
                 } else {
                     int err = WSAGetLastError();
                     if (err != WSAEWOULDBLOCK && err != WSAEINPROGRESS) {
                         close_sock(&g_cli_tcp_sock);
+                        g_cli_tcp_out_len = 0;
                     }
                     break;
                 }
@@ -1333,6 +1365,7 @@ GM_EXPORT double __cdecl wuppo_steam_host_start(double host_port, double is_publ
 
     void* mm = S.ctx_matchmaking;
     if (!mm) {
+        g_host_state = HOST_STATE_FAILED;
         g_role = ROLE_IDLE;
         return 0.0;
     }
@@ -1340,10 +1373,16 @@ GM_EXPORT double __cdecl wuppo_steam_host_start(double host_port, double is_publ
     g_call_create_lobby = S.CreateLobby(mm, ltype, 4);
     if (g_call_create_lobby == 0) {
         snprintf(g_last_error, sizeof(g_last_error), "create_call_zero");
+        g_host_state = HOST_STATE_FAILED;
         g_role = ROLE_IDLE;
         return 0.0;
     }
+    g_host_state = HOST_STATE_CREATING;
     return 1.0;
+}
+
+GM_EXPORT double __cdecl wuppo_steam_get_host_state(void) {
+    return (double)g_host_state;
 }
 
 GM_EXPORT double __cdecl wuppo_steam_host_update_meta(double online_count, double is_public, const char* host_name) {
@@ -1532,6 +1571,9 @@ GM_EXPORT const char* __cdecl wuppo_steam_get_lobbies_str(void) {
 
         int is_fr = g_browser_list[i].is_friend;
         uint64_t owner_id = S.GetLobbyOwner(mm, lid);
+        if (g_my_steam_id != 0 && owner_id != 0 && owner_id == g_my_steam_id) {
+            continue;
+        }
         if (!is_fr && fr && owner_id != 0 && owner_id != g_my_steam_id) {
             if (S.HasFriend(fr, owner_id, k_EFriendFlagImmediate)) {
                 is_fr = 1;
@@ -1604,10 +1646,14 @@ GM_EXPORT double __cdecl wuppo_steam_poll(void) {
             g_call_create_lobby = 0;
             if (!io_fail && res.m_eResult == k_EResultOK && res.m_ulSteamIDLobby != 0 && g_role == ROLE_HOST) {
                 g_current_lobby = res.m_ulSteamIDLobby;
+                g_host_state = HOST_STATE_READY;
                 if (mm) S.SetLobbyJoinable(mm, g_current_lobby, 1);
                 update_host_lobby_and_rp();
             } else {
-                snprintf(g_last_error, sizeof(g_last_error), "create_failed_%d", (int)res.m_eResult);
+                snprintf(g_last_error, sizeof(g_last_error), "create_failed_%d", io_fail ? -1 : (int)res.m_eResult);
+                if (g_role == ROLE_HOST) {
+                    g_host_state = HOST_STATE_FAILED;
+                }
             }
         }
     }
