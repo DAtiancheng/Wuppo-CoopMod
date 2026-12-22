@@ -172,6 +172,11 @@ string[] checkCodes = {
     "gml_Object_objWorm1_Step_0",
     "gml_Object_objSpom_Step_0",
     "gml_Object_objVerminCreator_Alarm_0",
+    "gml_GlobalScript_scrEnemyHP",
+    "gml_Object_parSewerVermin_Collision_parBoboAtk",
+    "gml_Object_parSewerVermin_Destroy_0",
+    "gml_Object_objBulga_Destroy_0",
+    "gml_Object_objBulgaSelfdestruct_Destroy_0",
     "gml_Object_objFnakRock_Alarm_0",
     "gml_Object_objBankkrent_Step_0",
     "gml_Object_objBankkrent_Alarm_11",
@@ -340,5 +345,13 @@ string gmlBramDestroy = DecompileSingle("gml_Object_objBramFight_Destroy_0");
 if (!gmlCoopBossReg.Contains("bkind = 14") || !gmlBramStep2.Contains("scrCoopHasStandingBramPeer") || !gmlBramStep2.Contains("objEnemyGumball") || !gmlBramDestroy.Contains("coop_silent_boss_cleanup"))
     throw new Exception("Regression: objBramFight bkind=14 sparring sync or silent wipe guard missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat & BramFight sync OK!");
+string gmlEnemyHP = DecompileSingle("gml_GlobalScript_scrEnemyHP");
+string gmlVerminAlarm0 = DecompileSingle("gml_Object_objVerminCreator_Alarm_0");
+string gmlVerminCol = DecompileSingle("gml_Object_parSewerVermin_Collision_parBoboAtk");
+if (!gmlEnemyHP.TrimStart().StartsWith("function ") || !gmlEnemyHP.Contains("scrCoopScaleVerminWaveMobHp"))
+    throw new Exception("Regression: gml_GlobalScript_scrEnemyHP wrapper broken or missing scrCoopScaleVerminWaveMobHp!");
+if (!gmlCoopCombat.Contains("_is_sewer_vermin") || !gmlCoopCombat.Contains("_dif_vhp") || !gmlCoopCombat.Contains("scrCoopScaleVerminWaveMobHp") || !gmlVerminAlarm0.Contains("coop_last_sent_hp1") || !gmlVerminAlarm0.Contains("scrCoopSendBossHpSyncNow") || !gmlVerminCol.Contains("scrCoopAmIBossAuthority"))
+    throw new Exception("Regression: Sewer Vermin Boss remote damage deduction / pkt=22 authority HP sync missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin HP sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

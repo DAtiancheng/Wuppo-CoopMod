@@ -90,6 +90,16 @@ function scrCoopPushFullRoomStateNow()
             }
             scrCoopSendBossHpSyncNow(_afc_push);
         }
+        if (instance_exists(objVerminCreator))
+        {
+            var _vc_push = instance_find(objVerminCreator, 0);
+            if (_can_push_trig)
+            {
+                with (_vc_push) { scrCoopOnLocalBossTriggered(); }
+                _did_push_trig = true;
+            }
+            scrCoopSendBossHpSyncNow(_vc_push);
+        }
         if (instance_exists(objBankkrentDefinitiveController))
         {
             var _bk2_push = instance_find(objBankkrentDefinitiveController, 0);
@@ -2838,7 +2848,7 @@ function scrCoopOnLocalBossTriggered()
         return 0;
     }
     var bkind = scrCoopBossGetSyncKind(id);
-    if (bkind <= 0 && object_index != objAllFnakkersAreAMiniBossController && object_index != objBankkrentBossController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentDefinitiveController)
+    if (bkind <= 0 && object_index != objAllFnakkersAreAMiniBossController && object_index != objVerminCreator && object_index != objBankkrentBossController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentDefinitiveController)
     {
         scrCoopLog("[BOSS_TRIGGER] Local non-puppet Boss initialized objBossHP: " + scrCoopDescribeObject(object_index) + " (hp synced via pkt 22/21/39)");
         return 0;
@@ -3770,6 +3780,15 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         }
         else if (b_obj == objVerminCreator)
         {
+            if (instance_exists(objVerminCage)) { with (objVerminCage) { instance_destroy(); } }
+            if (instance_exists(objBulgaSelfdestruct))
+            {
+                with (objBulgaSelfdestruct)
+                {
+                    explosion_size = explosion_size_max;
+                    instance_destroy();
+                }
+            }
             if (instance_exists(parSewerVermin)) { with (parSewerVermin) { instance_destroy(); } }
             if (instance_exists(objBulga)) { with (objBulga) { instance_destroy(); } }
             if (instance_exists(objKnepper)) { with (objKnepper) { instance_destroy(); } }

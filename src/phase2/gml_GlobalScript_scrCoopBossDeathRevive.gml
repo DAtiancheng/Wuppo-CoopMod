@@ -90,6 +90,27 @@ function scrCoopSilentClearBossForWipe()
     {
         with (objKingCone) { instance_destroy(); }
     }
+    if (instance_exists(objBulgaSelfdestruct))
+    {
+        with (objBulgaSelfdestruct)
+        {
+            explosion_size = 0;
+            instance_destroy();
+        }
+    }
+    if (instance_exists(objKnepper))
+    {
+        with (objKnepper) { instance_destroy(); }
+    }
+    if (instance_exists(parSewerVermin))
+    {
+        with (parSewerVermin)
+        {
+            x = -9999;
+            y = -9999;
+            instance_destroy();
+        }
+    }
     if (instance_exists(objVerminCreator))
     {
         with (objVerminCreator) { instance_destroy(); }

@@ -825,6 +825,14 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
                 if (rhp1 > 0)
                 {
                     Hp[1] = rhp1;
+                    if (Hp[2] < rhp1)
+                    {
+                        Hp[2] = rhp1;
+                    }
+                }
+                if (rm_id == rm_24_399 && rx > 210 && instance_exists(objVerminCage) && (obj_idx == parSewerVermin || object_is_ancestor(obj_idx, parSewerVermin)))
+                {
+                    with (objVerminCage) { instance_destroy(); }
                 }
                 if (first_pkt || point_distance(x, y, rx, ry) > 160)
                 {

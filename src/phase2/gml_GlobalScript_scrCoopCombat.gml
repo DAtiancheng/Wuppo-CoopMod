@@ -62,7 +62,7 @@ function scrCoopGetRoomAuthorityPid(arg0)
     {
         return 1;
     }
-    if (rm_id == rm_8_205 || rm_id == rm_9_13 || rm_id == rm_11_8 || rm_id == rm_13_12 || rm_id == rm_15_12 || rm_id == rm_18_9 || rm_id == rm_19_12 || rm_id == rm_2_12 || rm_id == rm_43_394 || rm_id == rm_39_402 || rm_id == rm_1002_8)
+    if (rm_id == rm_8_205 || rm_id == rm_9_13 || rm_id == rm_11_8 || rm_id == rm_13_12 || rm_id == rm_15_12 || rm_id == rm_18_9 || rm_id == rm_19_12 || rm_id == rm_2_12 || rm_id == rm_24_399 || rm_id == rm_18_404 || rm_id == rm_42_402 || rm_id == rm_44_395 || rm_id == rm_45_398 || rm_id == rm_43_394 || rm_id == rm_39_402 || rm_id == rm_1002_8)
     {
         return scrCoopGetBossAuthorityPid(rm_id);
     }
@@ -855,6 +855,8 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
         return 0;
     }
     var _pre_hit_hp1 = best_inst.Hp[1];
+    var _is_sewer_vermin = (best_inst.object_index == parSewerVermin || object_is_ancestor(best_inst.object_index, parSewerVermin));
+    var _is_bulga_hit = (best_inst.object_index == objBulga);
     dummy.coop_is_remote = true;
     dummy.coop_is_dummy = true;
     dummy.x = hx;
@@ -876,6 +878,34 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         dummy.x = -99999;
         dummy.y = -99999;
+    }
+    if (_is_sewer_vermin && instance_exists(objVerminCreator) && scrCoopAmIBossAuthority(rm_id))
+    {
+        var _post_vhp1 = instance_exists(best_inst) ? max(0, best_inst.Hp[1]) : 0;
+        var _dif_vhp = max(0, _pre_hit_hp1 - _post_vhp1);
+        if (_dif_vhp > 0)
+        {
+            objVerminCreator.Hp[1] = max(0, objVerminCreator.Hp[1] - _dif_vhp);
+            with (objVerminCreator)
+            {
+                if (instance_exists(objBossHP))
+                {
+                    scrBossHPupdate();
+                }
+                scrCoopSendBossHpSyncNow(id);
+            }
+            if (_is_bulga_hit && instance_exists(best_inst))
+            {
+                best_inst.Hp[1] = objVerminCreator.Hp[1];
+                if (best_inst.Hp[1] <= 0)
+                {
+                    with (best_inst)
+                    {
+                        scrEnemyDie();
+                    }
+                }
+            }
+        }
     }
     if (instance_exists(best_inst))
     {
@@ -1047,6 +1077,25 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     }
     global.coop_applying_remote_dmg = false;
     return 1;
+}
+
+function scrCoopScaleVerminWaveMobHp(arg0)
+{
+    var base_hp2 = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !instance_exists(objVerminCreator))
+    {
+        return base_hp2;
+    }
+    if ((object_index == parSewerVermin || object_is_ancestor(object_index, parSewerVermin)) && object_index != objBulga && object_index != objBulgaSelfdestruct)
+    {
+        var _vc_inst = instance_find(objVerminCreator, 0);
+        var _v_mult = (instance_exists(_vc_inst) && variable_instance_exists(_vc_inst, "coop_applied_mult") && _vc_inst.coop_applied_mult > 1.01) ? _vc_inst.coop_applied_mult : scrCoopGetBossHpMultiplier();
+        if (_v_mult > 1.01)
+        {
+            return max(1, round(base_hp2 * _v_mult));
+        }
+    }
+    return base_hp2;
 }
 
 function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
@@ -1335,6 +1384,16 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             scrCoopWakeUpBankkrentPhase2(auth_hp1, auth_hp2);
         }
     }
+    else if (b_obj == objVerminCreator && !instance_exists(objVerminCreator) && auth_hp1 > 0 && rm_id == rm_24_399)
+    {
+        global.coop_force_spawning_boss = true;
+        var _vc_sp = instance_create(256, 399, objVerminCreator);
+        global.coop_force_spawning_boss = false;
+        if (instance_exists(_vc_sp))
+        {
+            scrCoopEnsureBossHPForInstance(_vc_sp, auth_hp1, auth_hp2, "pkt22_vermin_wake");
+        }
+    }
 
     with (b_obj)
     {
@@ -1365,10 +1424,18 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             {
                 scrCoopEnsureBossHPForInstance(id, auth_hp1, auth_hp2, "pkt22_late_join");
             }
-            var hp_changed = (object_index == objAllFnakkersAreAMiniBossController) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
+            var hp_changed = (object_index == objAllFnakkersAreAMiniBossController || object_index == objVerminCreator) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
             if (hp_changed)
             {
                 Hp[1] = auth_hp1;
+                if (object_index == objVerminCreator && auth_hp1 > 0 && instance_exists(objBulga))
+                {
+                    with (objBulga)
+                    {
+                        Hp[1] = auth_hp1;
+                        if (Hp[2] < auth_hp1) { Hp[2] = auth_hp1; }
+                    }
+                }
                 if (instance_exists(objBossHP) && object_index != objMiniBlendbjick)
                 {
                     scrBossHPupdate();

@@ -688,11 +688,42 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         "scrCollisionBoboLightKrenktoriumGetHit(0, 1);\nif (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }"
     );
 
-    // Sewer Vermin Arena wave spawner (objVerminCreator) — only Room Authority spawns waves
+    // Sewer Vermin Arena wave spawner (objVerminCreator) — Authority spawns waves & drives unified pkt=22 HP bar; small vermin scale with Boss HP pool
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyHP",
+        "Hp[2] = Hp2;\n    Hp[1] = Hp2;\n    return Hp2;",
+        "Hp2 = scrCoopScaleVerminWaveMobHp(Hp2);\n    Hp[2] = Hp2;\n    Hp[1] = Hp2;\n    return Hp2;"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objVerminCreator_Alarm_0",
         "alarmSet(0, 1);",
-        "alarmSet(0, 1);\nif (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIRoomAuthority(scrCoopGetActualRoom())) { exit; }"
+        "alarmSet(0, 1);\nif (variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n{\n    if (!scrCoopAmIRoomAuthority(scrCoopGetActualRoom())) { exit; }\n    if (!variable_instance_exists(id, \"coop_last_sent_hp1\") || abs(Hp[1] - coop_last_sent_hp1) >= 1 || (Hp[1] <= 0 && coop_last_sent_hp1 > 0))\n    {\n        coop_last_sent_hp1 = Hp[1];\n        if (instance_exists(objBossHP)) { scrBossHPupdate(); }\n        scrCoopSendBossHpSyncNow(id);\n    }\n}"
+    );
+    foreach (string verminHitCode in new[] {
+        "gml_Object_parSewerVermin_Collision_parBoboAtk",
+        "gml_Object_parSewerVermin_Collision_objDSboboAtkAllEnemiesOnce",
+        "gml_Object_parSewerVermin_Collision_objBreftBlob",
+        "gml_Object_parSewerVermin_Destroy_0"
+    })
+    {
+        group.QueueTrimmedLinesFindReplace(
+            verminHitCode,
+            "if (instance_number(objVerminCreator))",
+            "if (instance_number(objVerminCreator) && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || scrCoopAmIBossAuthority(scrCoopGetActualRoom())))"
+        );
+    }
+    group.QueuePrepend(
+        "gml_Object_objBulga_Destroy_0",
+        "if ((variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup) || x < -5000) { exit; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBulgaSelfdestruct_Destroy_0",
+        "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup) { exit; }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBulgaSelfdestruct_Destroy_0",
+        "if (instance_number(objVerminCreator))",
+        "if (instance_number(objVerminCreator) && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || (variable_global_exists(\"coop_handling_remote_bosskill\") && global.coop_handling_remote_bosskill) || scrCoopAmIBossAuthority(scrCoopGetActualRoom())))"
     );
 
     // Sync Fnakker thrown rocks (objFnakRock & child objFnakiantRock) from Room Authority
