@@ -1,9 +1,12 @@
-# Wuppo-CoopMod (v1.5)
+# Wuppo-CoopMod (v1.6)
 
 Steam 正版《Wuppo: Definitive Edition》（v1.0.65）2~4 人在线联机 MOD 与免覆盖单文件差分启动器工程。
 
 ## 核心特性
 
+- **Steam 正版原生大厅与 P2P 免组网穿透联机**：
+  - 集成 32 位原生扩展 `wuppo_steam.dll`（动态绑定游戏已初始化的 `steam_api.dll`，绝不抢占 `SteamAPI_RunCallbacks` 原版成就/排行榜回调），支持 **Shift+Tab 邀请好友**、**Steam 好友列表右键【加入游戏】**（含未启动游戏冷启动 `+connect_lobby` 自动进房）以及联机面板 **【搜 Steam 房】**（同时检索正在游玩的好友私密房与全球公开大厅）。
+  - 采用 `127.0.0.1` 本地环回 TCP/UDP 透明代理桥接 Steam P2P（Channel 0 可靠流 + Channel 1 低延迟数据报 + Channel 2 会话控制），零侵入复用现有 `pkt=1..40` 协议，同时支持**同一房间内 Steam P2P 好友与局域网/IP:Port（默认端口 `25777`）玩家混合联机**。
 - **2~4 人 TCP + UDP 双通道联机**：协议 `v2` 双向版本握手校验；64 字节量化角色状态块（`pkt=10` 76B / `pkt=11` `8 + 65*N` B）；UDP 双向连通探活与自动 TCP 回退；1.5s 应用层心跳与 18s 死连接幽灵槽位自动清理。
 - **全流程 Boss 与小怪协同**：
   - 覆盖全部 16 场主线 Boss（含最终 Boss 班克伦特一、二阶段 `rm_39_402` / `rm_1002_8`、弗纳克友人团与教堂波次战）以及 `objHarft`、`objBramFight`（布拉姆支线切磋）。
@@ -16,7 +19,8 @@ Steam 正版《Wuppo: Definitive Edition》（v1.0.65）2~4 人在线联机 MOD 
 ## 目录结构
 
 - `src/phase2/`：模块化 GML 联机源码（10 个 `gml_GlobalScript_scrCoop*` 与 `objCoopManager` / `objCoopMenu` / `obj_remote_wum` / `obj_coop_atk_dummy` 事件脚本）
-- `src/launcher/`：单文件绿色启动器（`WuppoCoopLauncher.cs`）与字节级差分编解码器（`DeltaCodec.cs` / `DeltaBuilderProgram.cs`）
+- `src/steam/wuppo_steam.c`：32 位 (x86) Steamworks 原生大厅、好友邀请与 `127.0.0.1` 环回 P2P 穿透桥接 DLL 源码（由 `tools/zig` 便携编译）
+- `src/launcher/`：单文件绿色启动器（`WuppoCoopLauncher.cs`，内嵌 `coop.patch` 与 `wuppo_steam.dll`）与字节级差分编解码器（`DeltaCodec.cs` / `DeltaBuilderProgram.cs`）
 - `scripts/patch_phase2.csx`：UndertaleModCli 自动化注入与原版钩子补丁脚本
 - `scripts/verify_phase4.csx`：全量反编译语法、函数包裹与回归断言校验脚本
 - `scripts/build_portable_mod.ps1`：一键全量编译、差分自检、合成高清图标并打包 `release/Wuppo联机MOD_免安装绿色版.zip`

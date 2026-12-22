@@ -18,3 +18,11 @@ if ($ActualHash -ne $ExpectHash) {
 }
 
 Write-Host "Successfully restored vanilla data.win (SHA256 verified: $ActualHash)"
+$GameDir = Split-Path -Parent $DstWin
+foreach ($extra in @("data_coop.win", "data_coop.win.tmp", "data.win.vanilla_bak", "wuppo_steam.dll", "wuppo_steam.dll.tmp", "steam_appid.txt")) {
+    $ep = Join-Path $GameDir $extra
+    if (Test-Path $ep) {
+        Remove-Item -Path $ep -Force
+        Write-Host "Cleaned up mod file: $ep"
+    }
+}

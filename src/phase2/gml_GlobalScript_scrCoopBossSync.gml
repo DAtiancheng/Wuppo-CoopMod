@@ -1074,6 +1074,10 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                     hp = r_hp1;
                     Hp[1] = r_hp1;
                     Hp[2] = max(r_hp1, r_hp2);
+                    if (variable_instance_exists(id, "coop_base_harft_hp") && coop_base_harft_hp > 0 && r_hp2 > 0)
+                    {
+                        coop_applied_mult = max(1.0, r_hp2 / coop_base_harft_hp);
+                    }
                 }
             }
         }

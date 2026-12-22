@@ -14,8 +14,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("Wuppo: Definitive Edition 2-4人在线联机 MOD 免安装绿色启动器")]
 [assembly: AssemblyCompany("Wuppo-CoopMod")]
 [assembly: AssemblyProduct("Wuppo Online Co-op Mod")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace WuppoCoop
 {
@@ -25,6 +25,7 @@ namespace WuppoCoop
         private static extern bool SetProcessDPIAware();
 
         public const string PatchResourceName = "WuppoCoop.Patch";
+        public const string SteamDllResourceName = "WuppoCoop.SteamDll";
 
         [STAThread]
         public static int Main(string[] args)
@@ -46,19 +47,44 @@ namespace WuppoCoop
                         }
                         LauncherEngine engine = new LauncherEngine();
                         string coopWin = engine.EnsureCoopDataWin(dir);
+                        engine.EnsureSteamExtensionDll(dir);
                         byte[] actualSha = DeltaCodec.ComputeFileSha256(coopWin);
                         if (!DeltaCodec.BytesEqual(actualSha, engine.ExpectedPatchedSha))
                         {
                             Console.Error.WriteLine("[Verify] SHA256 mismatch on " + coopWin);
                             return 3;
                         }
-                        Console.WriteLine("[Verify] OK! Synthesized & verified: " + coopWin + " (SHA256=" + DeltaCodec.BytesToHex(actualSha) + ")");
+                        string steamDll = Path.Combine(dir, "wuppo_steam.dll");
+                        if (!File.Exists(steamDll))
+                        {
+                            Console.Error.WriteLine("[Verify] Missing extracted wuppo_steam.dll in " + dir);
+                            return 4;
+                        }
+                        Console.WriteLine("[Verify] OK! Synthesized & verified: " + coopWin + " + wuppo_steam.dll (SHA256=" + DeltaCodec.BytesToHex(actualSha) + ")");
                         return 0;
                     }
                     catch (Exception ex)
                     {
                         Console.Error.WriteLine("[Verify] Error: " + ex.Message);
                         return 1;
+                    }
+                }
+
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (string.Equals(args[i], "+connect_lobby", StringComparison.OrdinalIgnoreCase) && (i + 1) < args.Length)
+                    {
+                        string autoDir = WuppoLocator.DetectWuppoDirectory();
+                        if (!string.IsNullOrEmpty(autoDir))
+                        {
+                            try
+                            {
+                                LauncherEngine autoEngine = new LauncherEngine();
+                                autoEngine.LaunchCoopInstance(autoDir, "+connect_lobby " + args[i + 1]);
+                                return 0;
+                            }
+                            catch { }
+                        }
                     }
                 }
             }
@@ -371,7 +397,47 @@ namespace WuppoCoop
             }
         }
 
-        public void LaunchCoopInstance(string dir)
+        public void EnsureSteamExtensionDll(string dir)
+        {
+            Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(LauncherProgram.SteamDllResourceName);
+            if (s == null)
+            {
+                throw new InvalidOperationException("启动器内置 Steam 联机扩展资源缺失 (" + LauncherProgram.SteamDllResourceName + ")。");
+            }
+            byte[] dllBytes;
+            using (s)
+            using (MemoryStream ms = new MemoryStream())
+            {
+                byte[] chunk = new byte[16384];
+                int n;
+                while ((n = s.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    ms.Write(chunk, 0, n);
+                }
+                dllBytes = ms.ToArray();
+            }
+
+            byte[] expectedDllSha = DeltaCodec.ComputeSha256(dllBytes);
+            string dllPath = Path.Combine(dir, "wuppo_steam.dll");
+            if (MatchesExpectedFile(dllPath, dllBytes.Length, expectedDllSha))
+            {
+                return;
+            }
+            try
+            {
+                WriteFileAtomic(dllPath, dllBytes);
+                RecordCachedSha(new FileInfo(dllPath), expectedDllSha);
+            }
+            catch
+            {
+                if (!File.Exists(dllPath))
+                {
+                    throw;
+                }
+            }
+        }
+
+        public void LaunchCoopInstance(string dir, string extraArgs = "")
         {
             string exePath = Path.Combine(dir, "Wuppo.exe");
             if (!File.Exists(exePath))
@@ -380,11 +446,18 @@ namespace WuppoCoop
             }
 
             EnsureCoopDataWin(dir);
+            EnsureSteamExtensionDll(dir);
             EnsureSteamAppIdFile(dir);
+
+            string launchArgs = "-nosteamrestart -game \".\\data_coop.win\"";
+            if (!string.IsNullOrEmpty(extraArgs))
+            {
+                launchArgs += " " + extraArgs.Trim();
+            }
 
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = exePath;
-            psi.Arguments = "-nosteamrestart -game \".\\data_coop.win\"";
+            psi.Arguments = launchArgs;
             psi.WorkingDirectory = dir;
             psi.UseShellExecute = false;
             using (Process launched = Process.Start(psi)) { }
@@ -402,6 +475,7 @@ namespace WuppoCoop
 
             if (MatchesExpectedFile(dataWin, ExpectedPatchedLen, ExpectedPatchedSha))
             {
+                EnsureSteamExtensionDll(dir);
                 return;
             }
 
@@ -423,6 +497,7 @@ namespace WuppoCoop
             }
             WriteFileAtomic(dataWin, patchedBytes);
             RecordCachedSha(new FileInfo(dataWin), ExpectedPatchedSha);
+            EnsureSteamExtensionDll(dir);
         }
 
         public bool RestorePureVanillaAndClean(string dir, out string resultMsg)
@@ -432,10 +507,13 @@ namespace WuppoCoop
                 throw new InvalidOperationException("检测到 Wuppo 正在运行中，请先关闭游戏窗口后再执行还原与清理。");
             }
 
-            string dataWin = Path.Combine(dir, "data.win");
-            string bakWin  = Path.Combine(dir, "data.win.vanilla_bak");
-            string coopWin = Path.Combine(dir, "data_coop.win");
-            string coopTmp = Path.Combine(dir, "data_coop.win.tmp");
+            string dataWin  = Path.Combine(dir, "data.win");
+            string bakWin   = Path.Combine(dir, "data.win.vanilla_bak");
+            string coopWin  = Path.Combine(dir, "data_coop.win");
+            string coopTmp  = Path.Combine(dir, "data_coop.win.tmp");
+            string steamDll = Path.Combine(dir, "wuppo_steam.dll");
+            string steamTmp = Path.Combine(dir, "wuppo_steam.dll.tmp");
+            string appIdTxt = Path.Combine(dir, "steam_appid.txt");
 
             bool restoredDataWin = false;
             bool deletedCoopCache = false;
@@ -462,6 +540,25 @@ namespace WuppoCoop
             if (File.Exists(coopTmp))
             {
                 try { File.Delete(coopTmp); } catch { }
+            }
+            if (File.Exists(steamDll))
+            {
+                File.Delete(steamDll);
+                _shaCache.Remove(Path.GetFullPath(steamDll));
+                deletedCoopCache = true;
+            }
+            if (File.Exists(steamTmp))
+            {
+                try { File.Delete(steamTmp); } catch { }
+            }
+            if (File.Exists(appIdTxt))
+            {
+                try
+                {
+                    File.Delete(appIdTxt);
+                    deletedCoopCache = true;
+                }
+                catch { }
             }
 
             bool isPureVanilla = MatchesExpectedFile(dataWin, ExpectedVanillaLen, ExpectedVanillaSha);
@@ -803,18 +900,14 @@ namespace WuppoCoop
             txtGuide.Location = new Point(S(16), S(34));
             txtGuide.Size = new Size(contentW - S(32), S(174));
             txtGuide.Text =
-                "【1. 如何建房与加入联机】\r\n" +
-                "  • 进入游戏主菜单点击【在线联机】，或在游戏内按 F8（或 Esc -> 在线联机）呼出联机面板。\r\n" +
-                "  • 房主（1P）：点击【创建房间】（默认端口 25777；异地联机推荐使用 Radmin LAN / ZeroTier / Tailscale 等虚拟局域网，无需公网端口映射）。\r\n" +
-                "  • 客机（2P~4P）：输入房主 IP 地址与端口，点击【加入房间】即可同步进入世界。\r\n\r\n" +
-                "【2. 核心联机机制】\r\n" +
-                "  • 小地图队友定位：按 Esc 打开区域小地图，可直接看到同一区域内队友所在的房间格子与专属颜色。\r\n" +
-                "  • Boss 战观战与救援：Boss 战中阵亡不会直接回档，而是进入倒地观战；队友靠近可救援，或击败 Boss 后自动起身；团灭才统一回档。\r\n" +
-                "  • 不断联返回标题：联机中途选择【返回标题画面】切换存档不会断开房间，仅手动断开或关闭游戏才退房。\r\n\r\n" +
-                "【3. 联机快捷操作与特性】\r\n" +
-                "  • F8（或 Esc -> 在线联机）：随时打开联机房间面板、切换 Boss 血量倍率与查看延迟\r\n" +
-                "  • Esc 区域小地图：实时显示同区域队友位置与专属颜色标识\r\n" +
-                "  • Boss 战倒地救援：队友存活时可靠近施救或击败 Boss 自动起身，全队阵亡统一回档";
+                "【1. Steam 正版好友免组网穿透联机（推荐 · 无需虚拟局域网）】\r\n" +
+                "  • 房主（1P）：进入主菜单【在线联机】或局内按 F8，点击【创建房间】；建房后点【邀请好友】即可弹出 Shift+Tab 邀请（也可切换为公开大厅）。\r\n" +
+                "  • 好友（2P~4P）：直接接受 Steam 邀请、在好友列表右键【加入游戏】，或点联机面板【搜 Steam 房】一键进房！\r\n\r\n" +
+                "【2. 局域网 / IP:Port 直连与本机双开（默认端口 25777）】\r\n" +
+                "  • 同路由器局域网、本机双开 (127.0.0.1:25777) 或虚拟局域网 (Radmin / Tailscale) 均可直接在面板输入 IP:25777 点击【加入房间】。\r\n\r\n" +
+                "【3. 核心联机特性】\r\n" +
+                "  • F8（或 Esc -> 在线联机）：随时管理房间、邀请 Steam 好友、调整 Boss 血量动态倍率与角色配色。\r\n" +
+                "  • Esc 暂停地图：右上角查看联机状态与延迟，区域小地图实时显示队友位置；Boss 战倒地观战可由队友贴身救援，团灭统一回档。";
             txtGuide.SelectionStart = 0;
             txtGuide.SelectionLength = 0;
             guideCard.Controls.Add(txtGuide);

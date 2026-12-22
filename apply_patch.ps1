@@ -16,6 +16,21 @@ if (-not (Test-Path $VanillaBackup)) {
     throw "未找到原版备份文件: $VanillaBackup"
 }
 
+$BuildDir = Join-Path $ModRoot "build"
+New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
+$SteamC   = Join-Path $ModRoot "src\steam\wuppo_steam.c"
+$SteamDll = Join-Path $BuildDir "wuppo_steam.dll"
+$ZigExeObj = Get-ChildItem -Path (Join-Path $ModRoot "tools\zig") -Filter "zig.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($ZigExeObj) {
+    Write-Host "[0/2] 正在编译 32 位 Steam 联机扩展 wuppo_steam.dll..." -ForegroundColor Cyan
+    & $ZigExeObj.FullName cc -target x86-windows-gnu -shared -O2 -s -Wall -Wextra $SteamC -o $SteamDll -lws2_32 -lkernel32
+    if ($LASTEXITCODE -ne 0) { throw "编译 wuppo_steam.dll 失败 (ExitCode=$LASTEXITCODE)" }
+}
+if (Test-Path $SteamDll) {
+    Copy-Item -Path $SteamDll -Destination (Join-Path $GameDir "wuppo_steam.dll") -Force
+    Write-Host "      已部署扩展: $(Join-Path $GameDir 'wuppo_steam.dll')" -ForegroundColor Green
+}
+
 Write-Host "[1/2] 正在基于原版备份 data.win.vanilla 编译注入阶段二联机补丁..." -ForegroundColor Cyan
 $cmdArgs = '/c ""' + $CliExe + '" load "' + $VanillaBackup + '" --scripts "' + $PatchCsx + '" --output "' + $TargetWin + '" --overwrite --verbose > "' + $LogFile + '" 2>&1"'
 $proc = Start-Process -FilePath "cmd.exe" -ArgumentList $cmdArgs -WindowStyle Hidden -PassThru

@@ -360,9 +360,32 @@ if (!gmlCoopCombat.Contains("_is_sewer_vermin") || !gmlCoopCombat.Contains("_dif
     throw new Exception("Regression: Sewer Vermin Boss remote damage deduction / pkt=22 authority HP sync / BulgaSelfdestruct kind=9 sync missing!");
 
 string gmlHarftCreate = DecompileSingle("gml_Object_objHarft_Create_0");
+string gmlHarftStep = DecompileSingle("gml_Object_objHarft_Step_0");
 string gmlDreamGumStep = DecompileSingle("gml_Object_objDreamBoboGumball_Step_0");
-if (!gmlCoopCombat.Contains("coop_base_buik_max") || !gmlCoopCombat.Contains("scrCoopScaleSpierBlioneGuards") || !gmlCoopCombat.Contains("scrCoopScaleHarftHpTick") || !gmlCoopCombat.Contains("_dsum_slab") || !gmlHarftCreate.Contains("scrCoopScaleHarftHpTick") || !gmlDreamGumStep.Contains("scrCoopOnLocalEnemyDamaged"))
-    throw new Exception("Regression: missing Knevis buik_max/waste scaling, Harft HP scaling, SpierBlione guard scaling, or SlabFnakker/Vermin dynamic scaling!");
+if (!gmlCoopCombat.Contains("coop_base_buik_max") || !gmlCoopCombat.Contains("scrCoopScaleSpierBlioneGuards") || !gmlCoopCombat.Contains("scrCoopScaleHarftHpTick") || !gmlCoopCombat.Contains("_dsum_slab") || !gmlHarftCreate.Contains("scrCoopScaleHarftHpTick") || !gmlHarftStep.Contains("scrCoopScaleHarftHpTick") || !gmlDreamGumStep.Contains("scrCoopOnLocalEnemyDamaged"))
+    throw new Exception("Regression: missing Knevis buik_max/waste scaling, Harft Create/Step HP scaling, SpierBlione guard scaling, or SlabFnakker/Vermin dynamic scaling!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin & full Boss HP scaling OK!");
+// Part 1 regressions: objVerminCreator_Alarm_0 top BossAuthority guard + zero with(all) in dynamic Boss scaling
+if (gmlVerminAlarm0.Contains("scrCoopAmIRoomAuthority"))
+    throw new Exception("Regression: objVerminCreator_Alarm_0 still uses scrCoopAmIRoomAuthority instead of scrCoopAmIBossAuthority!");
+int idxVerminAuth = gmlVerminAlarm0.IndexOf("scrCoopAmIBossAuthority");
+int idxVerminKill = gmlVerminAlarm0.IndexOf("scrBosskill");
+if (idxVerminAuth < 0 || idxVerminKill < 0 || idxVerminAuth > idxVerminKill)
+    throw new Exception("Regression: objVerminCreator_Alarm_0 scrCoopAmIBossAuthority guard must run BEFORE scrBosskill()!");
+if (gmlCoopCombat.Contains("with (all)") || gmlCoopBossReg.Contains("with (all)"))
+    throw new Exception("Regression: scrCoopCombat or scrCoopBossRegistry still contains full-room with (all) scan!");
+
+// Part 2 checks: wuppo_steam.dll UndertaleExtension + EXTN productIdData + Steam Lobby/Invite/P2P GML integration
+var steamExt = Data.Extensions.FirstOrDefault(e => e.Name?.Content == "wuppo_steam");
+if (steamExt == null || steamExt.Files.Count != 1 || steamExt.Files[0].Filename?.Content != "wuppo_steam.dll" || steamExt.Files[0].Functions.Count != 19)
+    throw new Exception("Regression: wuppo_steam.dll UndertaleExtension missing or function count != 19!");
+if (Data.FORM.Chunks.ContainsKey("EXTN") && Data.FORM.Chunks["EXTN"] is UndertaleChunkEXTN verifyExtn && verifyExtn.productIdData != null)
+{
+    if (verifyExtn.productIdData.Count != Data.Extensions.Count)
+        throw new Exception($"Regression: EXTN productIdData count ({verifyExtn.productIdData.Count}) != Extensions count ({Data.Extensions.Count})!");
+}
+if (!gmlCoopCore.Contains("wuppo_steam_host_start") || !gmlCoopCore.Contains("wuppo_steam_join_start") || !gmlCoopCore.Contains("wuppo_steam_pop_invite") || !gmlCoopCore.Contains("scrCoopSteamTick") || !gmlMgrStep0.Contains("scrCoopSteamTick") || !gmlMenuDraw.Contains("scrCoopParseSteamLobbiesSnapshot") || !gmlMenuDraw.Contains("wuppo_steam_search_lobbies"))
+    throw new Exception("Regression: Steam Lobby / Shift+Tab Invite / Lobby Browser / Loopback P2P hooks missing from GML!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

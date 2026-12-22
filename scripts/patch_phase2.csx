@@ -702,8 +702,8 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objVerminCreator_Alarm_0",
-        "alarmSet(0, 1);",
-        "alarmSet(0, 1);\nif (variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n{\n    if (!scrCoopAmIRoomAuthority(scrCoopGetActualRoom())) { exit; }\n    if (!variable_instance_exists(id, \"coop_last_sent_hp1\") || abs(Hp[1] - coop_last_sent_hp1) >= 1 || (Hp[1] <= 0 && coop_last_sent_hp1 > 0))\n    {\n        coop_last_sent_hp1 = Hp[1];\n        if (instance_exists(objBossHP)) { scrBossHPupdate(); }\n        scrCoopSendBossHpSyncNow(id);\n    }\n}"
+        "if (Hp[1] <= 0 && instance_number(parEnemy) == 0)\n{\n    scrBosskill();\n    instance_destroy();\n}\nalarmSet(0, 1);",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n{\n    if (!scrCoopAmIBossAuthority(scrCoopGetActualRoom())) { alarmSet(0, 1); exit; }\n    if (!variable_instance_exists(id, \"coop_last_sent_hp1\") || abs(Hp[1] - coop_last_sent_hp1) >= 1 || (Hp[1] <= 0 && coop_last_sent_hp1 > 0))\n    {\n        coop_last_sent_hp1 = Hp[1];\n        if (instance_exists(objBossHP)) { scrBossHPupdate(); }\n        scrCoopSendBossHpSyncNow(id);\n    }\n}\nif (Hp[1] <= 0 && instance_number(parEnemy) == 0)\n{\n    scrBosskill();\n    instance_destroy();\n}\nalarmSet(0, 1);"
     );
     foreach (string verminHitCode in new[] {
         "gml_Object_parSewerVermin_Collision_parBoboAtk",
@@ -794,12 +794,12 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
         "gml_Object_objKnevis_Step_0",
         "gml_Object_objDustboss_Step_0",
         "gml_Object_objKingCone_Step_0",
-        "gml_Object_objChefnaquer_Step_0",
-        "gml_Object_objHarft_Step_0"
+        "gml_Object_objChefnaquer_Step_0"
     })
     {
         group.QueuePrepend(bossStep, "if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
     }
+    group.QueuePrepend("gml_Object_objHarft_Step_0", "if (!scrCoopIsBossPuppet()) { scrCoopScaleHarftHpTick(); }\nif (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
     group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
     group.QueuePrepend("gml_Object_objTLWF_Step_0", "if (scrCoopIsBossPuppet() && ANGRY) { scrCoopPuppetStepBoss(); exit; }\nif (ANGRY) { scrCoopOnBossAuthorityStep(); }\n");
     group.QueueAppend("gml_Object_objHarft_Create_0", "\nscrCoopScaleHarftHpTick();\n");
@@ -1516,8 +1516,105 @@ void EnsureGlobalInitRegistration()
 }
 
 // ============================================================================
+// 0. Native Steam Lobby & P2P Extension Registration (wuppo_steam.dll)
+// ============================================================================
+
+void RegisterSteamExtension()
+{
+    var existingExt = Data.Extensions.FirstOrDefault(e => e.Name?.Content == "wuppo_steam");
+    if (existingExt != null)
+    {
+        Console.WriteLine("[WuppoCoop-Phase4] Extension 'wuppo_steam' already registered.");
+        return;
+    }
+
+    uint nextId = 1;
+    foreach (var e in Data.Extensions)
+    {
+        foreach (var f in e.Files)
+        {
+            foreach (var fn in f.Functions)
+            {
+                if (fn.ID >= nextId) nextId = fn.ID + 1;
+            }
+        }
+    }
+
+    var ext = new UndertaleExtension()
+    {
+        FolderName = Data.Strings.MakeString(""),
+        Name = Data.Strings.MakeString("wuppo_steam"),
+        ClassName = Data.Strings.MakeString("")
+    };
+
+    var extFile = new UndertaleExtensionFile()
+    {
+        Filename = Data.Strings.MakeString("wuppo_steam.dll"),
+        InitScript = Data.Strings.MakeString(""),
+        CleanupScript = Data.Strings.MakeString("wuppo_steam_cleanup"),
+        Kind = UndertaleExtensionKind.Dll
+    };
+
+    void AddSteamFn(string name, UndertaleExtensionVarType retType, params UndertaleExtensionVarType[] argTypes)
+    {
+        var fn = new UndertaleExtensionFunction()
+        {
+            Name = Data.Strings.MakeString(name),
+            ExtName = Data.Strings.MakeString(name),
+            ID = nextId++,
+            Kind = 1,
+            RetType = retType
+        };
+        foreach (var at in argTypes)
+        {
+            fn.Arguments.Add(new UndertaleExtensionFunctionArg() { Type = at });
+        }
+        extFile.Functions.Add(fn);
+        Data.Functions.EnsureDefined(name, Data.Strings);
+    }
+
+    var D = UndertaleExtensionVarType.Double;
+    var S = UndertaleExtensionVarType.String;
+
+    AddSteamFn("wuppo_steam_init",                  D);
+    AddSteamFn("wuppo_steam_cleanup",               D);
+    AddSteamFn("wuppo_steam_is_ready",              D);
+    AddSteamFn("wuppo_steam_get_persona_name",      S);
+    AddSteamFn("wuppo_steam_get_user_id_str",       S);
+    AddSteamFn("wuppo_steam_poll",                  D);
+    AddSteamFn("wuppo_steam_host_start",            D, D, D, S, S);
+    AddSteamFn("wuppo_steam_host_update_meta",      D, D, D, S);
+    AddSteamFn("wuppo_steam_get_lobby_id_str",      S);
+    AddSteamFn("wuppo_steam_get_join_link",         S);
+    AddSteamFn("wuppo_steam_open_invite_dialog",    D);
+    AddSteamFn("wuppo_steam_pop_invite",            S);
+    AddSteamFn("wuppo_steam_join_start",            D, S);
+    AddSteamFn("wuppo_steam_get_join_state",        D);
+    AddSteamFn("wuppo_steam_get_client_proxy_port", D);
+    AddSteamFn("wuppo_steam_get_last_error",        S);
+    AddSteamFn("wuppo_steam_search_lobbies",        D, S);
+    AddSteamFn("wuppo_steam_get_lobbies_str",       S);
+    AddSteamFn("wuppo_steam_leave",                 D);
+
+    ext.Files.Add(extFile);
+    Data.Extensions.Add(ext);
+
+    if (Data.FORM.Chunks.ContainsKey("EXTN") && Data.FORM.Chunks["EXTN"] is UndertaleChunkEXTN extnChunk && extnChunk.productIdData != null)
+    {
+        while (extnChunk.productIdData.Count < Data.Extensions.Count)
+        {
+            extnChunk.productIdData.Add(new byte[] { 0x57, 0x50, 0x43, 0x4F, 0x4F, 0x50, 0x53, 0x54, 0x45, 0x41, 0x4D, 0x50, 0x32, 0x50, 0x01, 0x02 });
+        }
+    }
+
+    Console.WriteLine($"[WuppoCoop-Phase4] Registered extension 'wuppo_steam.dll' ({extFile.Functions.Count} functions).");
+}
+
+// ============================================================================
 // Main Patch Pipeline Execution
 // ============================================================================
+
+RegisterSteamExtension();
 
 CodeImportGroup importGroup = new(Data)
 {

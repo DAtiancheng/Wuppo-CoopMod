@@ -22,6 +22,12 @@ global.coop_downed = false;
 global.coop_wiping = false;
 global.coop_silent_boss_cleanup = false;
 global.coop_handling_remote_bosskill = false;
+global.coop_steam_transport = false;
+global.coop_steam_joining = false;
+global.coop_steam_join_label = "";
+steam_auto_nick_done = false;
+host_steam_lobby_announced = false;
+steam_join_timer = 0;
 atk_dummy = noone;
 downed_timer = 0;
 downed_in_boss = false;
@@ -102,6 +108,15 @@ for (var i = 1; i <= 4; i += 1)
 }
 
 scrCoopLoadConfig();
+wuppo_steam_init();
+scrCoopSyncSteamAutoNickname();
 debug_hb = 0;
-global.coop_status_msg = scrCoopText("就绪 — 可创建房间或输入 IP:Port 直连", "Ready — Host a room or enter IP:Port to Join");
+if (scrCoopSteamIsReady())
+{
+    global.coop_status_msg = scrCoopText("Steam 联机就绪 — 可创建房间邀请好友或搜 Steam 房", "Steam Co-op Ready — Host & Invite or Search Steam Rooms");
+}
+else
+{
+    global.coop_status_msg = scrCoopText("就绪 — 可创建房间或输入 IP:Port 直连", "Ready — Host a room or enter IP:Port to Join");
+}
 scrCoopLog("[objCoopManager] Create_0 finished! lang=" + string(global.language) + " titlescreen=" + string(global.titlescreen));

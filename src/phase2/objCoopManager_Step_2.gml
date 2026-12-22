@@ -33,4 +33,8 @@ if (global.coop_mode != 0)
         enemy_sync_tick = 0;
         scrCoopSendEnemySnapshotTick();
     }
+    if (variable_global_exists("coop_steam_transport") && global.coop_steam_transport)
+    {
+        wuppo_steam_poll();
+    }
 }

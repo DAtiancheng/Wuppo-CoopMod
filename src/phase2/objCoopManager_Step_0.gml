@@ -6,6 +6,7 @@ else if (dialogue_block_cd > 0)
 {
     dialogue_block_cd -= 1;
 }
+scrCoopSteamTick();
 if (global.coop_suppress_pause > 0)
 {
     global.coop_suppress_pause -= 1;
@@ -102,7 +103,14 @@ if (global.coop_mode == 2)
         connect_timer -= 1;
         if (connect_timer <= 0)
         {
-            scrCoopDisconnect(scrCoopText("直连超时, 请检查房主 IP:Port 与防火墙", "Connect timeout! Check IP:Port & firewall"));
+            if (variable_global_exists("coop_steam_transport") && global.coop_steam_transport)
+            {
+                scrCoopDisconnect(scrCoopText("Steam P2P 握手超时，请确认房主仍在房间内", "Steam P2P handshake timeout!"));
+            }
+            else
+            {
+                scrCoopDisconnect(scrCoopText("直连超时, 请检查房主 IP:Port 与防火墙", "Connect timeout! Check IP:Port & firewall"));
+            }
         }
     }
     else if (client_tcp_connected)

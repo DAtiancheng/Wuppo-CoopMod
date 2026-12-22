@@ -461,20 +461,20 @@ function scrCoopFindAnyLiveBoss()
     }
     if (instance_exists(objBossHP))
     {
-        var _any_owner = noone;
-        with (all)
+        if (instance_exists(objBKrock))
         {
-            if (variable_instance_exists(id, "HPdisplay") && HPdisplay > 0 && instance_exists(HPdisplay) && HPdisplay.object_index == objBossHP)
-            {
-                if (!variable_instance_exists(id, "Hp") || Hp[1] > 0)
-                {
-                    _any_owner = id;
-                }
-            }
+            var _bkr = instance_find(objBKrock, 0);
+            if (instance_exists(_bkr) && _bkr.Hp[1] > 0) { return _bkr; }
         }
-        if (_any_owner != noone)
+        if (instance_exists(objMurkMask))
         {
-            return _any_owner;
+            var _mmk = instance_find(objMurkMask, 0);
+            if (instance_exists(_mmk) && _mmk.Hp[1] > 0) { return _mmk; }
+        }
+        if (instance_exists(objMiniBlendbjick))
+        {
+            var _mbb = instance_find(objMiniBlendbjick, 0);
+            if (instance_exists(_mbb) && _mbb.Hp[1] > 0) { return _mbb; }
         }
     }
     return noone;

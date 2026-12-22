@@ -1387,19 +1387,31 @@ function scrCoopUpdateDynamicBossScaling()
     var mult = scrCoopGetBossHpMultiplier();
     var my_rm = scrCoopGetActualRoom();
     var am_auth = scrCoopAmIBossAuthority(my_rm);
-    var boss_found = noone;
-
-    with (all)
+    var boss_found = scrCoopFindAnyLiveBoss();
+    if (boss_found != noone && instance_exists(boss_found))
     {
-        if (variable_instance_exists(id, "HPdisplay"))
+        if (boss_found.object_index == objBlafknoft && instance_exists(objBKrock))
         {
-            if (HPdisplay > 0 && instance_exists(HPdisplay) && HPdisplay.object_index == objBossHP)
-            {
-                boss_found = id;
-            }
+            boss_found = instance_find(objBKrock, 0);
+        }
+        else if (boss_found.object_index == objMurk && instance_exists(objMurkMask))
+        {
+            boss_found = instance_find(objMurkMask, 0);
         }
     }
-    if (boss_found == noone)
+    else if (instance_exists(objBKrock))
+    {
+        boss_found = instance_find(objBKrock, 0);
+    }
+    else if (instance_exists(objMurkMask))
+    {
+        boss_found = instance_find(objMurkMask, 0);
+    }
+    else if (instance_exists(objMiniBlendbjick))
+    {
+        boss_found = instance_find(objMiniBlendbjick, 0);
+    }
+    if (boss_found == noone || !instance_exists(boss_found) || !variable_instance_exists(boss_found, "HPdisplay") || boss_found.HPdisplay <= 0 || !instance_exists(boss_found.HPdisplay) || boss_found.HPdisplay.object_index != objBossHP)
     {
         return 0;
     }

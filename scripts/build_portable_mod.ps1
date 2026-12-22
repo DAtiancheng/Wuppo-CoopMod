@@ -39,6 +39,18 @@ New-Item -ItemType Directory -Path $ReleaseRoot -Force | Out-Null
 if (Test-Path $PkgDir) { Remove-Item -Path $PkgDir -Recurse -Force }
 New-Item -ItemType Directory -Path $PkgDir -Force | Out-Null
 
+# 0. 编译 32 位 (x86) Steam 大厅与 P2P 穿透桥接扩展 wuppo_steam.dll
+$SteamC      = Join-Path $ModRoot "src\steam\wuppo_steam.c"
+$SteamDll    = Join-Path $BuildDir "wuppo_steam.dll"
+$ZigExeObj   = Get-ChildItem -Path (Join-Path $ModRoot "tools\zig") -Filter "zig.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($ZigExeObj) {
+    Write-Host "[0/5] 正在使用便携版 Zig 编译 32 位 Steam 联机扩展 wuppo_steam.dll..." -ForegroundColor Cyan
+    & $ZigExeObj.FullName cc -target x86-windows-gnu -shared -O2 -s -Wall -Wextra $SteamC -o $SteamDll -lws2_32 -lkernel32
+    if ($LASTEXITCODE -ne 0) { throw "编译 wuppo_steam.dll 失败 (ExitCode=$LASTEXITCODE)" }
+} elseif (-not (Test-Path $SteamDll)) {
+    throw "未找到便携编译器 tools\zig\...\zig.exe 且不存在预编译的 $SteamDll"
+}
+
 # 1. 从 src/phase2 编译最新联机版 data.win 到 build\patched_data.win
 #    绝不依赖或复用游戏安装目录中的旧 data.win；默认每次重新编译，传 -UseCache 时校验全量源码联合 SHA256
 $PatchedWin   = Join-Path $BuildDir "patched_data.win"
@@ -182,15 +194,16 @@ $IcoBw.Close()
 $IcoFs.Close()
 
 # 4. 编译单文件免安装绿色启动器 Wuppo联机启动器.exe
-Write-Host "[4/5] 正在编译单文件绿色启动器 Wuppo联机启动器.exe..." -ForegroundColor Cyan
+Write-Host "[4/5] 正在编译单文件绿色启动器 Wuppo联机启动器.exe (内嵌差分补丁 + Steam P2P 扩展)..." -ForegroundColor Cyan
 $LauncherExe = Join-Path $PkgDir "Wuppo联机启动器.exe"
 $LauncherCs  = Join-Path $LauncherSrc "WuppoCoopLauncher.cs"
 $ResArg      = "/resource:$PatchFile,WuppoCoop.Patch"
+$SteamResArg = "/resource:$SteamDll,WuppoCoop.SteamDll"
 $IconArg     = "/win32icon:$IcoPath"
 
 & $CscExe /nologo /target:winexe /optimize+ /platform:anycpu `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    $IconArg $ResArg /out:$LauncherExe $DeltaCodecCs $LauncherCs
+    $IconArg $ResArg $SteamResArg /out:$LauncherExe $DeltaCodecCs $LauncherCs
 if ($LASTEXITCODE -ne 0) { throw "编译 Wuppo联机启动器.exe 失败" }
 
 # 生成配套中文说明文档（UTF-8 with BOM，兼容所有 Windows 记事本）
@@ -210,7 +223,7 @@ $ReadmeText = @"
 ------------------------------------------------------------------------
 二、快速开始（只需 2 步）
   1. 解压本压缩包到任意位置（放桌面、下载文件夹或游戏目录均可），
-     双击运行【Wuppo联机启动器.exe】。
+     双击运行【Wuppo联机启动器.exe】（请保持 Steam 客户端已登录）。
   2. 启动器会自动定位本机 Steam 安装的 Wuppo 目录，直接点击绿色按钮：
      【▶ 启动联机版游戏（免覆盖原版）】即可进入联机版游戏！
 
@@ -218,16 +231,20 @@ $ReadmeText = @"
 
 ------------------------------------------------------------------------
 三、如何和朋友联机（支持 2 ~ 4 人）
-  1. 异地联机准备：
-     • 同一个路由器/局域网下可直接填房主局域网 IP；
-     • 异地好友推荐使用免费虚拟局域网软件（如 Radmin LAN、ZeroTier、
-       Tailscale 等），双方加入同一虚拟网络后复制房主的虚拟局域网 IP 即可，
-       无需折腾路由器公网端口映射（注意放行 Windows 防火墙弹窗）。
-  2. 房主建房（1P）：
-     • 在标题画面点击【在线联机】，或在游戏内按【F8】（也可按 Esc -> 在线联机）；
-     • 点击【创建房间】（默认端口 25777）。
-  3. 好友加入（2P ~ 4P）：
-     • 打开【在线联机】菜单，输入房主 IP 地址与端口 25777，点击【加入房间】。
+  【方式 A：Steam 正版好友直连（推荐 · 免虚拟局域网、免端口映射）】
+    1. 房主建房（1P）：
+       • 在标题画面点击【在线联机】，或在游戏内按【F8】（或 Esc -> 在线联机）；
+       • 点击【创建房间】（默认开启 Steam 仅好友大厅，也可切换为公开大厅）；
+       • 点击【邀请好友】直接呼出 Steam (Shift+Tab) 邀请列表发送邀请！
+    2. 好友加入（2P ~ 4P）：
+       • 方式 1：直接接受 Steam 弹窗邀请，或在 Steam 好友列表右键房主 ->【加入游戏】；
+       • 方式 2：打开游戏内【在线联机】面板，点击【搜 Steam 房】一键进房！
+
+  【方式 B：局域网 / IP:Port 直连与本机双开（默认端口 25777）】
+    • 同一路由器局域网、本机双开 (127.0.0.1:25777) 或虚拟局域网（Radmin LAN /
+      ZeroTier / Tailscale 等）环境下：
+    • 房主点击【创建房间】（默认端口 25777）；
+    • 客机在【在线联机】面板输入房主 IP 地址与端口 25777，点击【加入房间】。
 
 ------------------------------------------------------------------------
 四、联机特色功能与快捷键
@@ -240,19 +257,19 @@ $ReadmeText = @"
     全队阵亡才会统一回档。
   • 返回主菜单不断联：联机中途选择【返回标题画面】切换存档不会退出联机房间。
   • 呼出联机面板快捷键：游戏内随时按【F8】（或按 Esc -> 在线联机）可管理房间、
-    调整 Boss 血量动态倍率与自定义角色配色。
+    邀请 Steam 好友、调整 Boss 血量动态倍率与自定义角色配色。
 
 ------------------------------------------------------------------------
 五、如何彻底卸载 / 还原
   • 方式 A：打开【Wuppo联机启动器.exe】，点击【🧹 还原纯原版并清理】，
-    即可一键清除临时联机缓存文件（若曾设置过 Steam 默认启动也会自动恢复原版）。
-  • 方式 B：直接删除本启动器文件夹（以及游戏目录下的 data_coop.win）即可，
-    无任何注册表残留。
+    即可一键清除临时联机缓存与辅助扩展文件（若曾设置过 Steam 默认启动也会自动恢复原版）。
+  • 方式 B：直接删除本启动器文件夹（以及游戏目录下的 data_coop.win、wuppo_steam.dll
+    与 steam_appid.txt）即可，无任何注册表残留。
 ========================================================================
 "@
 [System.IO.File]::WriteAllText($ReadmePath, $ReadmeText, (New-Object System.Text.UTF8Encoding($true)))
 
-# 5. 沙盒端到端实测校验（模拟全新玩家的原版目录，验证编译出的启动器单文件能否独立合成 100% 一致的 data_coop.win）
+# 5. 沙盒端到端实测校验（模拟全新玩家的原版目录，验证编译出的启动器单文件能否独立合成 100% 一致的 data_coop.win 与 wuppo_steam.dll）
 Write-Host "[5/5] 正在执行沙盒端到端实测校验并打包 ZIP..." -ForegroundColor Cyan
 $SandboxDir = Join-Path $BuildDir "sandbox_verify"
 if (Test-Path $SandboxDir) { Remove-Item -Path $SandboxDir -Recurse -Force }
@@ -262,11 +279,16 @@ Copy-Item -Path $VanillaWin -Destination (Join-Path $SandboxDir "data.win") -For
 
 $vProc = Start-Process -FilePath $LauncherExe -ArgumentList ('--verify-only "' + $SandboxDir + '"') -Wait -PassThru
 if ($vProc.ExitCode -ne 0) {
-    throw "沙盒端到端校验失败 (ExitCode=$($vProc.ExitCode))！启动器未能从原版 data.win 合成正确的 data_coop.win"
+    throw "沙盒端到端校验失败 (ExitCode=$($vProc.ExitCode))！启动器未能从原版 data.win 合成正确的 data_coop.win / wuppo_steam.dll"
 }
 $SandboxCoopSha = (Get-FileHash (Join-Path $SandboxDir "data_coop.win") -Algorithm SHA256).Hash.ToUpperInvariant()
 if ($SandboxCoopSha -ne $PatchedSha) {
     throw "沙盒合成文件 SHA256 不一致！期望 $PatchedSha，实际 $SandboxCoopSha"
+}
+$ExpectedDllSha = (Get-FileHash $SteamDll -Algorithm SHA256).Hash.ToUpperInvariant()
+$SandboxDllSha  = (Get-FileHash (Join-Path $SandboxDir "wuppo_steam.dll") -Algorithm SHA256).Hash.ToUpperInvariant()
+if ($SandboxDllSha -ne $ExpectedDllSha) {
+    throw "沙盒提取 wuppo_steam.dll SHA256 不一致！期望 $ExpectedDllSha，实际 $SandboxDllSha"
 }
 Remove-Item -Path $SandboxDir -Recurse -Force
 
