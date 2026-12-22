@@ -63,6 +63,7 @@ $SrcManifestLines = New-Object System.Collections.Generic.List[string]
 $SrcManifestLines.Add("VANILLA:" + $ExpectedVanillaSha)
 $SrcManifestLines.Add("DEBUG_HOTKEYS:" + $DebugFlagStr)
 $SrcManifestLines.Add("PATCH_CSX:" + (Get-FileHash $PatchCsx -Algorithm SHA256).Hash.ToUpperInvariant())
+$SrcManifestLines.Add("STEAM_C:" + (Get-FileHash $SteamC -Algorithm SHA256).Hash.ToUpperInvariant())
 Get-ChildItem -Path $Phase2SrcDir -Filter "*.gml" | Sort-Object Name | ForEach-Object {
     $SrcManifestLines.Add($_.Name + ":" + (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToUpperInvariant())
 }

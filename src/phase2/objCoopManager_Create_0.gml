@@ -108,7 +108,8 @@ for (var i = 1; i <= 4; i += 1)
 }
 
 scrCoopLoadConfig();
-wuppo_steam_init();
+var _st_boot_ok = wuppo_steam_init();
+scrCoopLog("[Steam] Boot init: ready=" + string(_st_boot_ok) + " diag=" + string(wuppo_steam_get_last_error()) + " steam_active=" + string(variable_global_exists("STEAM_ACTIVE") ? global.STEAM_ACTIVE : -1));
 scrCoopSyncSteamAutoNickname();
 debug_hb = 0;
 if (scrCoopSteamIsReady())

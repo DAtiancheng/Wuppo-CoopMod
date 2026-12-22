@@ -162,6 +162,10 @@ _Static_assert(sizeof(FriendGameInfo_t) == 24 && offsetof(FriendGameInfo_t, m_st
  * Dynamic Function Pointers for steam_api.dll (All verified __cdecl)
  * ============================================================================ */
 typedef void*       (__cdecl *PFN_SteamGetter)(void);
+typedef int32_t     (__cdecl *PFN_GetHSteamPipe)(void);
+typedef int32_t     (__cdecl *PFN_GetHSteamUser)(void);
+typedef void*       (__cdecl *PFN_Client_GetIface4)(void* client, int32_t hUser, int32_t hPipe, const char* ver);
+typedef void*       (__cdecl *PFN_Client_GetUtils3)(void* client, int32_t hPipe, const char* ver);
 typedef void        (__cdecl *PFN_RegisterCallback)(void* pCallback, int iCallback);
 typedef void        (__cdecl *PFN_UnregisterCallback)(void* pCallback);
 
@@ -207,6 +211,15 @@ typedef uint8_t     (__cdecl *PFN_Utils_IsOverlayEnabled)(void* self);
 
 static struct {
     HMODULE dll;
+    PFN_SteamGetter SteamClient;
+    PFN_GetHSteamPipe GetHSteamPipe;
+    PFN_GetHSteamUser GetHSteamUser;
+    PFN_Client_GetIface4 Client_GetISteamUser;
+    PFN_Client_GetIface4 Client_GetISteamFriends;
+    PFN_Client_GetUtils3 Client_GetISteamUtils;
+    PFN_Client_GetIface4 Client_GetISteamMatchmaking;
+    PFN_Client_GetIface4 Client_GetISteamNetworking;
+
     PFN_SteamGetter SteamUser;
     PFN_SteamGetter SteamFriends;
     PFN_SteamGetter SteamMatchmaking;
@@ -214,6 +227,12 @@ static struct {
     PFN_SteamGetter SteamUtils;
     PFN_RegisterCallback RegisterCallback;
     PFN_UnregisterCallback UnregisterCallback;
+
+    void* ctx_user;
+    void* ctx_friends;
+    void* ctx_matchmaking;
+    void* ctx_networking;
+    void* ctx_utils;
 
     PFN_User_BLoggedOn BLoggedOn;
     PFN_User_GetSteamID GetSteamID;
@@ -280,7 +299,7 @@ typedef struct {
 } BrowserLobbyEntry;
 
 static int      g_wsa_ok = 0;
-static int      g_init_tried = 0;
+static DWORD    g_last_init_attempt_tick = 0;
 static int      g_steam_ok = 0;
 static int      g_callbacks_registered = 0;
 static int      g_cli_cmdline_checked = 0;
@@ -394,7 +413,7 @@ static void sanitize_pipe_newline(char* dst, size_t cap, const char* src) {
 
 static int is_user_in_current_lobby(uint64_t user_id) {
     if (!g_steam_ok || g_current_lobby == 0 || user_id == 0) return 0;
-    void* mm = S.SteamMatchmaking();
+    void* mm = S.ctx_matchmaking;
     if (!mm) return 0;
     int n = S.GetNumLobbyMembers(mm, g_current_lobby);
     for (int i = 0; i < n; i++) {
@@ -407,7 +426,7 @@ static int is_user_in_current_lobby(uint64_t user_id) {
 
 static void send_p2p_ctrl(uint64_t remote_id, uint8_t cmd, uint32_t nonce) {
     if (!g_steam_ok || remote_id == 0) return;
-    void* net = S.SteamNetworking();
+    void* net = S.ctx_networking;
     if (!net) return;
     uint8_t pkt[8];
     pkt[0] = CTRL_MAGIC_0;
@@ -420,8 +439,8 @@ static void send_p2p_ctrl(uint64_t remote_id, uint8_t cmd, uint32_t nonce) {
 
 static void update_host_lobby_and_rp(void) {
     if (!g_steam_ok || g_role != ROLE_HOST || g_current_lobby == 0) return;
-    void* mm = S.SteamMatchmaking();
-    void* fr = S.SteamFriends();
+    void* mm = S.ctx_matchmaking;
+    void* fr = S.ctx_friends;
     char num_buf[16];
     char connect_buf[64];
     char status_buf[96];
@@ -448,7 +467,7 @@ static void destroy_host_peer(HostSteamPeer* p, int notify_remote, int close_p2p
     close_sock(&p->tcp_sock);
     close_sock(&p->udp_sock);
     if (close_p2p && g_steam_ok && p->steam_id != 0) {
-        void* net = S.SteamNetworking();
+        void* net = S.ctx_networking;
         if (net) S.CloseP2PSessionWithUser(net, p->steam_id);
     }
     memset(p, 0, sizeof(*p));
@@ -542,7 +561,7 @@ static HostSteamPeer* ensure_host_peer(uint64_t steam_id, uint32_t nonce) {
 
 static void drain_all_p2p_queues(void) {
     if (!g_steam_ok) return;
-    void* net = S.SteamNetworking();
+    void* net = S.ctx_networking;
     if (!net) return;
     for (int ch = 0; ch <= 2; ch++) {
         uint32_t msg_sz = 0;
@@ -570,14 +589,14 @@ static void leave_session_internal(void) {
         close_sock(&g_cli_listen_tcp);
         close_sock(&g_cli_udp_sock);
         if (g_steam_ok && g_host_steam_id != 0) {
-            void* net = S.SteamNetworking();
+            void* net = S.ctx_networking;
             if (net) S.CloseP2PSessionWithUser(net, g_host_steam_id);
         }
     }
 
     if (g_steam_ok) {
-        void* mm = S.SteamMatchmaking();
-        void* fr = S.SteamFriends();
+        void* mm = S.ctx_matchmaking;
+        void* fr = S.ctx_friends;
         if (mm && g_current_lobby != 0) {
             S.LeaveLobby(mm, g_current_lobby);
         }
@@ -640,7 +659,7 @@ static void __attribute__((thiscall)) cb_p2p_req_run(void* self, void* pvParam) 
         allow = 1;
     }
     if (allow) {
-        void* net = S.SteamNetworking();
+        void* net = S.ctx_networking;
         if (net) S.AcceptP2PSessionWithUser(net, rid);
     }
 }
@@ -683,7 +702,7 @@ static SteamCallbackObj g_cb_p2p_fail = { &g_vt_p2p_fail, 0, {0,0,0}, 0 };
  * Poll Helpers (APICallResult & Loopback Socket Pumping)
  * ============================================================================ */
 static int poll_api_call_result(uint64_t hCall, void* out_buf, int primary_sz, int alt_sz, int expected_cb, uint8_t* out_failed) {
-    void* utils = S.SteamUtils();
+    void* utils = S.ctx_utils;
     if (!utils || hCall == 0) return 0;
     uint8_t failed = 0;
     if (!S.IsAPICallCompleted(utils, hCall, &failed)) {
@@ -718,7 +737,7 @@ static void add_browser_lobby_unique(uint64_t lobby_id, int is_friend, uint64_t 
     g_browser_list[g_browser_count].friend_id = friend_id;
     g_browser_count++;
 
-    void* mm = S.SteamMatchmaking();
+    void* mm = S.ctx_matchmaking;
     if (mm) S.RequestLobbyData(mm, lobby_id);
 }
 
@@ -810,7 +829,7 @@ static void queue_or_send_tcp(SOCKET s, int is_connected, uint8_t* out_buf, int*
 }
 
 static void pump_host_bridge(void) {
-    void* net = S.SteamNetworking();
+    void* net = S.ctx_networking;
     if (!net) return;
     DWORD now = GetTickCount();
 
@@ -969,7 +988,7 @@ static void pump_host_bridge(void) {
 }
 
 static void pump_client_bridge(void) {
-    void* net = S.SteamNetworking();
+    void* net = S.ctx_networking;
     if (!net || g_join_state != JOIN_STATE_READY || g_host_steam_id == 0) return;
 
     /* 1. Accept GML's local TCP connection to 127.0.0.1:g_cli_proxy_port */
@@ -1110,21 +1129,36 @@ GM_EXPORT double __cdecl wuppo_steam_init(void) {
     }
 
     if (g_steam_ok) {
-        void* u = S.SteamUser();
+        void* u = S.ctx_user;
         if (u && S.BLoggedOn(u)) return 1.0;
         return 0.0;
     }
 
     HMODULE h = GetModuleHandleA("steam_api.dll");
-    if (!h) return 0.0;
+    if (!h) {
+        snprintf(g_last_error, sizeof(g_last_error), "no_steam_api_dll");
+        return 0.0;
+    }
 
     memset(&S, 0, sizeof(S));
     S.dll = h;
 
     #define BIND_SYM(field, sym_name) do { \
         S.field = (typeof(S.field))(void*)GetProcAddress(h, sym_name); \
-        if (!S.field) return 0.0; \
+        if (!S.field) { \
+            snprintf(g_last_error, sizeof(g_last_error), "missing_sym_%s", sym_name); \
+            return 0.0; \
+        } \
     } while (0)
+
+    BIND_SYM(SteamClient,                  "SteamClient");
+    BIND_SYM(GetHSteamPipe,                "SteamAPI_GetHSteamPipe");
+    BIND_SYM(GetHSteamUser,                "SteamAPI_GetHSteamUser");
+    BIND_SYM(Client_GetISteamUser,         "SteamAPI_ISteamClient_GetISteamUser");
+    BIND_SYM(Client_GetISteamFriends,      "SteamAPI_ISteamClient_GetISteamFriends");
+    BIND_SYM(Client_GetISteamUtils,        "SteamAPI_ISteamClient_GetISteamUtils");
+    BIND_SYM(Client_GetISteamMatchmaking,  "SteamAPI_ISteamClient_GetISteamMatchmaking");
+    BIND_SYM(Client_GetISteamNetworking,   "SteamAPI_ISteamClient_GetISteamNetworking");
 
     BIND_SYM(SteamUser,        "SteamUser");
     BIND_SYM(SteamFriends,     "SteamFriends");
@@ -1176,16 +1210,51 @@ GM_EXPORT double __cdecl wuppo_steam_init(void) {
 
     #undef BIND_SYM
 
-    void* u = S.SteamUser();
-    void* mm = S.SteamMatchmaking();
-    void* net = S.SteamNetworking();
-    void* fr = S.SteamFriends();
-    void* ut = S.SteamUtils();
-    if (!u || !mm || !net || !fr || !ut) return 0.0;
-    if (!S.BLoggedOn(u)) return 0.0;
+    /* Wuppo.exe initializes Steam via SteamAPI_InitSafe(), which leaves the global
+     * SteamUser()/SteamMatchmaking() accessors NULL and requires resolving interfaces
+     * via SteamClient() + SteamAPI_GetHSteamPipe() + SteamAPI_GetHSteamUser() using
+     * the exact interface versions compiled into Wuppo's steam_api.dll. */
+    S.ctx_user        = S.SteamUser();
+    S.ctx_friends     = S.SteamFriends();
+    S.ctx_utils       = S.SteamUtils();
+    S.ctx_matchmaking = S.SteamMatchmaking();
+    S.ctx_networking  = S.SteamNetworking();
+
+    if (!S.ctx_user || !S.ctx_friends || !S.ctx_utils || !S.ctx_matchmaking || !S.ctx_networking) {
+        void* client = S.SteamClient();
+        int32_t hPipe = S.GetHSteamPipe();
+        int32_t hUser = S.GetHSteamUser();
+        if (!client || hPipe == 0 || hUser == 0) {
+            snprintf(g_last_error, sizeof(g_last_error), "safe_ctx_uninit(client=%p,pipe=%d,user=%d)", client, (int)hPipe, (int)hUser);
+            return 0.0;
+        }
+        if (!S.ctx_user)        S.ctx_user        = S.Client_GetISteamUser(client, hUser, hPipe, "SteamUser018");
+        if (!S.ctx_friends)     S.ctx_friends     = S.Client_GetISteamFriends(client, hUser, hPipe, "SteamFriends015");
+        if (!S.ctx_utils)       S.ctx_utils       = S.Client_GetISteamUtils(client, hPipe, "SteamUtils007");
+        if (!S.ctx_matchmaking) S.ctx_matchmaking = S.Client_GetISteamMatchmaking(client, hUser, hPipe, "SteamMatchMaking009");
+        if (!S.ctx_matchmaking) S.ctx_matchmaking = S.Client_GetISteamMatchmaking(client, hUser, hPipe, "SteamMatchmaking009");
+        if (!S.ctx_networking)  S.ctx_networking  = S.Client_GetISteamNetworking(client, hUser, hPipe, "SteamNetworking005");
+    }
+
+    void* u = S.ctx_user;
+    void* mm = S.ctx_matchmaking;
+    void* net = S.ctx_networking;
+    void* fr = S.ctx_friends;
+    void* ut = S.ctx_utils;
+    if (!u || !mm || !net || !fr || !ut) {
+        snprintf(g_last_error, sizeof(g_last_error), "iface_null(u=%p,mm=%p,net=%p,fr=%p,ut=%p)", u, mm, net, fr, ut);
+        return 0.0;
+    }
+    if (!S.BLoggedOn(u)) {
+        snprintf(g_last_error, sizeof(g_last_error), "not_logged_on");
+        return 0.0;
+    }
 
     g_my_steam_id = S.GetSteamID(u);
-    if (g_my_steam_id == 0) return 0.0;
+    if (g_my_steam_id == 0) {
+        snprintf(g_last_error, sizeof(g_last_error), "steam_id_zero");
+        return 0.0;
+    }
 
     S.AllowP2PPacketRelay(net, 1);
 
@@ -1205,16 +1274,21 @@ GM_EXPORT double __cdecl wuppo_steam_init(void) {
         g_callbacks_registered = 1;
     }
 
-    g_init_tried = 1;
     g_steam_ok = 1;
+    snprintf(g_last_error, sizeof(g_last_error), "ok:%llu", (unsigned long long)g_my_steam_id);
     return 1.0;
 }
 
 GM_EXPORT double __cdecl wuppo_steam_is_ready(void) {
     if (!g_steam_ok) {
-        return wuppo_steam_init();
+        DWORD now = GetTickCount();
+        if (g_last_init_attempt_tick == 0 || (now - g_last_init_attempt_tick) >= 500) {
+            g_last_init_attempt_tick = now;
+            return wuppo_steam_init();
+        }
+        return 0.0;
     }
-    void* u = S.SteamUser();
+    void* u = S.ctx_user;
     if (!u || !S.BLoggedOn(u)) return 0.0;
     return 1.0;
 }
@@ -1233,7 +1307,7 @@ GM_EXPORT double __cdecl wuppo_steam_cleanup(void) {
 
 GM_EXPORT const char* __cdecl wuppo_steam_get_persona_name(void) {
     if (wuppo_steam_is_ready() < 0.5) return "";
-    void* fr = S.SteamFriends();
+    void* fr = S.ctx_friends;
     if (!fr) return "";
     const char* nm = S.GetPersonaName(fr);
     return nm ? nm : "";
@@ -1257,7 +1331,7 @@ GM_EXPORT double __cdecl wuppo_steam_host_start(double host_port, double is_publ
     sanitize_pipe_newline(g_proto_ver, sizeof(g_proto_ver), (proto_ver && *proto_ver) ? proto_ver : "2");
     g_last_error[0] = '\0';
 
-    void* mm = S.SteamMatchmaking();
+    void* mm = S.ctx_matchmaking;
     if (!mm) {
         g_role = ROLE_IDLE;
         return 0.0;
@@ -1286,7 +1360,7 @@ GM_EXPORT double __cdecl wuppo_steam_host_update_meta(double online_count, doubl
     if (new_pub != g_lobby_public) {
         g_lobby_public = new_pub;
         if (g_current_lobby != 0) {
-            void* mm = S.SteamMatchmaking();
+            void* mm = S.ctx_matchmaking;
             if (mm) {
                 S.SetLobbyType(mm, g_current_lobby, g_lobby_public ? k_ELobbyTypePublic : k_ELobbyTypeFriendsOnly);
             }
@@ -1307,7 +1381,7 @@ GM_EXPORT const char* __cdecl wuppo_steam_get_lobby_id_str(void) {
 GM_EXPORT const char* __cdecl wuppo_steam_get_join_link(void) {
     if (!g_steam_ok || g_current_lobby == 0) return "";
     uint64_t owner = g_my_steam_id;
-    void* mm = S.SteamMatchmaking();
+    void* mm = S.ctx_matchmaking;
     if (mm) {
         uint64_t lo = S.GetLobbyOwner(mm, g_current_lobby);
         if (lo != 0) owner = lo;
@@ -1321,8 +1395,8 @@ GM_EXPORT const char* __cdecl wuppo_steam_get_join_link(void) {
 
 GM_EXPORT double __cdecl wuppo_steam_open_invite_dialog(void) {
     if (wuppo_steam_is_ready() < 0.5 || g_current_lobby == 0) return 0.0;
-    void* ut = S.SteamUtils();
-    void* fr = S.SteamFriends();
+    void* ut = S.ctx_utils;
+    void* fr = S.ctx_friends;
     if (!ut || !fr) return 0.0;
     if (!S.IsOverlayEnabled(ut)) {
         return 2.0; /* Overlay disabled in Steam settings -> caller copies join link & shows toast */
@@ -1340,7 +1414,7 @@ GM_EXPORT const char* __cdecl wuppo_steam_pop_invite(void) {
 
     char friend_name[96] = "";
     if (fr_id != 0) {
-        void* fr = S.SteamFriends();
+        void* fr = S.ctx_friends;
         if (fr) {
             const char* raw = S.GetFriendPersonaName(fr, fr_id);
             sanitize_pipe_newline(friend_name, sizeof(friend_name), raw);
@@ -1370,7 +1444,7 @@ GM_EXPORT double __cdecl wuppo_steam_join_start(const char* lobby_id_or_url) {
         return 0.0;
     }
 
-    void* mm = S.SteamMatchmaking();
+    void* mm = S.ctx_matchmaking;
     if (!mm) {
         leave_session_internal();
         snprintf(g_last_error, sizeof(g_last_error), "no_matchmaking");
@@ -1407,8 +1481,8 @@ GM_EXPORT const char* __cdecl wuppo_steam_get_last_error(void) {
 
 GM_EXPORT double __cdecl wuppo_steam_search_lobbies(const char* proto_ver) {
     if (wuppo_steam_is_ready() < 0.5) return 0.0;
-    void* mm = S.SteamMatchmaking();
-    void* fr = S.SteamFriends();
+    void* mm = S.ctx_matchmaking;
+    void* fr = S.ctx_friends;
     if (!mm) return 0.0;
 
     g_browser_count = 0;
@@ -1440,8 +1514,8 @@ GM_EXPORT double __cdecl wuppo_steam_search_lobbies(const char* proto_ver) {
 
 GM_EXPORT const char* __cdecl wuppo_steam_get_lobbies_str(void) {
     if (wuppo_steam_is_ready() < 0.5) return "failed";
-    void* mm = S.SteamMatchmaking();
-    void* fr = S.SteamFriends();
+    void* mm = S.ctx_matchmaking;
+    void* fr = S.ctx_friends;
     if (!mm) return "failed";
 
     const char* hdr = "idle";
@@ -1515,12 +1589,11 @@ GM_EXPORT double __cdecl wuppo_steam_leave(void) {
 
 GM_EXPORT double __cdecl wuppo_steam_poll(void) {
     if (!g_steam_ok) {
-        if (!g_init_tried) wuppo_steam_init();
-        if (!g_steam_ok) return 0.0;
+        if (wuppo_steam_is_ready() < 0.5) return 0.0;
     }
 
-    void* mm = S.SteamMatchmaking();
-    void* fr = S.SteamFriends();
+    void* mm = S.ctx_matchmaking;
+    void* fr = S.ctx_friends;
 
     /* 1. Poll pending CreateLobby call result (k_iCallback = 513) */
     if (g_call_create_lobby != 0) {
