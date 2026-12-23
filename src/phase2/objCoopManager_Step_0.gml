@@ -217,7 +217,7 @@ if (global.coop_mode != 0)
                 buffer_write(tx_buf, buffer_u16, 22352);
                 buffer_write(tx_buf, buffer_u8, 5);
                 buffer_write(tx_buf, buffer_u32, current_time);
-                network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
+                scrCoopSendTxBufToRoomPeers(-1, false);
             }
         }
         else if (global.coop_mode == 1)
@@ -252,14 +252,7 @@ if (global.coop_mode != 0)
             buffer_write(tx_buf, buffer_u16, 22352);
             buffer_write(tx_buf, buffer_u8, 5);
             buffer_write(tx_buf, buffer_u32, current_time);
-            var sz = buffer_tell(tx_buf);
-            for (var i = 2; i <= 4; i += 1)
-            {
-                if (slot_active[i] && slot_tcp_sock[i] >= 0)
-                {
-                    network_send_packet(slot_tcp_sock[i], tx_buf, sz);
-                }
-            }
+            scrCoopSendTxBufToRoomPeers(-1, false);
             scrCoopBroadcastRoster();
             if (_evicted_same_rm && _my_cur_rm_hb >= 0 && scrCoopAmIRoomAuthority(_my_cur_rm_hb))
             {

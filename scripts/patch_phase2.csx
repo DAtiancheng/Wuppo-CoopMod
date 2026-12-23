@@ -509,6 +509,11 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "instance_destroy();\n        global.totenemiesKilled += 1;",
         "instance_destroy();\n        global.totenemiesKilled += 1;\n        if (object_index == parFnak || object_is_ancestor(object_index, parFnak)) { scrCoopOnParFnakDied(); }"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyDie",
+        "INTRO = 2;\n            alarmSet(11, 10);",
+        "INTRO = 2;\n            coop_spier_postfight = 1;\n            alarmSet(11, 10);\n            if ((!variable_global_exists(\"coop_handling_remote_bosskill\") || !global.coop_handling_remote_bosskill) && variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n            {\n                scrCoopSendBossHpSyncNow(id);\n            }"
+    );
 
     // Gumgumgun & Shockgun projectiles (objBoboGumball & child objBoboShockball)
     group.QueuePrepend(
@@ -785,6 +790,20 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         "if (instance_number(objVerminCreator))",
         "if (instance_number(objVerminCreator) && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || (variable_global_exists(\"coop_handling_remote_bosskill\") && global.coop_handling_remote_bosskill) || scrCoopAmIBossAuthority(scrCoopGetActualRoom())))"
     );
+    group.QueueAppend(
+        "gml_Object_objVerminCreator_Destroy_0",
+        "\nif (instance_exists(objTubias)) { with (objTubias) { boss9 = 1; } }\nif (instance_exists(objVerminDoor)) { with (objVerminDoor) { M = -1; } }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTubias_Alarm_5",
+        "if (point_distance(x, y, objBobo.x, objBobo.y) < 250)",
+        "if (point_distance(x, y, objBobo.x, objBobo.y) < ((variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? 720 : 250))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTubias_Alarm_5",
+        "if (objBobo.PARALYZED)",
+        "if (instance_exists(objBobo) && objBobo.PARALYZED)"
+    );
 
     // Sync Fnakker thrown rocks (objFnakRock & child objFnakiantRock) from Room Authority
     group.QueuePrepend(
@@ -849,13 +868,18 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
         group.QueuePrepend(bossStep, "if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
     }
     group.QueuePrepend("gml_Object_objHarft_Step_0", "if (!scrCoopIsBossPuppet()) { scrCoopScaleHarftHpTick(); }\nif (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
-    group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopTickSpierBlionePostFight()) { exit; } if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
     group.QueuePrepend("gml_Object_objTLWF_Step_0", "if (scrCoopIsBossPuppet() && ANGRY) { scrCoopPuppetStepBoss(); exit; }\nif (ANGRY) { scrCoopOnBossAuthorityStep(); }\n");
     group.QueueAppend("gml_Object_objHarft_Create_0", "\nscrCoopScaleHarftHpTick();\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDreamBoboGumball_Step_0",
         "hp -= 1;\n                        if (CheckAlarm(10) < 120)\n                        {\n                            alarmSet(10, alarm[10] + 10);\n                        }\n                        if (hp <= 0)",
         "hp -= 1;\n                        if (!variable_instance_exists(id, \"Hp\")) { Hp[2] = max(1, hp + 1); }\n                        Hp[1] = max(0, hp);\n                        scrCoopOnLocalEnemyDamaged(id, -1, 1, other.x, other.y);\n                        if (CheckAlarm(10) < 120)\n                        {\n                            alarmSet(10, alarm[10] + 10);\n                        }\n                        if (hp <= 0 && !scrCoopIsBossPuppet())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDreamBoboGumball_Step_0",
+        "ATTACK = 99;\n                            x = centerx;\n                            y = centery;\n                            M = 0;",
+        "ATTACK = 99;\n                            x = centerx;\n                            y = centery;\n                            M = 0;\n                            with (objHarft) { scrCoopSendBossSnapshotNow(1, 1); }"
     );
 
     // Boss Arena Boundary Lockdown & Vertical Fall Rescue
@@ -1142,6 +1166,20 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if ((instance_exists(TARGET) ? TARGET.y : objBobo.y) <= 261)"
     );
     group.QueuePrepend("gml_Object_objChefnaquer_Alarm_4", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend(
+        "gml_Object_objChefnaquer_Destroy_0",
+        "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n{\n    if (instance_exists(objChefnaquerRock)) { with (objChefnaquerRock) { instance_destroy(); } }\n    exit;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquer_Destroy_0",
+        "if (objBobo.y <= 261)",
+        "if (instance_exists(objBobo) && objBobo.y <= 261)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "if (BOSS_FASE < 100 && !obj_exists(667))\n{\n    if (!objBobo.free && objBobo.y < 272)\n    {\n        alarmSet(2, 80);\n        BOSS_FASE = 100;\n    }\n}",
+        "if (BOSS_FASE < 100 && !obj_exists(667))\n{\n    var _chef_post_ok = (instance_exists(objBobo) && !objBobo.free && objBobo.y < 272);\n    if (!_chef_post_ok && variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n    {\n        if (!variable_instance_exists(id, \"coop_post_chef_ticks\"))\n        {\n            coop_post_chef_ticks = 0;\n        }\n        coop_post_chef_ticks += global.DELTA;\n        if (coop_post_chef_ticks >= 180)\n        {\n            _chef_post_ok = 1;\n        }\n    }\n    if (_chef_post_ok)\n    {\n        alarmSet(2, 80);\n        BOSS_FASE = 100;\n    }\n}"
+    );
 
     // --- SpierBlione & rm_18_9 Door ---
     group.QueueTrimmedLinesFindReplace(

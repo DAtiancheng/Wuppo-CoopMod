@@ -1261,18 +1261,102 @@ function scrCoopBroadcastRoster()
             }
         }
         var sz = buffer_tell(tx_buf);
-        for (var i = 2; i <= 4; i += 1)
-        {
-            if (slot_active[i] && slot_tcp_sock[i] >= 0)
-            {
-                network_send_packet(slot_tcp_sock[i], tx_buf, sz);
-            }
-        }
+        scrCoopSendTxBufToRoomPeers(-1, false);
         if (variable_global_exists("coop_steam_transport") && global.coop_steam_transport)
         {
             wuppo_steam_host_update_meta(scrCoopOnlineCount(), global.coop_steam_public ? 1 : 0, global.coop_nickname);
         }
     }
+}
+
+function scrCoopSendTxBufToRoomPeers(arg0, arg1)
+{
+    var rm_id = arg0;
+    var boss_phase_only = arg1;
+    if (!instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    with (objCoopManager)
+    {
+        var sz = buffer_tell(tx_buf);
+        if (sz <= 0)
+        {
+            return 0;
+        }
+        if (global.coop_mode == 1)
+        {
+            for (var c = 2; c <= 4; c += 1)
+            {
+                if (slot_active[c] && slot_tcp_sock[c] >= 0 && (rm_id < 0 || slot_room[c] == rm_id))
+                {
+                    if (!boss_phase_only || slot_in_boss[c] || slot_boss_ready[c])
+                    {
+                        network_send_packet(slot_tcp_sock[c], tx_buf, sz);
+                    }
+                }
+            }
+        }
+        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
+        {
+            network_send_packet(tcp_client, tx_buf, sz);
+        }
+    }
+    return 1;
+}
+
+function scrCoopCollectRoomLivingPlayers(arg0, arg1, arg2)
+{
+    var include_local = arg0;
+    var boss_phase_only = arg1;
+    var check_bram_ko = arg2;
+    var list;
+    var cnt = 0;
+    list[0] = 0;
+
+    if (include_local && instance_exists(objBobo))
+    {
+        var b_inst = instance_find(objBobo, 0);
+        var local_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed));
+        if (!local_dead && check_bram_ko && instance_exists(objDSboboCantDie) && objDSboboCantDie.DEAD)
+        {
+            local_dead = true;
+        }
+        if (!local_dead)
+        {
+            cnt += 1;
+            list[cnt] = b_inst;
+        }
+    }
+
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(objCoopManager) && instance_exists(obj_remote_wum))
+    {
+        var my_rm = scrCoopGetActualRoom();
+        if (my_rm >= 0)
+        {
+            var rn = instance_number(obj_remote_wum);
+            for (var ri = 0; ri < rn; ri += 1)
+            {
+                var r_inst = instance_find(obj_remote_wum, ri);
+                var bram_ko = (check_bram_ko && (instance_exists(objBramFight) || instance_exists(objDSboboCantDie)) && abs(r_inst.move - 5) <= 0.05);
+                if (r_inst.remote_active && r_inst.remote_room == my_rm && r_inst.DEAD == 0 && !bram_ko && (!variable_instance_exists(r_inst, "remote_hidden") || !r_inst.remote_hidden))
+                {
+                    var rpid = r_inst.remote_pid;
+                    if (rpid >= 1 && rpid <= 4 && !objCoopManager.slot_dead[rpid])
+                    {
+                        if (!boss_phase_only || objCoopManager.slot_in_boss[rpid] || objCoopManager.slot_boss_ready[rpid])
+                        {
+                            cnt += 1;
+                            list[cnt] = r_inst;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    list[0] = cnt;
+    return list;
 }
 
 function scrCoopStartHost()

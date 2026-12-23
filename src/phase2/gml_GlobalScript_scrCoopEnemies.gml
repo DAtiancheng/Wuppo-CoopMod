@@ -14,48 +14,22 @@ function scrCoopPickBlioneTarget()
     var best_reach_d = 999999;
     var best_any = noone;
     var best_any_d = 999999;
-    var my_rm = scrCoopGetActualRoom();
+    var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
+    var pcnt = plist[0];
 
-    if (instance_exists(objBobo))
+    for (var _pi = 1; _pi <= pcnt; _pi += 1)
     {
-        var b_inst = instance_find(objBobo, 0);
-        var local_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed));
-        if (!local_dead)
+        var p_inst = plist[_pi];
+        var dp = point_distance(x, y, p_inst.x, p_inst.y);
+        if (dp < best_any_d)
         {
-            var db = point_distance(x, y, b_inst.x, b_inst.y);
-            best_any = b_inst;
-            best_any_d = db;
-            if (abs(b_inst.y - y) <= 110)
-            {
-                best_reach = b_inst;
-                best_reach_d = db;
-            }
+            best_any_d = dp;
+            best_any = p_inst;
         }
-    }
-
-    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && my_rm >= 0 && instance_exists(objCoopManager) && instance_exists(obj_remote_wum))
-    {
-        var _sx = x;
-        var _sy = y;
-        with (obj_remote_wum)
+        if (abs(p_inst.y - y) <= 110 && dp < best_reach_d)
         {
-            if (remote_active && remote_room == my_rm && DEAD == 0 && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
-            {
-                if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
-                {
-                    var dr = point_distance(_sx, _sy, x, y);
-                    if (dr < best_any_d)
-                    {
-                        best_any_d = dr;
-                        best_any = id;
-                    }
-                    if (abs(y - _sy) <= 110 && dr < best_reach_d)
-                    {
-                        best_reach_d = dr;
-                        best_reach = id;
-                    }
-                }
-            }
+            best_reach_d = dp;
+            best_reach = p_inst;
         }
     }
 
@@ -633,21 +607,7 @@ function scrCoopSendEnemySnapshotFullTcpNow()
         {
             scrCoopWriteEnemyRecord(tx_buf, list_inst[m], list_kind[m]);
         }
-        var sz = buffer_tell(tx_buf);
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_room[c] == my_rm && slot_tcp_sock[c] >= 0)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(my_rm, false);
     }
     return 1;
 }
@@ -1369,22 +1329,7 @@ function scrCoopSendEnemyProj(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
         buffer_write(tx_buf, buffer_f32, grav);
         buffer_write(tx_buf, buffer_u16, spr);
         buffer_write(tx_buf, buffer_f32, ang_plus);
-        var sz = buffer_tell(tx_buf);
-
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(my_rm, false);
     }
     return 1;
 }

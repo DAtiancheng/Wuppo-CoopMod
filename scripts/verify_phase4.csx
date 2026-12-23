@@ -201,7 +201,11 @@ string[] checkCodes = {
     "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
     "gml_Object_objBankkrentDefinitiveController_Step_0",
     "gml_Object_objBramFight_Step_2",
-    "gml_Object_objBramFight_Destroy_0"
+    "gml_Object_objBramFight_Destroy_0",
+    "gml_Object_objVerminCreator_Destroy_0",
+    "gml_Object_objTubias_Alarm_5",
+    "gml_Object_objChefnaquer_Destroy_0",
+    "gml_Object_objChefnaquerController_Step_0"
 };
 
 string verifyDir = @"c:\Antigravity\Wuppo-CoopMod\decompiled\verified_phase4";
@@ -435,5 +439,26 @@ if (!gmlCoopBossReg.Contains("coop_dying_ticks") || !gmlCoopBossSync.Contains("s
 if (gmlEnemyGetHit.Contains("error#392") || !gmlEnemyGetHit.Contains("_py493") || !gmlMiniBbCreate.Contains("instance_exists"))
     throw new Exception("Regression: Point 5 (scrEnemyGetHit null-instance guard / error#392 suppression / MiniBlendbjick guard) missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability & visual sync OK!");
+// Post-Boss Dialogue/Death Finalization (5 Bosses) + DRY Helpers verification
+string gmlEnemyDie = DecompileSingle("gml_GlobalScript_scrEnemyDie");
+string gmlSpierStep = DecompileSingle("gml_Object_objSpierBlione_Step_0");
+string gmlVerminDestroy = DecompileSingle("gml_Object_objVerminCreator_Destroy_0");
+string gmlTubiasAlarm5 = DecompileSingle("gml_Object_objTubias_Alarm_5");
+string gmlChefDestroy = DecompileSingle("gml_Object_objChefnaquer_Destroy_0");
+string gmlChefCtrlStep = DecompileSingle("gml_Object_objChefnaquerController_Step_0");
+
+if (!gmlCoopCore.Contains("scrCoopSendTxBufToRoomPeers") || !gmlCoopCore.Contains("scrCoopCollectRoomLivingPlayers") || !gmlCoopAdapters.Contains("scrCoopCollectRoomLivingPlayers") || !gmlCoopEnemies.Contains("scrCoopCollectRoomLivingPlayers") || !gmlCoopCombat.Contains("scrCoopSendTxBufToRoomPeers") || !gmlCoopBossSync.Contains("scrCoopSendTxBufToRoomPeers"))
+    throw new Exception("Regression: DRY helpers scrCoopSendTxBufToRoomPeers / scrCoopCollectRoomLivingPlayers missing or not wired!");
+if (!gmlCoopAdapters.Contains("scrCoopTriggerRemoteSpierBlioneMercy") || !gmlCoopAdapters.Contains("scrCoopTickSpierBlionePostFight") || !gmlSpierStep.Contains("scrCoopTickSpierBlionePostFight") || !gmlEnemyDie.Contains("coop_spier_postfight") || !gmlCoopBossSync.Contains("coop_destroy_after_talk"))
+    throw new Exception("Regression: SpierBlione post-fight mercy dialogue / destroy-after-talk door guard missing!");
+if (!gmlCoopBossSync.Contains("scrForceBoboFnakHat") || !gmlCoopBossSync.Contains("coop_remote_vrienden_done"))
+    throw new Exception("Regression: FnakkerVriendenCreator pkt=39 dialogue protection / scrForceBoboFnakHat missing!");
+if (!gmlDreamGumStep.Contains("scrCoopSendBossSnapshotNow") || !gmlCoopBossSync.Contains("ATTACK != 99") || !gmlCoopBossSync.Contains("with (objHarft)"))
+    throw new Exception("Regression: Harft ATTACK=99 immediate reliable snapshot or pkt=39 objDreamReward fallback missing!");
+if (!gmlVerminDestroy.Contains("boss9 = 1") || !gmlTubiasAlarm5.Contains("720") || !gmlCoopBossSync.Contains("boss9 = 1"))
+    throw new Exception("Regression: VerminCreator / Tubias boss9=1 sync or 720px DONE1 distance relaxation missing!");
+if (!gmlChefDestroy.Contains("instance_exists(objBobo)") || !gmlChefCtrlStep.Contains("coop_post_chef_ticks") || !gmlCoopBossSync.Contains("TALK_AFTER") || !gmlCoopCombat.Contains("_prev_rbk_p22"))
+    throw new Exception("Regression: Chefnaquer Destroy/Controller post-cutscene fallback or pkt=22/33 remote_bosskill / KingCone TALK_AFTER guard missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

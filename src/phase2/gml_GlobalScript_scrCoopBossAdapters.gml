@@ -1,25 +1,7 @@
 function scrCoopHasStandingBramPeer()
 {
-    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !instance_exists(objCoopManager))
-    {
-        return false;
-    }
-    var my_rm = scrCoopGetActualRoom();
-    if (my_rm < 0)
-    {
-        return false;
-    }
-    with (obj_remote_wum)
-    {
-        if (remote_active && remote_room == my_rm && DEAD == 0 && abs(move - 5) > 0.05)
-        {
-            if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
-            {
-                return true;
-            }
-        }
-    }
-    return false;
+    var plist = scrCoopCollectRoomLivingPlayers(false, false, true);
+    return (plist[0] > 0);
 }
 
 function scrCoopGetBossAggroTarget()
@@ -31,39 +13,8 @@ function scrCoopGetBossAggroTarget()
         coop_aggro_frame = -1;
     }
 
-    var my_rm = scrCoopGetActualRoom();
-    var cands;
-    var cnt = 0;
-
-    if (instance_exists(objBobo))
-    {
-        var b_inst = instance_find(objBobo, 0);
-        var local_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objDSboboCantDie) && objDSboboCantDie.DEAD));
-        if (!local_dead)
-        {
-            cands[cnt] = b_inst;
-            cnt += 1;
-        }
-    }
-
-    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && my_rm >= 0 && instance_exists(objCoopManager))
-    {
-        with (obj_remote_wum)
-        {
-            var _bram_ko = (instance_exists(objBramFight) && abs(move - 5) < 0.05);
-            if (remote_active && remote_room == my_rm && DEAD == 0 && !_bram_ko && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
-            {
-                if (remote_pid >= 1 && remote_pid <= 4 && !objCoopManager.slot_dead[remote_pid])
-                {
-                    if (objCoopManager.slot_in_boss[remote_pid] || objCoopManager.slot_boss_ready[remote_pid])
-                    {
-                        cands[cnt] = id;
-                        cnt += 1;
-                    }
-                }
-            }
-        }
-    }
+    var plist = scrCoopCollectRoomLivingPlayers(true, true, true);
+    var cnt = plist[0];
 
     if (cnt <= 0)
     {
@@ -75,16 +26,16 @@ function scrCoopGetBossAggroTarget()
     }
     if (cnt == 1)
     {
-        coop_aggro_inst = cands[0];
-        return cands[0];
+        coop_aggro_inst = plist[1];
+        return plist[1];
     }
 
     var cur_valid = false;
     if (coop_aggro_inst != noone && coop_aggro_inst > 0 && instance_exists(coop_aggro_inst))
     {
-        for (var i = 0; i < cnt; i += 1)
+        for (var i = 1; i <= cnt; i += 1)
         {
-            if (cands[i] == coop_aggro_inst)
+            if (plist[i] == coop_aggro_inst)
             {
                 cur_valid = true;
                 break;
@@ -107,14 +58,14 @@ function scrCoopGetBossAggroTarget()
         var cur_d = point_distance(x, y, coop_aggro_inst.x, coop_aggro_inst.y);
         if (coop_aggro_timer < 90 && cur_d > 96)
         {
-            for (var i = 0; i < cnt; i += 1)
+            for (var i = 1; i <= cnt; i += 1)
             {
-                if (cands[i] != coop_aggro_inst)
+                if (plist[i] != coop_aggro_inst)
                 {
-                    var od = point_distance(x, y, cands[i].x, cands[i].y);
+                    var od = point_distance(x, y, plist[i].x, plist[i].y);
                     if (od < (cur_d * 0.55))
                     {
-                        coop_aggro_inst = cands[i];
+                        coop_aggro_inst = plist[i];
                         coop_aggro_timer = irandom_range(135, 210);
                         return coop_aggro_inst;
                     }
@@ -125,15 +76,15 @@ function scrCoopGetBossAggroTarget()
     }
 
     var prev_inst = coop_aggro_inst;
-    var chosen = cands[0];
+    var chosen = plist[1];
     if (irandom(99) < 65)
     {
         var best_d = 999999;
         var found_other = false;
-        for (var i = 0; i < cnt; i += 1)
+        for (var i = 1; i <= cnt; i += 1)
         {
-            var td = point_distance(x, y, cands[i].x, cands[i].y);
-            if (cands[i] == prev_inst && cnt > 1)
+            var td = point_distance(x, y, plist[i].x, plist[i].y);
+            if (plist[i] == prev_inst && cnt > 1)
             {
                 td += 110;
             }
@@ -141,13 +92,13 @@ function scrCoopGetBossAggroTarget()
             {
                 found_other = true;
                 best_d = td;
-                chosen = cands[i];
+                chosen = plist[i];
             }
         }
     }
     else
     {
-        chosen = cands[irandom(cnt - 1)];
+        chosen = plist[1 + irandom(cnt - 1)];
     }
 
     coop_aggro_inst = chosen;
@@ -814,6 +765,111 @@ function scrCoopSpawnFishyBossLoot()
     }
     return 1;
 }
+function scrCoopTriggerRemoteSpierBlioneMercy()
+{
+    if (object_index != objSpierBlione || room != rm_18_9)
+    {
+        return 0;
+    }
+    if (variable_instance_exists(id, "coop_spier_postfight") && coop_spier_postfight)
+    {
+        return 0;
+    }
+    var _not_post = ((!variable_instance_exists(id, "INTRO") || INTRO < 2) || (variable_instance_exists(id, "angry") && angry) || instance_exists(objBossHP));
+    if (!_not_post)
+    {
+        coop_spier_postfight = true;
+        return 0;
+    }
+
+    var _prev_rbk = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
+    global.coop_handling_remote_bosskill = true;
+    Hp[1] = 0;
+    if (instance_exists(objBossHP))
+    {
+        scrBossHPupdate();
+    }
+    if (!is_message())
+    {
+        scrEnemyDie();
+    }
+    else
+    {
+        angry = false;
+        INTRO = 2;
+        alarmSet(11, 15);
+    }
+    coop_spier_postfight = true;
+    angry = false;
+    MOVE = 0;
+    move = 0;
+    wspeed = 0;
+    if (instance_exists(objBlione1))
+    {
+        with (objBlione1)
+        {
+            angry = false;
+            MOVE = 0;
+            move = 0;
+        }
+    }
+    global.coop_handling_remote_bosskill = _prev_rbk;
+    return 1;
+}
+
+function scrCoopTickSpierBlionePostFight()
+{
+    if (object_index != objSpierBlione || room != rm_18_9)
+    {
+        return false;
+    }
+    if (!variable_instance_exists(id, "coop_destroy_after_talk") || !coop_destroy_after_talk)
+    {
+        return false;
+    }
+    angry = false;
+    if (is_message() || CheckAlarm(1) > 0 || CheckAlarm(11) > 0)
+    {
+        return false;
+    }
+    if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+    {
+        objBobo.PARALYZED = false;
+    }
+    if (instance_exists(objSpierBlioneHuis1))
+    {
+        if (!variable_instance_exists(id, "fix_stuckendsceneboss_check") || !fix_stuckendsceneboss_check)
+        {
+            move = 1.2;
+            MOVE = (objSpierBlioneHuis1.x > x) ? 1 : -1;
+            fix_stuckendsceneboss_check = 1;
+            with (objSpierBlioneHuis1)
+            {
+                if (fleeback == 0)
+                {
+                    fleeback = 1;
+                }
+            }
+            return false;
+        }
+        if (fix_stuckendsceneboss_check <= 180)
+        {
+            return false;
+        }
+        with (objSpierBlioneHuis1)
+        {
+            fleeback = 0;
+            M = 0;
+            UD = 0;
+        }
+    }
+    var _prev_rbk = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
+    global.coop_handling_remote_bosskill = true;
+    instance_destroy();
+    global.coop_handling_remote_bosskill = _prev_rbk;
+    return true;
+}
+
 function scrCoopCanOpenFG18_9()
 {
     if (variable_global_exists("bossmode_active") && global.bossmode_active)
@@ -1101,51 +1157,22 @@ function scrCoopPickStoplightTarget()
     var best_close = noone;
     var best_close_d = 56;
 
-    if (instance_exists(objBobo))
+    var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
+    var pcnt = plist[0];
+    for (var _pi = 1; _pi <= pcnt; _pi += 1)
     {
-        var b_inst = instance_find(objBobo, 0);
-        var local_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed));
-        if (!local_dead)
+        var p_inst = plist[_pi];
+        var pd = point_distance(sx, sy, p_inst.x, p_inst.y);
+        var pm = (abs(p_inst.wspeed) > 0.5) || (p_inst.move <= 2 && variable_instance_exists(p_inst, "fhsp") && abs(p_inst.fhsp) >= 1);
+        if (pm && pd < best_mov_d)
         {
-            var bd = point_distance(sx, sy, b_inst.x, b_inst.y);
-            var bm = (abs(b_inst.wspeed) > 0.5) || (b_inst.move <= 2 && variable_instance_exists(b_inst, "fhsp") && abs(b_inst.fhsp) >= 1);
-            if (bm && bd < best_mov_d)
-            {
-                best_mov = b_inst;
-                best_mov_d = bd;
-            }
-            if (bd < best_close_d)
-            {
-                best_close = b_inst;
-                best_close_d = bd;
-            }
+            best_mov = p_inst;
+            best_mov_d = pd;
         }
-    }
-
-    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && my_rm >= 0 && instance_exists(objCoopManager) && instance_exists(obj_remote_wum))
-    {
-        var rn = instance_number(obj_remote_wum);
-        for (var ri = 0; ri < rn; ri += 1)
+        if (pd < best_close_d)
         {
-            var r_inst = instance_find(obj_remote_wum, ri);
-            if (r_inst.remote_active && r_inst.remote_room == my_rm && r_inst.DEAD == 0 && (!variable_instance_exists(r_inst, "remote_hidden") || !r_inst.remote_hidden))
-            {
-                if (r_inst.remote_pid >= 1 && r_inst.remote_pid <= 4 && !objCoopManager.slot_dead[r_inst.remote_pid])
-                {
-                    var rd = point_distance(sx, sy, r_inst.x, r_inst.y);
-                    var rmv = (abs(r_inst.wspeed) > 0.5) || (r_inst.move <= 2 && variable_instance_exists(r_inst, "fhsp") && abs(r_inst.fhsp) >= 1);
-                    if (rmv && rd < best_mov_d)
-                    {
-                        best_mov = r_inst;
-                        best_mov_d = rd;
-                    }
-                    if (rd < best_close_d)
-                    {
-                        best_close = r_inst;
-                        best_close_d = rd;
-                    }
-                }
-            }
+            best_close = p_inst;
+            best_close_d = pd;
         }
     }
 
@@ -1392,34 +1419,15 @@ function scrCoopKnevisSuckinMouthTick(arg0)
     var best_d = 999999;
     var my_rm = scrCoopGetActualRoom();
 
-    if (instance_exists(objBobo))
+    var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
+    var pcnt = plist[0];
+    for (var _pi = 1; _pi <= pcnt; _pi += 1)
     {
-        var b_inst = instance_find(objBobo, 0);
-        var b_dead = (b_inst.DEAD != 0 || !b_inst.visible || (variable_global_exists("coop_downed") && global.coop_downed));
-        if (!b_dead && place_meeting(x, y, b_inst))
+        var p_inst = plist[_pi];
+        if (place_meeting(x, y, p_inst))
         {
             hit_any = true;
-            best_d = min(best_d, point_distance(x, y, b_inst.x, b_inst.y));
-        }
-    }
-
-    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && my_rm >= 0 && instance_exists(objCoopManager) && instance_exists(obj_remote_wum))
-    {
-        var rn = instance_number(obj_remote_wum);
-        for (var ri = 0; ri < rn; ri += 1)
-        {
-            var r_inst = instance_find(obj_remote_wum, ri);
-            if (r_inst.remote_active && r_inst.remote_room == my_rm && r_inst.DEAD == 0 && (!variable_instance_exists(r_inst, "remote_hidden") || !r_inst.remote_hidden))
-            {
-                if (r_inst.remote_pid >= 1 && r_inst.remote_pid <= 4 && !objCoopManager.slot_dead[r_inst.remote_pid])
-                {
-                    if (place_meeting(x, y, r_inst))
-                    {
-                        hit_any = true;
-                        best_d = min(best_d, point_distance(x, y, r_inst.x, r_inst.y));
-                    }
-                }
-            }
+            best_d = min(best_d, point_distance(x, y, p_inst.x, p_inst.y));
         }
     }
 
@@ -1749,33 +1757,24 @@ function scrCoopDrawDarknessSupportLights()
     var _glow_col = make_colour_hsv(_glow_hue, 55, 255);
     var _glow_rot = 0.01 * current_time;
 
-    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(obj_remote_wum))
+    var _rlist = scrCoopCollectRoomLivingPlayers(false, false, false);
+    var _rcnt = _rlist[0];
+    for (var _ri = 1; _ri <= _rcnt; _ri += 1)
     {
-        var _my_rm = scrCoopGetActualRoom();
-        if (_my_rm >= 0)
+        with (_rlist[_ri])
         {
-            with (obj_remote_wum)
+            var _has_food_glow = (raw_col1 != 16777215 && colour_get_saturation(raw_col1) > 25);
+            if (curItem == 13)
             {
-                if (remote_active && remote_room == _my_rm && DEAD == 0 && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
-                {
-                    var _slot_ko = (remote_pid >= 1 && remote_pid <= 4 && instance_exists(objCoopManager) && objCoopManager.slot_dead[remote_pid]);
-                    if (!_slot_ko)
-                    {
-                        var _has_food_glow = (raw_col1 != 16777215 && colour_get_saturation(raw_col1) > 25);
-                        if (curItem == 13)
-                        {
-                            var _hdir = (dir < 0) ? -1 : 1;
-                            var _hang = ang[1] + ang[2] + ang[4];
-                            var _hscale = _has_food_glow ? 1.75 : 1.15;
-                            scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, 0.95);
-                            scrDrawLightExt(sprLight5, 0, x, y, _hscale, _hscale, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.85);
-                        }
-                        else if (_has_food_glow || curItem == 169 || curItem == 105 || curItem == 83 || curItem == 5 || curItem == 27)
-                        {
-                            scrDrawLightExt(sprLight5, 0, x, y, 1.75, 1.75, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.95);
-                        }
-                    }
-                }
+                var _hdir = (dir < 0) ? -1 : 1;
+                var _hang = ang[1] + ang[2] + ang[4];
+                var _hscale = _has_food_glow ? 1.75 : 1.15;
+                scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, 0.95);
+                scrDrawLightExt(sprLight5, 0, x, y, _hscale, _hscale, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.85);
+            }
+            else if (_has_food_glow || curItem == 169 || curItem == 105 || curItem == 83 || curItem == 5 || curItem == 27)
+            {
+                scrDrawLightExt(sprLight5, 0, x, y, 1.75, 1.75, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.95);
             }
         }
     }

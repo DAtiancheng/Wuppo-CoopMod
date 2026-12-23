@@ -274,22 +274,7 @@ function scrCoopSendProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, a
         buffer_write(tx_buf, buffer_u16, spr);
         buffer_write(tx_buf, buffer_f32, scl);
         buffer_write(tx_buf, buffer_u8, flags);
-        var sz = buffer_tell(tx_buf);
-
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(my_rm, false);
     }
     return 1;
 }
@@ -719,25 +704,7 @@ function scrCoopOnLocalEnemyDamaged(arg0, arg1, arg2, arg3, arg4)
         buffer_write(tx_buf, buffer_f32, hx);
         buffer_write(tx_buf, buffer_f32, hy);
         buffer_write(tx_buf, buffer_u32, hcol);
-        var sz = buffer_tell(tx_buf);
-
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
-                {
-                    if (boss_flag == 0 || slot_in_boss[c] || slot_boss_ready[c])
-                    {
-                        network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                    }
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(my_rm, boss_flag != 0);
     }
     return 1;
 }
@@ -1359,21 +1326,7 @@ function scrCoopSendBossHpSyncNow(arg0)
         buffer_write(tx_buf, buffer_u16, b_obj);
         buffer_write(tx_buf, buffer_f32, b_hp1);
         buffer_write(tx_buf, buffer_f32, b_hp2);
-        var sz = buffer_tell(tx_buf);
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(my_rm, false);
     }
     return 1;
 }
@@ -1650,6 +1603,11 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             {
                 scrCoopEnsureBossHPForInstance(id, auth_hp1, auth_hp2, "pkt22_late_join");
             }
+            if (object_index == objSpierBlione && auth_hp1 <= 0)
+            {
+                scrCoopTriggerRemoteSpierBlioneMercy();
+                break;
+            }
             var hp_changed = (object_index == objAllFnakkersAreAMiniBossController || object_index == objVerminCreator) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
             if (hp_changed)
             {
@@ -1679,6 +1637,8 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                 }
                 if (Hp[1] <= 0 && prev_hp1 > 0)
                 {
+                    var _prev_rbk_p22 = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
+                    global.coop_handling_remote_bosskill = true;
                     if (object_index == objBKrock)
                     {
                         var _bkhp_pup = false;
@@ -1693,10 +1653,21 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                     }
                     else if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController && object_index != objSlabFnakkerBoss && object_index != objAllFnakkersAreAMiniBossController && object_index != objVerminCreator)
                     {
+                        var _p22_kcx = x;
+                        var _p22_is_kc = (object_index == objKingCone);
+                        if (_p22_is_kc)
+                        {
+                            TALK_AFTER = true;
+                        }
                         global.coop_applying_remote_dmg = true;
                         scrEnemyDie();
                         global.coop_applying_remote_dmg = false;
+                        if (_p22_is_kc)
+                        {
+                            scrCoopFinalizeKingConeVictory(_p22_kcx);
+                        }
                     }
+                    global.coop_handling_remote_bosskill = _prev_rbk_p22;
                 }
             }
             break;
@@ -1748,22 +1719,7 @@ function scrCoopSendPlayerHurt(arg0, arg1)
         buffer_write(tx_buf, buffer_s16, cur_hp1);
         buffer_write(tx_buf, buffer_s16, max_hp2);
         buffer_write(tx_buf, buffer_u8, hurt_style);
-        var sz = buffer_tell(tx_buf);
-
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == my_rm)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(my_rm, false);
     }
     return 1;
 }

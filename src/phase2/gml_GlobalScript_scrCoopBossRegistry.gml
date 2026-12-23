@@ -158,7 +158,7 @@ function scrCoopBossGetSyncKind(arg0)
                 break;
 
             case objSpierBlione:
-                if (room == rm_18_9 && ((variable_instance_exists(id, "angry") && angry == 1) || instance_exists(objBossHP)) && !scrAmITalking())
+                if (room == rm_18_9 && (!variable_instance_exists(id, "INTRO") || INTRO < 2) && (!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && ((variable_instance_exists(id, "angry") && angry == 1) || instance_exists(objBossHP)) && !scrAmITalking())
                 {
                     bkind = 7;
                 }

@@ -283,22 +283,7 @@ function scrCoopSendPlayerDownedState(arg0)
         buffer_write(tx_buf, buffer_u8, is_down ? 1 : 0);
         buffer_write(tx_buf, buffer_f32, bx);
         buffer_write(tx_buf, buffer_f32, by);
-        var sz = buffer_tell(tx_buf);
-
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(-1, false);
     }
     return 1;
 }
@@ -312,22 +297,7 @@ function scrCoopSendPartyWipe(arg0)
         buffer_write(tx_buf, buffer_u8, 38);
         buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
         buffer_write(tx_buf, buffer_s16, rm_id);
-        var sz = buffer_tell(tx_buf);
-
-        if (global.coop_mode == 1)
-        {
-            for (var c = 2; c <= 4; c += 1)
-            {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == rm_id)
-                {
-                    network_send_packet(slot_tcp_sock[c], tx_buf, sz);
-                }
-            }
-        }
-        else if (global.coop_mode == 2 && client_tcp_connected && tcp_client >= 0)
-        {
-            network_send_packet(tcp_client, tx_buf, sz);
-        }
+        scrCoopSendTxBufToRoomPeers(rm_id, false);
     }
 }
 function scrCoopInterceptBoboDead()
