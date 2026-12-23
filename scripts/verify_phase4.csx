@@ -472,5 +472,11 @@ if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.
 if (!gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || !gmlCoopBossReg.Contains("360") || !gmlCoopBossSync.Contains("_fishy_dying_done") || !gmlCoopBossSync.Contains("move != 2") || !gmlCoopDebug.Contains("sprSuperFishySpew2"))
     throw new Exception("Regression: objFishyboss 360f X-eyes death animation protection / Puppet move!=2 surface guard / F3 spew-to-X-eyes animation missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths + Blafknoft 4-foot cohesion & Fishyboss X-eyes death OK!");
+string gmlDmgStep = DecompileSingle("gml_Object_objDmg_Step_0");
+if (!gmlDmgStep.Contains("_dmg_dt") || !gmlDmgStep.Contains("1.25"))
+    throw new Exception("Regression: gml_Object_objDmg_Step_0 low-FPS DELTA clamp / oversized hurt icon guard missing!");
+if (!gmlCoopBossSync.Contains("slot_room[req_pid] = rm_id") || !gmlCoopBossSync.Contains("use_tcp ? 1 : 0") || !gmlCoopBossSync.Contains("_spawn_fy") || !gmlCoopBossSync.Contains("!allow_spawn"))
+    throw new Exception("Regression: objFishyboss ReqRoomSync slot_room race fix / periodic TCP allow_spawn / water-surface ystart spawn missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths + Blafknoft 4-foot cohesion + Fishyboss late-join spawn/X-eyes + objDmg low-FPS DELTA clamp OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

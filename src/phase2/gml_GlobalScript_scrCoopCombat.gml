@@ -1532,7 +1532,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
         scrCoopLogThrottled("hp_prereq_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objFishyboss)
     {
         scrCoopLogThrottled("hp_cut_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;

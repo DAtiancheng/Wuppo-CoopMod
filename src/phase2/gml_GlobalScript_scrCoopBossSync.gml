@@ -162,6 +162,10 @@ function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
     {
         return 0;
     }
+    if (instance_exists(objCoopManager) && objCoopManager.slot_active[req_pid])
+    {
+        objCoopManager.slot_room[req_pid] = rm_id;
+    }
 
     var r_auth = scrCoopGetRoomAuthorityPid(rm_id);
     var b_auth = scrCoopGetBossAuthorityPid(rm_id);
@@ -553,7 +557,7 @@ function scrCoopSendBossSnapshotNow()
 
         if (force_tcp)
         {
-            scrCoopSendTxBufToRoomPeers(my_rm, true);
+            scrCoopSendTxBufToRoomPeers(my_rm, !allow_spawn);
         }
         else if (global.coop_mode == 1)
         {
@@ -621,7 +625,7 @@ function scrCoopBossSyncTick()
             use_tcp = true;
         }
     }
-    return scrCoopSendBossSnapshotNow(use_tcp);
+    return scrCoopSendBossSnapshotNow(use_tcp, use_tcp ? 1 : 0);
 }
 function scrCoopHandleBossSnapshotPacket(arg0, arg1)
 {
@@ -685,7 +689,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
         return 0;
     }
     var _is_bankkrent_ctrl = (b_obj == objBankkrentDefinitiveController || b_obj == objBankkrentDefinitivePhase1Controller || b_obj == objBankkrentBossController);
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && !_is_bankkrent_ctrl)
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && !_is_bankkrent_ctrl && b_obj != objFishyboss)
     {
         scrCoopLogThrottled("snap_cut_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=33(BossSnapshot) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
@@ -714,12 +718,17 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                     instance_destroy();
                 }
             }
-            if (!instance_exists(objFishyboss) && r_hp1 > 0)
+            var _fishy_already_cleared = (rm_id == rm_15_12 && global.boss[1] == 1 && (!variable_global_exists("bossmode_active") || !global.bossmode_active));
+            if (!instance_exists(objFishyboss) && !_fishy_already_cleared && (r_hp1 > 0 || (r_bp1 == 2 && r_hp1 > -900)))
             {
+                var _spawn_fy = (r_bp4 > 0) ? r_bp4 : ((rm_id == rm_22_12) ? 452 : 400);
                 global.coop_force_spawning_boss = true;
-                var nfish = instance_create(rx, ry, objFishyboss);
+                var nfish = instance_create(rx, _spawn_fy, objFishyboss);
                 if (instance_exists(nfish))
                 {
+                    nfish.ystart = _spawn_fy;
+                    nfish.y = ry;
+                    nfish.depth = -5;
                     nfish.twlkd = ((form_flags & 1) != 0);
                 }
                 global.coop_force_spawning_boss = false;
@@ -3141,6 +3150,10 @@ function scrCoopOnLocalBossTriggered()
     if (b_obj == objFishyboss)
     {
         if (twlkd) { fflags = fflags | 1; }
+        if (variable_instance_exists(id, "ystart") && ystart > 0)
+        {
+            by = ystart;
+        }
     }
     else if (b_obj == objBlafknoft)
     {
@@ -3217,7 +3230,7 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController && b_obj != objBankkrentBossController && b_obj != objBankkrentDefinitivePhase1Controller && b_obj != objBankkrentDefinitiveController && b_obj != objBramFight)
+    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objFishyboss && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController && b_obj != objBankkrentBossController && b_obj != objBankkrentDefinitivePhase1Controller && b_obj != objBankkrentDefinitiveController && b_obj != objBramFight)
     {
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;

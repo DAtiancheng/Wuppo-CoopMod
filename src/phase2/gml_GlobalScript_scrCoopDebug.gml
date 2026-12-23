@@ -659,7 +659,7 @@ function scrCoopExecuteLocalInstantKill()
             }
             alarmSet(0, 150);
         }
-        scrCoopSendBossSnapshotNow(true, 0);
+        scrCoopSendBossSnapshotNow(true, 1);
         return "objFishyboss(沼跃鱼)";
     }
 
