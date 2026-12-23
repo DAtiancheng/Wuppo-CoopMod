@@ -1128,6 +1128,48 @@ function scrCoopTriggerBlafknoftImplodeLoot()
     return 1;
 }
 
+function scrCoopApplyBlafknoftDeathLighting()
+{
+    if (!instance_exists(objLightNshader) || !instance_exists(objBlafknoft))
+    {
+        return 0;
+    }
+    var _dead_ms = 0;
+    var _first_frame = false;
+    with (objBlafknoft)
+    {
+        if (!variable_instance_exists(id, "coop_bk_dead_start_ms") || coop_bk_dead_start_ms <= 0)
+        {
+            coop_bk_dead_start_ms = current_time;
+            _first_frame = true;
+        }
+        _dead_ms = max(0, current_time - coop_bk_dead_start_ms);
+    }
+    var _decay_t = clamp((_dead_ms - 2000) / 1400, 0, 1);
+    var _tr = lerp(0.55, 0.08, _decay_t);
+    var _tg = lerp(0.64, 0.10, _decay_t);
+    var _tb = lerp(0.74, 0.14, _decay_t);
+    with (objLightNshader)
+    {
+        if (_first_frame)
+        {
+            RGB_r = max(RGB_r, 0.36);
+            RGB_g = max(RGB_g, 0.42);
+            RGB_b = max(RGB_b, 0.48);
+        }
+        RGB_r2 = _tr;
+        RGB_g2 = _tg;
+        RGB_b2 = _tb;
+        if (_decay_t > 0 && RGB_r > RGB_r2)
+        {
+            RGB_r += (0.025 * (RGB_r2 - RGB_r));
+            RGB_g += (0.025 * (RGB_g2 - RGB_g));
+            RGB_b += (0.025 * (RGB_b2 - RGB_b));
+        }
+    }
+    return 1;
+}
+
 function scrCoopFinalizeBlafknoftVictory(arg0)
 {
     var trigger_local_bosskill = arg0;
@@ -1622,6 +1664,108 @@ function scrCoopKnevisSuckinMouthTick(arg0)
     else
     {
         objKnevis.OpenMouth = false;
+    }
+    return 1;
+}
+
+function scrCoopCleanupKingConeIntroAndDoor()
+{
+    if (room != rm_13_12)
+    {
+        return 0;
+    }
+    var _cleaned_intro = false;
+    if (instance_exists(objDSKCintro))
+    {
+        _cleaned_intro = true;
+        with (objDSKCintro)
+        {
+            if (variable_instance_exists(id, "PARALYZE") && PARALYZE != -1 && instance_exists(PARALYZE))
+            {
+                with (PARALYZE) { instance_destroy(); }
+            }
+            if (variable_instance_exists(id, "wum") && wum != -1 && instance_exists(wum))
+            {
+                with (wum) { instance_destroy(); }
+            }
+            instance_destroy();
+        }
+    }
+    if (instance_exists(objWum1))
+    {
+        with (objWum1)
+        {
+            if (variable_instance_exists(id, "curItem") && curItem == 61)
+            {
+                if (scrAmITalking() && is_message())
+                {
+                    scrCancelAllDialoguesAndChoices();
+                }
+                instance_destroy();
+                _cleaned_intro = true;
+            }
+        }
+    }
+    if (_cleaned_intro)
+    {
+        if (is_message())
+        {
+            scrCancelAllDialoguesAndChoices();
+        }
+        if (instance_exists(objDSboboMoveToX))
+        {
+            with (objDSboboMoveToX) { instance_destroy(); }
+        }
+        if (instance_exists(objDSparalyzeBoboAlarm))
+        {
+            with (objDSparalyzeBoboAlarm) { instance_destroy(); }
+        }
+        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            objBobo.PARALYZED = 0;
+        }
+    }
+    if (!global.boss[5] && !instance_exists(objKingConeRemains))
+    {
+        if (instance_exists(objNPCmoveRight))
+        {
+            with (objNPCmoveRight) { y = -1000; }
+        }
+        if (instance_exists(objHoteldoor))
+        {
+            var _door_inner_x = 0;
+            with (objHoteldoor)
+            {
+                open = false;
+                if (x < 220)
+                {
+                    var _this_inner = x + 16;
+                    if (variable_instance_exists(id, "mask") && mask != -1 && instance_exists(mask))
+                    {
+                        _this_inner = max(_this_inner, mask.bbox_right);
+                    }
+                    if (_this_inner > _door_inner_x)
+                    {
+                        _door_inner_x = _this_inner;
+                    }
+                }
+            }
+            if (_door_inner_x > 0 && instance_exists(objBobo) && objBobo.DEAD == 0 && (!variable_global_exists("coop_downed") || !global.coop_downed))
+            {
+                with (objBobo)
+                {
+                    if (x < (_door_inner_x + 4))
+                    {
+                        var _safe_kcx = _door_inner_x + 20;
+                        if (!place_meeting(_safe_kcx, y, parSolid))
+                        {
+                            x = _safe_kcx;
+                            xprevious = _safe_kcx;
+                        }
+                    }
+                }
+            }
+        }
     }
     return 1;
 }

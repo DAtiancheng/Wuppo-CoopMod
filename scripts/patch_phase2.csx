@@ -1494,6 +1494,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "scrBKhpDown();",
         "scrBKhpDown();\n    if (instance_exists(objBossHP)) { scrBossHPupdate(); }"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBossHP_Step_0",
+        "if (objBlafknoft.DEAD)\n                {\n                    with (objLightNshader)\n                    {\n                        RGB_r2 = 0.6;\n                        RGB_g2 = 0.7;\n                        RGB_b2 = 0.8;\n                    }\n                }",
+        "if (objBlafknoft.DEAD)\n                {\n                    scrCoopApplyBlafknoftDeathLighting();\n                }"
+    );
     group.QueueAppend(
         "gml_Object_objSpierBlione2_blafknoft_Step_0",
         "\nif (room == rm_9_13 && !instance_exists(objBlafknoft))\n{\n    global.RVAR[4] = 1;\n    MOVE = 0;\n    angry = 0;\n    if (move == 8)\n    {\n        Hp[1] = Hp[2];\n        move = 0;\n    }\n    if (INTRO == 100 && alarm[11] <= 0)\n    {\n        alarmSet(11, 30);\n    }\n}\n"

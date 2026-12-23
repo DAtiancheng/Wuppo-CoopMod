@@ -843,33 +843,7 @@ function scrCoopEnsureBossHPForInstance(arg0, arg1, arg2, arg3)
         }
         if (object_index == objKingCone)
         {
-            if (instance_exists(objDSKCintro))
-            {
-                with (objDSKCintro)
-                {
-                    if (variable_instance_exists(id, "PARALYZE") && PARALYZE != -1 && instance_exists(PARALYZE))
-                    {
-                        with (PARALYZE) { instance_destroy(); }
-                    }
-                    instance_destroy();
-                }
-                if (instance_exists(objDSboboMoveToX))
-                {
-                    with (objDSboboMoveToX) { instance_destroy(); }
-                }
-                if (instance_exists(objDSparalyzeBoboAlarm))
-                {
-                    with (objDSparalyzeBoboAlarm) { instance_destroy(); }
-                }
-                if (instance_exists(objBobo) && !global.coop_downed)
-                {
-                    objBobo.PARALYZED = 0;
-                }
-            }
-            if (instance_exists(objHoteldoor))
-            {
-                with (objHoteldoor) { open = false; }
-            }
+            scrCoopCleanupKingConeIntroAndDoor();
         }
         else if (object_index == objChefnaquer)
         {

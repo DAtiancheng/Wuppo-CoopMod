@@ -114,6 +114,7 @@ string[] checkCodes = {
     "gml_Object_objBlafknoftFoot_Step_0",
     "gml_Object_objBKrock_Collision_parBoboAtk",
     "gml_Object_objBKrock_Collision_objBlioneSlash",
+    "gml_Object_objBossHP_Step_0",
     "gml_Object_objSpierBlione2_blafknoft_Step_0",
     "gml_Object_objMurk_Step_0",
     "gml_Object_objMurk_Alarm_11",
@@ -483,5 +484,9 @@ string gmlSpierAlarm11 = DecompileSingle("gml_Object_objSpierBlione_Alarm_11");
 if (!gmlCoopCombat.Contains("found_act_alive") || !gmlCoopCore.Contains("scrCoopNoteSlotEnteredBoss") || !gmlCoopBossSync.Contains("scrCoopCachePendingBossState") || !gmlCoopAdapters.Contains("scrCoopShouldSkipSpierBlioneFightToMercy") || !gmlDefSpierStep.Contains("_dsb_mode") || !gmlSpierAlarm11.Contains("scrCoopShouldSkipSpierBlioneFightToMercy"))
     throw new Exception("Regression: Two-Tier active-combat BossAuthority / SpierBlione pre-fight dialogue desync catch-up / Definitive controller Puppet guard missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths + Blafknoft 4-foot cohesion + Fishyboss late-join spawn/X-eyes + objDmg low-FPS DELTA clamp + Active-combat BossAuthority & dialogue catch-up OK!");
+string gmlBossHpStep = DecompileSingle("gml_Object_objBossHP_Step_0");
+if (!gmlBossHpStep.Contains("scrCoopApplyBlafknoftDeathLighting") || !gmlCoopAdapters.Contains("coop_bk_dead_start_ms") || !gmlCoopAdapters.Contains("scrCoopCleanupKingConeIntroAndDoor") || !gmlCoopBossReg.Contains("scrCoopCleanupKingConeIntroAndDoor") || !gmlCoopBossSync.Contains("scrCoopCleanupKingConeIntroAndDoor"))
+    throw new Exception("Regression: Blafknoft 3s death flash gentle decay or KingCone late-join chef/door cleanup guard missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths + Blafknoft 4-foot cohesion & 3s death flash decay + Fishyboss late-join spawn/X-eyes + KingCone intro chef/door sync + objDmg low-FPS DELTA clamp + Active-combat BossAuthority & dialogue catch-up OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");
