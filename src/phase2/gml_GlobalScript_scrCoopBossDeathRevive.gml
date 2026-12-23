@@ -74,6 +74,14 @@ function scrCoopSilentClearBossForWipe()
     {
         with (objFishyBossBlop) { instance_destroy(); }
     }
+    if (instance_exists(objBlendbjickDeath))
+    {
+        with (objBlendbjickDeath)
+        {
+            MONEY = 0;
+            instance_destroy();
+        }
+    }
     if (instance_exists(objBlendbjick))
     {
         with (objBlendbjick) { instance_destroy(); }

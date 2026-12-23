@@ -420,6 +420,10 @@ function scrCoopOnBossAuthorityStep()
             {
                 YBACKUP = y;
             }
+            if (!variable_instance_exists(id, "barfspd"))
+            {
+                barfspd = 0;
+            }
 
             if (CheckAlarm(0) <= 0) { alarmSet(0, 8); }
             if (CheckAlarm(10) <= 0) { alarmSet(10, 80); }
@@ -503,10 +507,17 @@ function scrCoopOnBossAuthorityStep()
                     startupPROG = 1;
                 }
             }
-            else if (M == 5)
+            else if (M == 5 || M == 5.1)
             {
                 d_gravity = 0.5;
-                d_vspeed = max(coop_boss_net_vy, 4);
+                if (M == 5)
+                {
+                    d_vspeed = max(coop_boss_net_vy, 4);
+                }
+                else
+                {
+                    angleSpd = max(angleSpd, 6);
+                }
                 for (var _f5 = 1; _f5 <= 4; _f5 += 1)
                 {
                     if (instance_exists(foot[_f5]))
@@ -519,11 +530,6 @@ function scrCoopOnBossAuthorityStep()
                         }
                     }
                 }
-            }
-            else if (M == 5.1)
-            {
-                d_gravity = 0.5;
-                angleSpd = max(angleSpd, 6);
             }
             else
             {

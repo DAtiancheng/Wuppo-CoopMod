@@ -1,4 +1,5 @@
 eid_assigned_room = -99;
+eid_init_count = 0;
 room_next_eid = 1;
 enemy_rr_cursor = 0;
 last_req_sync_room = -99;

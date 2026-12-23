@@ -467,7 +467,24 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrEnemyGetHit",
         "var isBoboBullet = false;",
-        "if (!scrCoopAllowLocalHitOnTarget(arg[0], arg[1]))\n    {\n        exit;\n    }\n    var isBoboBullet = false;"
+        "if (!instance_exists(arg[0]) || (arg[1] != -2 && !instance_exists(arg[1])) || !scrCoopAllowLocalHitOnTarget(arg[0], arg[1]))\n    {\n        exit;\n    }\n    var isBoboBullet = false;"
+    );
+
+    // Guard against destroyed target/attacker instances & suppress vanilla modal error#392 dialog
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGetHit",
+        "else\n    {\n        objIndex = arg[0].object_index;\n    }\n    if (arg[1] == -1)\n    {\n        arg[1] = other.id;\n    }",
+        "else\n    {\n        if (arg[0] <= 0 || !instance_exists(arg[0])) { exit; }\n        objIndex = arg[0].object_index;\n    }\n    if (arg[1] == -1)\n    {\n        arg[1] = other.id;\n    }\n    if (arg[1] != -2 && (arg[1] <= 0 || !instance_exists(arg[1])))\n    {\n        exit;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGetHit",
+        "show_message(\"error#392: object not destroyed.\");",
+        "exit;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGetHit",
+        "scrParticle(arg[0].x, arg[1].y, 0, 4);",
+        "var _py493 = (arg[1] != -2 && instance_exists(arg[1])) ? arg[1].y : arg[0].y;\n                    scrParticle(arg[0].x, _py493, 0, 4);"
     );
 
     group.QueueTrimmedLinesFindReplace(
@@ -630,12 +647,40 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         group.QueuePrepend(fnakAiAlarm, "if (scrCoopIsEnemyPuppet()) { exit; }\n");
     }
 
-    // Combat/Wandering Bliones (objBlione1 when CONVERSATION == "")
+    // Combat/Wandering Bliones (objBlione1 when CONVERSATION == "") + leafcol[0..9] OOB clamp across all Blione variants
     group.QueuePrepend("gml_Object_objBlione1_Step_0", "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlione1_Step_0",
+        "TARGET = instance_nearest(x, y, parPlayer);\n        if ((TARGET.y < (y - 100) || (TARGET.y > (y + 64) && !place_meeting(x, y + 1, objLeafplatform))) && (TARGET.x > (x - 32) && TARGET.x < (x + 32) && MOVE == 0) && TARGET.free == 0)",
+        "TARGET = scrCoopPickBlioneTarget();\n        if (!instance_exists(TARGET)) { MOVE = 0; exit; }\n        var _bl_tfree = variable_instance_exists(TARGET, \"free\") ? TARGET.free : 0;\n        if (!(room == rm_18_9 && scrCoopIsRm18_9CombatActive()) && (TARGET.y < (y - 100) || (TARGET.y > (y + 64) && !place_meeting(x, y + 1, objLeafplatform))) && (TARGET.x > (x - 32) && TARGET.x < (x + 32) && MOVE == 0) && _bl_tfree == 0)"
+    );
     group.QueuePrepend(
         "gml_Object_objBlione1_Alarm_0",
-        "if (scrCoopIsEnemyPuppet()) { alarmSet(0, 10); if (img < 3) { img += 1; } else { img = 0; } HPdisp2 = HPdisp; HPdisp = 10 - round(10 * (Hp[1] / max(1, Hp[2]))); exit; }\n"
+        "if (scrCoopIsEnemyPuppet()) { alarmSet(0, 10); if (img < 3) { img += 1; } else { img = 0; } HPdisp2 = HPdisp; HPdisp = clamp(10 - round(10 * (Hp[1] / max(1, Hp[2]))), 0, 10); exit; }\n"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBlioneHurt",
+        "HPdisp = 10 - round(10 * (Hp[1] / Hp[2]));",
+        "HPdisp = clamp(10 - round(10 * (Hp[1] / max(1, Hp[2]))), 0, 10);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlioneHp1_Step_0",
+        "target.leafcol[10 - target.HPdisp] = 255;",
+        "target.leafcol[clamp(10 - target.HPdisp, 0, 9)] = 255;"
+    );
+    foreach (string blioneDraw in new[] {
+        "gml_Object_objBlione1_Draw_0",
+        "gml_Object_objSpierBlione_Draw_0",
+        "gml_Object_objBlione2_blafknoft_Draw_0",
+        "gml_Object_objSpierBlione2_blafknoft_Draw_0"
+    })
+    {
+        group.QueueTrimmedLinesFindReplace(
+            blioneDraw,
+            "for (var i = 0; i < (10 - HPdisp); i += 1)",
+            "for (var i = 0; i < min(10, 10 - HPdisp); i += 1)"
+        );
+    }
     group.QueuePrepend("gml_Object_objBlione1_Alarm_9", "if (scrCoopIsEnemyPuppet()) { alarmSet(9, 60); exit; }\n");
     group.QueuePrepend("gml_Object_objBlione1_Alarm_2", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
     group.QueuePrepend("gml_Object_objBlione1_Alarm_10", "if (scrCoopIsEnemyPuppet()) { alarmSet(10, 120); exit; }\n");
@@ -863,7 +908,7 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
 void ApplyBossAdapterHooks(CodeImportGroup group)
 {
     // --- Fishyboss (rm_15_12 / rm_22_12) ---
-    group.QueueAppend("gml_Object_objFishyboss_Create_0", "\nscrCoopOnLocalBossTriggered();\n");
+    group.QueueAppend("gml_Object_objFishyboss_Create_0", "\ndepth = -5;\nscrCoopOnLocalBossTriggered();\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objFishyboss_Step_0",
         "ANGLE = point_direction(x, y, objBobo.x, objBobo.y) - 90;",
@@ -895,6 +940,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if (!global.bossmode_active)\n    {\n        gift = instance_create(x, y - 12, objWehaPickup);",
         "if (!global.bossmode_active && variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n    {\n        scrCoopSpawnFishyBossLoot();\n    }\n    else if (!global.bossmode_active)\n    {\n        coop_boss_loot_done = true;\n        gift = instance_create(x, y - 12, objWehaPickup);"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_2",
+        "if (objBobo.x < x)",
+        "if (instance_exists(objBobo) && objBobo.x < x)"
+    );
 
     // --- Blendbjick & MiniBlendbjick (rm_19_12) ---
     group.QueueTrimmedLinesFindReplace(
@@ -922,13 +972,27 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend("gml_Object_objBlendbjick_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlendbjick_Create_0",
+        "objBobo.PARALYZED = true;\nalarmSet(10, 240);",
+        "if (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss)\n{\n    if (instance_exists(objBobo)) { objBobo.PARALYZED = false; }\n}\nelse\n{\n    if (instance_exists(objBobo)) { objBobo.PARALYZED = true; }\n    alarmSet(10, 240);\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjick_Create_0",
         "if (global.Quest[5] == 0 || global.boss[3])",
         "if ((global.Quest[5] == 0 || global.boss[3]) && (!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss))"
     );
     group.QueueTrimmedLinesFindReplace(
-        "gml_Object_objBlendbjick_Create_0",
-        "alarmSet(10, 240);",
-        "if (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss)\n{\n    if (instance_exists(objBobo)) { objBobo.PARALYZED = false; }\n}\nelse\n{\n    alarmSet(10, 240);\n}"
+        "gml_Object_objMiniBlendbjick_Create_0",
+        "if (objBlendbjick.BLIKSEM)",
+        "if (instance_exists(objBlendbjick) && objBlendbjick.BLIKSEM)"
+    );
+    group.QueuePrepend(
+        "gml_Object_objBlendbjickMask_Step_1",
+        "if (!instance_exists(objBlendbjick)) { instance_destroy(); exit; }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlendbjickMask_Step_2",
+        "if (objBobo.visible && object_index == objBobo)",
+        "if (object_index == objBobo && instance_exists(objBobo) && objBobo.visible)"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlendbjickMask_Step_1",
@@ -1082,8 +1146,28 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     // --- SpierBlione & rm_18_9 Door ---
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Step_0",
+        "HPdisp = 10 - round(10 * (Hp[1] / Hp[2]));",
+        "HPdisp = clamp(10 - round(10 * (Hp[1] / max(1, Hp[2]))), 0, 10);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
+        "if (objBobo.curItem == 200)",
+        "if (instance_exists(objBobo) && objBobo.curItem == 200)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
         "TARGET = 121;",
-        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0)\n            {\n                var _sbt = scrCoopBossTgtInst();\n                TARGET = (_sbt != id && instance_exists(_sbt)) ? _sbt : 121;\n            }\n            else\n            {\n                TARGET = 121;\n            }"
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopSameRoomCount() > 0)\n            {\n                var _sbt = scrCoopBossTgtInst();\n                TARGET = (_sbt != id && instance_exists(_sbt)) ? _sbt : (instance_exists(objBobo) ? 121 : -1);\n            }\n            else\n            {\n                TARGET = instance_exists(objBobo) ? 121 : -1;\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
+        "if (TARGET != -1)",
+        "if (TARGET != -1 && instance_exists(TARGET))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
+        "if (((place_meeting(x + (dir * 3), y, parSolid) && !place_meeting(x + (dir * 3), y, parSlope) && !place_meeting(x + wspeed, y - 100, parBlock) && free == 0) || (!place_meeting(x + wspeed + (3 * dir), y + 8, parAnyBlock) && free == 0) || (!place_meeting(x + wspeed + (3 * dir), y + 1, parAnyBlock) && TARGET.y < (y - 32))) && move < 2)",
+        "if (((place_meeting(x + (dir * 3), y, parSolid) && !place_meeting(x + (dir * 3), y, parSlope) && !place_meeting(x + wspeed, y - 100, parBlock) && free == 0) || (!place_meeting(x + wspeed + (3 * dir), y + 8, parAnyBlock) && free == 0) || (!place_meeting(x + wspeed + (3 * dir), y + 1, parAnyBlock) && instance_exists(TARGET) && TARGET.y < (y - 32))) && move < 2)"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_11",
@@ -1199,6 +1283,20 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
 
     // --- Blafknoft (rm_9_13 underground rock giant) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Create_0",
+        "mouthAng2 = 0;",
+        "mouthAng2 = 0;\nbarfspd = 0;"
+    );
+    group.QueueAppend(
+        "gml_Object_objBlafknoftFoot_Create_0",
+        "\nflPdst = 80;\nflPdir = 270;\nAngleOffset = 0;\nYBACKUP = y;\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "if (CheckAlarm(11) > 0)",
+        "if (CheckAlarm(11) > 0 && instance_exists(objBobo))"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlafknoft_Create_0",
         "if (global.boss[4] == 1)",

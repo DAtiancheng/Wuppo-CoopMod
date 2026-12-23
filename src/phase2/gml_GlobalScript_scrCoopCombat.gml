@@ -901,7 +901,7 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     global.coop_applying_remote_dmg = true;
     with (best_inst)
     {
-        if (boss_flag && post_hp2 > Hp[2])
+        if (post_hp2 > Hp[2])
         {
             Hp[2] = post_hp2;
         }

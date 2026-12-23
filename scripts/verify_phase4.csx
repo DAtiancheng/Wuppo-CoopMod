@@ -100,9 +100,12 @@ string[] checkCodes = {
     "gml_Object_objBlendbjick_Step_0",
     "gml_Object_objBlendbjick_Alarm_0",
     "gml_Object_objBlendbjickMask_Step_1",
+    "gml_Object_objBlendbjickMask_Step_2",
+    "gml_Object_objMiniBlendbjick_Create_0",
     "gml_Object_objMiniBlendbjick_Step_0",
     "gml_GlobalScript_scrBKhpDown",
     "gml_Object_objBlafknoft_Create_0",
+    "gml_Object_objBlafknoftFoot_Create_0",
     "gml_Object_objBlafknoft_Step_0",
     "gml_Object_objBlafknoft_Alarm_0",
     "gml_Object_objBlafknoft_Alarm_1",
@@ -164,6 +167,12 @@ string[] checkCodes = {
     "gml_Object_objFnakker1_Alarm_0",
     "gml_Object_objBlione1_Step_0",
     "gml_Object_objBlione1_Alarm_0",
+    "gml_GlobalScript_scrBlioneHurt",
+    "gml_Object_objBlioneHp1_Step_0",
+    "gml_Object_objBlione1_Draw_0",
+    "gml_Object_objSpierBlione_Draw_0",
+    "gml_Object_objBlione2_blafknoft_Draw_0",
+    "gml_Object_objSpierBlione2_blafknoft_Draw_0",
     "gml_Object_objKnijp_Step_0",
     "gml_Object_objKnef_Step_0",
     "gml_Object_objKregp_Step_0",
@@ -403,5 +412,28 @@ if (!gmlCoopAdapters.Contains("scrCoopSnapBlafknoftMode") || !gmlCoopAdapters.Co
 if (!gmlCoopBossSync.Contains("coop_plant_x") || !gmlCoopBossSync.Contains("coop_step_prog") || !gmlCoopBossSync.Contains("scrCoopSnapBlafknoftMode"))
     throw new Exception("Regression: Puppet objBlafknoft 4-foot anchored stepping state machine missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + Blafknoft 4-point lighting & gait sync OK!");
+// Cross-WAN First-4-Bosses 6-point verification checks
+string gmlBlioneHurt = DecompileSingle("gml_GlobalScript_scrBlioneHurt");
+string gmlBlioneHp1Step = DecompileSingle("gml_Object_objBlioneHp1_Step_0");
+string gmlBlione1Draw = DecompileSingle("gml_Object_objBlione1_Draw_0");
+string gmlSpierDraw = DecompileSingle("gml_Object_objSpierBlione_Draw_0");
+string gmlBlione1Step = DecompileSingle("gml_Object_objBlione1_Step_0");
+string gmlBkCreate = DecompileSingle("gml_Object_objBlafknoft_Create_0");
+string gmlBkFootCreate = DecompileSingle("gml_Object_objBlafknoftFoot_Create_0");
+string gmlFishyCreate = DecompileSingle("gml_Object_objFishyboss_Create_0");
+string gmlMiniBbCreate = DecompileSingle("gml_Object_objMiniBlendbjick_Create_0");
+string gmlEnemyGetHit = DecompileSingle("gml_GlobalScript_scrEnemyGetHit");
+
+if (!gmlBlioneHurt.Contains("clamp(") || !gmlBlioneHp1Step.Contains("clamp(10 - target.HPdisp, 0, 9)") || !gmlBlione1Draw.Contains("min(10,") || !gmlSpierDraw.Contains("min(10,") || gmlCoopCombat.Contains("boss_flag && post_hp2 > Hp[2]") || !gmlCoopEnemies.Contains("scrCoopIsRm18_9CombatActive") || !gmlCoopEnemies.Contains("scrCoopPickBlioneTarget") || !gmlCoopEnemies.Contains("eid_init_count") || !gmlBlione1Step.Contains("scrCoopPickBlioneTarget"))
+    throw new Exception("Regression: Point 1 (Blione leafcol[10] OOB clamp, non-Boss post_hp2 sync, or rm_18_9 guard activation/targeting) missing!");
+if (!gmlBkCreate.Contains("barfspd = 0") || !gmlBkFootCreate.Contains("flPdst = 80") || !gmlCoopBossSync.Contains("pathOrient") || !gmlCoopBossSync.Contains("0.04") || (!gmlCoopBossSync.Contains("objBKhurtfoot") && !gmlCoopBossSync.Contains("573")))
+    throw new Exception("Regression: Point 2 (objBlafknoft barfspd/flPdst init or 2P large-stride stomp hurtbox/FX) missing!");
+if (!gmlFishyCreate.Contains("depth = -5") || !gmlCoopBossSync.Contains("depth = -5"))
+    throw new Exception("Regression: Point 3 (objFishyboss depth = -5 underwater visibility) missing!");
+if (!gmlCoopBossReg.Contains("coop_dying_ticks") || !gmlCoopBossSync.Contains("scrCoopTriggerBlendbjickDeath"))
+    throw new Exception("Regression: Point 4 (objBlendbjick death crumble animation preservation & pkt=39 trigger) missing!");
+if (gmlEnemyGetHit.Contains("error#392") || !gmlEnemyGetHit.Contains("_py493") || !gmlMiniBbCreate.Contains("instance_exists"))
+    throw new Exception("Regression: Point 5 (scrEnemyGetHit null-instance guard / error#392 suppression / MiniBlendbjick guard) missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability & visual sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

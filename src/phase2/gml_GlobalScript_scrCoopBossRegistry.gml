@@ -622,6 +622,45 @@ function scrCoopIsBossArenaLocked()
 
 function scrCoopIsRoomBossDeadOrGone()
 {
+    if (instance_exists(objBlendbjickDeath))
+    {
+        var _bbd_chk = instance_find(objBlendbjickDeath, 0);
+        if (instance_exists(_bbd_chk) && (!variable_instance_exists(_bbd_chk, "DONE") || !_bbd_chk.DONE))
+        {
+            if (!variable_instance_exists(_bbd_chk, "coop_death_ticks"))
+            {
+                _bbd_chk.coop_death_ticks = 0;
+            }
+            _bbd_chk.coop_death_ticks += 1;
+            if (_bbd_chk.coop_death_ticks < 420)
+            {
+                return false;
+            }
+        }
+    }
+    if (instance_exists(objBlendbjick))
+    {
+        var _bb_chk = instance_find(objBlendbjick, 0);
+        if (instance_exists(_bb_chk))
+        {
+            if (_bb_chk.DYING || _bb_chk.Hp[1] <= 0)
+            {
+                if (!variable_instance_exists(_bb_chk, "coop_dying_ticks"))
+                {
+                    _bb_chk.coop_dying_ticks = 0;
+                }
+                _bb_chk.coop_dying_ticks += 1;
+                if (_bb_chk.coop_dying_ticks < 300)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                return false;
+            }
+        }
+    }
     if (instance_exists(objBlafknoft))
     {
         var bk_chk = instance_find(objBlafknoft, 0);
@@ -671,12 +710,30 @@ function scrCoopCleanupDefeatedBossRemnants()
     }
     if (instance_exists(objBlendbjick))
     {
+        var _bb_dying = false;
+        var _bb_x = 350;
+        var _bb_y = 200;
         with (objBlendbjick)
         {
             if (DYING || Hp[1] <= 0)
             {
+                _bb_dying = true;
+                _bb_x = x;
+                _bb_y = y;
+            }
+        }
+        if (_bb_dying)
+        {
+            if (!variable_global_exists("coop_silent_boss_cleanup") || !global.coop_silent_boss_cleanup)
+            {
                 global.coop_handling_remote_bosskill = true;
-                instance_destroy();
+                scrCoopTriggerBlendbjickDeath(_bb_x, _bb_y);
+                global.coop_handling_remote_bosskill = false;
+            }
+            else
+            {
+                global.coop_handling_remote_bosskill = true;
+                with (objBlendbjick) { instance_destroy(); }
                 global.coop_handling_remote_bosskill = false;
             }
         }

@@ -48,6 +48,7 @@ enemy_tx_seq = 1;
 enemy_rr_cursor = 0;
 room_next_eid = 1;
 eid_assigned_room = -99;
+eid_init_count = 0;
 host_room_enter_counter = 1;
 
 client_connecting = false;
