@@ -121,29 +121,7 @@ function scrCoopOnBossAuthorityStep()
         coop_was_puppet = false;
         scrCoopLog("[BOSS_TAKEOVER] Local player became Boss Authority for " + scrCoopDescribeObject(object_index) + " at (" + string(round(x)) + "," + string(round(y)) + ")");
 
-        if (object_index == objFishyboss)
-        {
-            if (variable_instance_exists(id, "coop_boss_net_vx") && variable_instance_exists(id, "coop_boss_net_vy"))
-            {
-                d_hspeed = coop_boss_net_vx;
-                vsp = coop_boss_net_vy;
-            }
-            if (move == 3 && abs(d_hspeed) < 0.5)
-            {
-                var _fhsp = (variable_global_exists("difficulty_style") && global.difficulty_style == 1393) ? 6 : 5.5;
-                d_hspeed = (image_yscale == -1) ? -_fhsp : _fhsp;
-            }
-            if (Hp[1] > -900)
-            {
-                if (CheckAlarm(0) <= 0) { alarmSet(0, 25); }
-                if (CheckAlarm(1) <= 0) { alarmSet(1, 10); }
-                if (Hp[1] <= 0 && move == 2 && (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done) && CheckAlarm(2) <= 0)
-                {
-                    alarmSet(2, 24);
-                }
-            }
-        }
-        else if (object_index == objBlendbjick)
+        if (object_index == objBlendbjick)
         {
             if (variable_instance_exists(id, "coop_boss_net_vx") && variable_instance_exists(id, "coop_boss_net_vy"))
             {
@@ -306,21 +284,6 @@ function scrCoopOnBossAuthorityStep()
                 ATKreadyIn = 0;
             }
             if ((eatingBobo || ATK == -1) && CheckAlarm(5) <= 0) { alarmSet(5, 35); }
-        }
-        else if (object_index == objTLWF)
-        {
-            if (ANGRY)
-            {
-                if (move == 2 && CheckAlarm(3) <= 0) { alarmSet(3, 90); }
-                if (move == 5 && !instance_exists(objTLWFfist))
-                {
-                    move = 0;
-                    ani = 0;
-                    fallspd = 0;
-                    yplus = 0;
-                }
-                if (CheckAlarm(1) <= 0) { alarmSet(1, 25); }
-            }
         }
         else if (object_index == objChefnaquer)
         {
@@ -751,7 +714,9 @@ function scrCoopSnapBlafknoftFeetCohesive(arg0)
 }
 function scrCoopAnyLivingTargetInst()
 {
-    var ab = scrCoopFindActiveSyncBoss();
+    var _kb_trm = scrCoopGetActualRoom();
+    var _kb_tkind = scrCoopBossKernelFindActiveV2Kind(_kb_trm);
+    var ab = (_kb_tkind > 0) ? scrCoopBossKernelFindKindInstance(_kb_tkind) : scrCoopFindActiveSyncBoss();
     if (ab != noone && instance_exists(ab))
     {
         var bt = noone;
@@ -863,68 +828,6 @@ function scrCoopIsUniqueSingleWeapon(arg0)
         default:
             return false;
     }
-}
-function scrCoopSpawnFishyBossLoot()
-{
-    if (variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done)
-    {
-        return 0;
-    }
-    coop_boss_loot_done = true;
-
-    // 仅对掉落物生成的 X 坐标限制在中央小岛安全区（远离左右 <50 / >room_width-50 的乌鸦边缘对话触发区，并防止落入两侧无底深水）
-    var safe_min_x = 308;
-    var safe_max_x = 404;
-    if (room_width > 0 && room_width < 600)
-    {
-        safe_min_x = max(96, round(room_width * 0.38));
-        safe_max_x = min(room_width - 96, round(room_width * 0.62));
-    }
-    var spawn_x = clamp(x, safe_min_x, safe_max_x);
-    var mid_x = (safe_min_x + safe_max_x) * 0.5;
-    var spawn_y = y - 28;
-    if (room == rm_15_12)
-    {
-        spawn_y = min(y - 12, 336);
-    }
-    else if (room == rm_22_12)
-    {
-        spawn_y = min(y - 12, 392);
-    }
-
-    // 房间级单水桶限制 + 玩家单次获得幂等保护：场上已有水桶或本地背包已拥有水桶时，不再重复生成
-    var bucket_exists = false;
-    if (instance_exists(objWehaPickup))
-    {
-        with (objWehaPickup)
-        {
-            if (WEAPON == 2)
-            {
-                bucket_exists = true;
-            }
-        }
-    }
-    var already_owned = (scrCheckWehaID(2) >= 0);
-
-    if (!bucket_exists && !already_owned)
-    {
-        gift = instance_create(spawn_x, spawn_y, objWehaPickup);
-        gift.WEAPON = 2;
-        gift.hsp = (spawn_x > mid_x) ? -1.2 : 1.2;
-        gift.vsp = -5.5;
-        if (!instance_exists(objDSmakeSureBoboGrabsItem))
-        {
-            instance_create(spawn_x, spawn_y, objDSmakeSureBoboGrabsItem);
-        }
-    }
-
-    if (!instance_exists(objHpFull))
-    {
-        gift2 = instance_create(spawn_x, spawn_y, objHpFull);
-        gift2.hsp = (spawn_x > mid_x) ? -1.8 : 1.8;
-        gift2.vsp = -6.5;
-    }
-    return 1;
 }
 function scrCoopShouldSkipSpierBlioneFightToMercy()
 {
@@ -1299,108 +1202,6 @@ function scrCoopClampBossArenaBobo()
         }
     }
     return 1;
-}
-
-function scrCoopWakeUpStoplightBoss(arg0, arg1)
-{
-    var want_hp1 = arg0;
-    var want_hp2 = arg1;
-    if (!instance_exists(objTLWF))
-    {
-        return 0;
-    }
-    if (is_message())
-    {
-        scrCancelAllDialoguesAndChoices();
-    }
-    with (objTLWF)
-    {
-        var was_angry = (variable_instance_exists(id, "ANGRY") && ANGRY);
-        AI_MOVE = 0;
-        ANGRY = true;
-        alarmSet(4, -1);
-        alarmSet(5, -1);
-        if (!was_angry)
-        {
-            move = 0;
-            var _mel = scrMusicEventLayered(729, 730, 732);
-            if (instance_exists(_mel))
-            {
-                _mel.crossfade = 0;
-            }
-            scrMusicEventLayeredGain(1, 0, 0);
-            if (instance_exists(parNPC))
-            {
-                with (parNPC)
-                {
-                    scrNPCemotion(1);
-                    if (other.x > x)
-                    {
-                        MOVE = -1;
-                    }
-                    else
-                    {
-                        MOVE = 1;
-                    }
-                    RandomMovement = false;
-                    wspeedM = 2 + random(0.5);
-                }
-            }
-        }
-        var _base_tl = (variable_instance_exists(id, "coop_base_hp2") && coop_base_hp2 > 0) ? coop_base_hp2 : Hp[2];
-        var _t_hp2 = (want_hp2 > 0) ? want_hp2 : max(1, round(_base_tl * max(1.0, scrCoopGetBossHpMultiplier())));
-        var _t_hp1 = (want_hp1 > 0) ? want_hp1 : _t_hp2;
-        scrCoopEnsureBossHPForInstance(id, _t_hp1, _t_hp2, "tlwf_wake");
-    }
-    if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
-    {
-        if (instance_exists(objDSparalyzeBoboAlarm))
-        {
-            with (objDSparalyzeBoboAlarm) { instance_destroy(); }
-        }
-        objBobo.PARALYZED = 0;
-    }
-    return 1;
-}
-
-function scrCoopPickStoplightTarget()
-{
-    var sx = x;
-    var sy = y;
-    var my_rm = scrCoopGetActualRoom();
-    var best_mov = noone;
-    var best_mov_d = 999999;
-    var best_close = noone;
-    var best_close_d = 56;
-
-    var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
-    var pcnt = plist[0];
-    for (var _pi = 1; _pi <= pcnt; _pi += 1)
-    {
-        var p_inst = plist[_pi];
-        var pd = point_distance(sx, sy, p_inst.x, p_inst.y);
-        var pm = (abs(p_inst.wspeed) > 0.5) || (p_inst.move <= 2 && variable_instance_exists(p_inst, "fhsp") && abs(p_inst.fhsp) >= 1);
-        if (pm && pd < best_mov_d)
-        {
-            best_mov = p_inst;
-            best_mov_d = pd;
-        }
-        if (pd < best_close_d)
-        {
-            best_close = p_inst;
-            best_close_d = pd;
-        }
-    }
-
-    if (variable_instance_exists(id, "hand") && hand == 1 && best_mov != noone)
-    {
-        return best_mov;
-    }
-    if (best_close != noone)
-    {
-        return best_close;
-    }
-    return scrCoopBossTgtInst();
 }
 
 function scrCoopWakeUpMurkBoss(arg0, arg1)

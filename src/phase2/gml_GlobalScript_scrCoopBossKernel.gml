@@ -8,7 +8,7 @@
 //    1=FIND_INST (-2 表示实例在场但处于未开战休眠态), 2=AUTH_STEP, 3=PUPPET_STEP, 4=TAKEOVER,
 //    5=PACK_SNAP, 6=APPLY_SNAP, 7=ON_TRIGGER_TX, 8=ON_TRIGGER_RX,
 //    9=ON_DEFEATED_RX, 10=APPLY_REMOTE_DMG, 11=APPLY_HP_SYNC,
-//    12=WIPE_CLEAR, 13=DEBUG_INSTAKILL.
+//    12=WIPE_CLEAR, 13=DEBUG_INSTAKILL, 14=ON_KILLED_TX (<0 拦截远端战后对话销毁重复发包).
 
 function scrCoopBossRegisterMeta(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11)
 {
@@ -66,9 +66,14 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(12, "BankkrentP2",     objBankkrentDefinitiveController,      objBankkrentDefinitiveController,      -1,                          rm_1002_8,-1,       16, 0,    false, false, false);
     scrCoopBossRegisterMeta(13, "BankkrentP1",     objBankkrentDefinitivePhase1Controller,objBankkrentDefinitivePhase1Controller,objBankkrentBossController,  rm_39_402,-1,       15, 0,    false, false, false);
     scrCoopBossRegisterMeta(14, "BramFight",       objBramFight,                          objBramFight,                          objBram,                     rm_11_8,  -1,       -1, 63,   false, false, true);
-    scrCoopBossRegisterMeta(15, "VerminCreator",   objVerminCreator,                      objVerminCreator,                      objTubias,                   rm_24_399,-1,       9,  1,    true,  false, false);
+    scrCoopBossRegisterMeta(15, "VerminCreator",   objVerminCreator,                      objVerminCreator,                      objTubias,                   rm_24_399,-1,       9,  0,    true,  false, false);
     scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,-1,       11, 0,    true,  false, false);
     scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   -1,       -1,       12, 0,    true,  false, false);
+
+    // Phase 1A 实弹启用首批 3 个样板 Boss (1=Fishyboss, 5=TLWF, 15=VerminCreator)，其余 14 个保持 false
+    global.coop_bdrv_v2[1] = true;
+    global.coop_bdrv_v2[5] = true;
+    global.coop_bdrv_v2[15] = true;
 
     global.coop_bdrv_snap_dist[9] = 160;
     global.coop_bdrv_snap_dist[11] = 240;
@@ -257,6 +262,7 @@ function scrCoopBossResolveKindByObject(arg0, arg1)
             case objAllFnakkersAreAMiniBossController:
             case objFnakkerVriendenCreator:
             case objFnakkerDrumcirkelController:
+            case objDSFnakkerDrumcirkelChecker:
             case objFnakkerKerkBattleController:
                 return 17;
 
@@ -717,6 +723,13 @@ function scrCoopBossKernelAuthorityStep(arg0)
         scrCoopLog("[KBOSS_TAKEOVER] Local authority assumed for kind=" + global.coop_bdrv_name[bkind] + " at (" + string(round(x)) + "," + string(round(y)) + ")");
         scrCoopBossDrvDispatch(bkind, 4, id, 0);
     }
+    var agg_tgt = scrCoopGetBossAggroTarget();
+    if (agg_tgt != noone && instance_exists(agg_tgt))
+    {
+        coop_tgt_inst = agg_tgt;
+        coop_tgt_x = agg_tgt.x;
+        coop_tgt_y = agg_tgt.y;
+    }
     scrCoopBossDrvDispatch(bkind, 2, id, did_takeover ? 1 : 0);
     return 1;
 }
@@ -820,7 +833,59 @@ function scrCoopBossKernelExecuteInstantKill(arg0)
     {
         return handled;
     }
-    return global.coop_bdrv_name[bkind];
+    return "";
+}
+
+function scrCoopBossKernelApplyCommonSnapVisualHp(arg0, arg1)
+{
+    var inst = arg0;
+    var sync_bosshp = arg1;
+    var r_hp1 = global.coop_kboss_io_hp1;
+    var r_hp2 = global.coop_kboss_io_hp2;
+    if (inst == noone || !instance_exists(inst))
+    {
+        return r_hp1;
+    }
+    var prev_hp1 = r_hp1;
+    with (inst)
+    {
+        if (global.coop_kboss_io_spr >= 0)
+        {
+            sprite_index = global.coop_kboss_io_spr;
+        }
+        image_index = global.coop_kboss_io_img;
+        image_xscale = global.coop_kboss_io_xs;
+        image_yscale = global.coop_kboss_io_ys;
+        image_angle = global.coop_kboss_io_ang;
+        image_blend = global.coop_kboss_io_blend;
+        image_alpha = global.coop_kboss_io_alpha;
+
+        if (variable_instance_exists(id, "Hp"))
+        {
+            if (r_hp2 > 0)
+            {
+                Hp[2] = r_hp2;
+            }
+            prev_hp1 = Hp[1];
+            if ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || prev_hp1 <= -900)
+            {
+                Hp[1] = -1000;
+            }
+            else if (!(prev_hp1 <= 0 && r_hp1 > prev_hp1))
+            {
+                Hp[1] = r_hp1;
+            }
+        }
+        if (sync_bosshp && ((global.coop_kboss_io_flags & 16384) != 0) && r_hp1 > 0 && !instance_exists(objBossHP))
+        {
+            scrCoopEnsureBossHPForInstance(id, r_hp1, r_hp2, "kboss_pkt33_bosshp");
+        }
+        else if (instance_exists(objBossHP))
+        {
+            scrBossHPupdate();
+        }
+    }
+    return prev_hp1;
 }
 
 function scrCoopBossKernelSendSnapshot(arg0, arg1, arg2)
@@ -1331,17 +1396,29 @@ function scrCoopBossKernelOnLocalKilled(arg0, arg1, arg2)
         return 0;
     }
 
-    scrCoopBossKernelSetPhase(my_rm, bkind, 4);
-    scrCoopBossKernelCleanupClearedHUD(my_rm);
-
     if (variable_global_exists("coop_downed") && global.coop_downed)
     {
         scrCoopReviveLocalPlayer(0.45, true);
     }
     if (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill)
     {
+        scrCoopBossKernelSetPhase(my_rm, bkind, 4);
+        scrCoopBossKernelCleanupClearedHUD(my_rm);
         return 0;
     }
+
+    global.coop_kboss_io_rm = my_rm;
+    global.coop_kboss_io_obj = b_obj;
+    global.coop_kboss_io_bossid = bossid;
+    var tx_kill_ok = scrCoopBossDrvDispatch(bkind, 14, id, bossid);
+    if (tx_kill_ok < 0)
+    {
+        return 0;
+    }
+    bossid = global.coop_kboss_io_bossid;
+
+    scrCoopBossKernelSetPhase(my_rm, bkind, 4);
+    scrCoopBossKernelCleanupClearedHUD(my_rm);
 
     with (objCoopManager)
     {
@@ -1521,7 +1598,7 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
 
     if (hp_inst != noone && instance_exists(hp_inst) && variable_instance_exists(hp_inst, "Hp"))
     {
-        if (!variable_instance_exists(hp_inst, "coop_boss_loot_done") || !hp_inst.coop_boss_loot_done)
+        if ((!variable_instance_exists(hp_inst, "coop_boss_loot_done") || !hp_inst.coop_boss_loot_done) && hp_inst.Hp[1] > -900)
         {
             var prev_hp1 = hp_inst.Hp[1];
             if (auth_hp2 > 0)
@@ -1530,7 +1607,7 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
             }
             if (!(prev_hp1 <= 0 && auth_hp1 > prev_hp1))
             {
-                hp_inst.Hp[1] = max(0, auth_hp1);
+                hp_inst.Hp[1] = (auth_hp1 <= -900) ? -1000 : max(0, auth_hp1);
             }
             if (hp_inst.Hp[1] <= 0 && prev_hp1 > 0 && global.coop_bdrv_hit_triggers_die[bkind])
             {
@@ -1629,49 +1706,90 @@ function scrCoopBossKernelHandleRemoteDamage(arg0, arg1, arg2, arg3, arg4, arg5,
     var prev_rem = (variable_global_exists("coop_applying_remote_dmg") && global.coop_applying_remote_dmg);
     global.coop_applying_remote_dmg = true;
     var handled = scrCoopBossDrvDispatch(bkind, 10, main_inst, hp_inst);
-    if (handled == 0 && hp_inst != noone && instance_exists(hp_inst) && variable_instance_exists(hp_inst, "Hp"))
+    if (handled == 0)
     {
-        var kdmg = scrDmg(max(1, round(dmg_val)), 0, hx, hy, hp_inst);
-        if (instance_exists(kdmg))
+        var hit_inst = hp_inst;
+        if (obj_idx > 0 && object_exists(obj_idx) && instance_exists(obj_idx))
         {
-            kdmg.COLOR = hcol;
+            var near_inst = instance_nearest(tx, ty, obj_idx);
+            if (near_inst != noone && instance_exists(near_inst))
+            {
+                hit_inst = near_inst;
+            }
         }
+        if (hit_inst != noone && instance_exists(hit_inst) && variable_instance_exists(hit_inst, "Hp"))
+        {
+            var dummy = scrCoopEnsureAtkDummy();
+            if (dummy != noone && instance_exists(dummy))
+            {
+                dummy.coop_is_remote = true;
+                dummy.coop_is_dummy = true;
+                dummy.x = hx;
+                dummy.y = hy;
+                dummy.image_blend = hcol;
+                dummy.dmg = dmg_val;
+                dummy.hspeed = (tx >= hx) ? 2 : -2;
 
-        if (scrCoopAmIBossAuthority(rm_id))
-        {
-            if (post_hp2 > hp_inst.Hp[2])
-            {
-                hp_inst.Hp[2] = post_hp2;
-            }
-            hp_inst.Hp[1] = max(0, hp_inst.Hp[1] - max(0, dmg_val));
-            if (instance_exists(objBossHP))
-            {
-                with (hp_inst) { scrBossHPupdate(); }
-            }
-            scrCoopBossKernelSendHpSync(bkind);
-            if (hp_inst.Hp[1] <= 0 && global.coop_bdrv_hit_triggers_die[bkind] && instance_exists(hp_inst))
-            {
-                with (hp_inst)
+                if (scrCoopAmIBossAuthority(rm_id))
                 {
-                    scrEnemyDie();
+                    with (hit_inst)
+                    {
+                        if (post_hp2 > Hp[2])
+                        {
+                            Hp[2] = post_hp2;
+                        }
+                        scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
+                    }
+                    if (instance_exists(dummy))
+                    {
+                        dummy.x = -99999;
+                        dummy.y = -99999;
+                    }
+                    if (instance_exists(hit_inst))
+                    {
+                        if (instance_exists(objBossHP))
+                        {
+                            with (hit_inst) { scrBossHPupdate(); }
+                        }
+                        scrCoopBossKernelSendHpSync(bkind);
+                        if (hit_inst.Hp[1] <= 0 && global.coop_bdrv_hit_triggers_die[bkind] && instance_exists(hit_inst))
+                        {
+                            with (hit_inst)
+                            {
+                                scrEnemyDie();
+                            }
+                        }
+                    }
                 }
-            }
-        }
-        else
-        {
-            // 傀儡端血量严禁私自扣至 <= 0，统一钳制在 max(1, ...)，交由控怪端权威判死
-            if (sender_pid == scrCoopBossKernelTryGetAuthorityPid(rm_id))
-            {
-                if (post_hp2 > 0) { hp_inst.Hp[2] = post_hp2; }
-                hp_inst.Hp[1] = max(1, post_hp1);
-            }
-            else
-            {
-                hp_inst.Hp[1] = max(1, hp_inst.Hp[1] - max(0, dmg_val));
-            }
-            if (instance_exists(objBossHP) && instance_exists(hp_inst))
-            {
-                with (hp_inst) { scrBossHPupdate(); }
+                else
+                {
+                    // 傀儡端复用 scrEnemyGotHit 播放原版受击闪白、受击动作、音效与跳字，
+                    // 但受击前先垫高临时血量防 scrEnemyGotHit 内部私自触发 scrEnemyDie()，受击后严格钳制 >= 1
+                    var auth_pid_cur = scrCoopBossKernelTryGetAuthorityPid(rm_id);
+                    var pup_target_hp1 = (sender_pid == auth_pid_cur) ? max(1, post_hp1) : max(1, hit_inst.Hp[1] - max(0, dmg_val));
+                    with (hit_inst)
+                    {
+                        if (sender_pid == auth_pid_cur && post_hp2 > 0)
+                        {
+                            Hp[2] = post_hp2;
+                        }
+                        Hp[1] = max(Hp[1], max(1, dmg_val) + 1);
+                        scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
+                        if (instance_exists(id))
+                        {
+                            Hp[1] = max(1, pup_target_hp1);
+                            if (instance_exists(objBossHP))
+                            {
+                                scrBossHPupdate();
+                            }
+                        }
+                    }
+                    if (instance_exists(dummy))
+                    {
+                        dummy.x = -99999;
+                        dummy.y = -99999;
+                    }
+                }
             }
         }
     }
@@ -1712,27 +1830,15 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
     var inst = arg2;
     var extra = arg3;
 
-    // Phase 1+ 各 Boss 独立驱动卡统一在此按 bkind (1..17) 分发（Phase 0 基线全部返回默认桩值）
+    // Phase 1A: 首批 3 个样板 Boss (1=Fishyboss, 5=TLWF, 15=VerminCreator) 路由至 scrCoopBossDrvSimple
     switch (bkind)
     {
         case 1:
-        case 2:
-        case 3:
-        case 4:
+            return scrCoopBossDrv_Fishyboss(op, inst, extra);
         case 5:
-        case 6:
-        case 7:
-        case 8:
-        case 9:
-        case 10:
-        case 11:
-        case 12:
-        case 13:
-        case 14:
+            return scrCoopBossDrv_TLWF(op, inst, extra);
         case 15:
-        case 16:
-        case 17:
-            break;
+            return scrCoopBossDrv_VerminCreator(op, inst, extra);
         default:
             break;
     }

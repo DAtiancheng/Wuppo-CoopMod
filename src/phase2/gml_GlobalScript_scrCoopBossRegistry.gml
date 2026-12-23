@@ -127,10 +127,6 @@ function scrCoopBossGetSyncKind(arg0)
     {
         switch (object_index)
         {
-            case objFishyboss:
-                bkind = 1;
-                break;
-
             case objBlendbjick:
                 bkind = 2;
                 break;
@@ -141,13 +137,6 @@ function scrCoopBossGetSyncKind(arg0)
 
             case objKingCone:
                 bkind = 4;
-                break;
-
-            case objTLWF:
-                if ((variable_instance_exists(id, "ANGRY") && ANGRY) || instance_exists(objBossHP))
-                {
-                    bkind = 5;
-                }
                 break;
 
             case objChefnaquer:
@@ -295,23 +284,27 @@ function scrCoopIsBossPuppet()
     {
         return false;
     }
+    var _kb_pkind = scrCoopBossResolveKindByObject(my_rm, object_index);
+    if (scrCoopBossIsKindV2(_kb_pkind))
+    {
+        if (global.coop_bdrv_is_wave[_kb_pkind])
+        {
+            return false;
+        }
+        var _kb_finst = scrCoopBossKernelFindKindInstance(_kb_pkind);
+        return (_kb_finst != noone && instance_exists(_kb_finst));
+    }
     return (scrCoopBossGetSyncKind(id) > 0);
 }
 
 function scrCoopFindActiveSyncBoss()
 {
-    if (instance_exists(objFishyboss)) { return instance_find(objFishyboss, 0); }
     if (instance_exists(objBlendbjick)) { return instance_find(objBlendbjick, 0); }
     if (instance_exists(objBlafknoft)) { return instance_find(objBlafknoft, 0); }
     if (instance_exists(objMurk)) { return instance_find(objMurk, 0); }
     if (instance_exists(objKnevis)) { return instance_find(objKnevis, 0); }
     if (instance_exists(objDustboss)) { return instance_find(objDustboss, 0); }
     if (instance_exists(objKingCone)) { return instance_find(objKingCone, 0); }
-    if (instance_exists(objTLWF))
-    {
-        var tl = instance_find(objTLWF, 0);
-        if (scrCoopBossGetSyncKind(tl) > 0) { return tl; }
-    }
     if (instance_exists(objChefnaquer))
     {
         var ch = instance_find(objChefnaquer, 0);
@@ -353,11 +346,7 @@ function scrCoopFindAnyLiveBoss()
 {
     if (instance_exists(objFishyboss))
     {
-        var fb = instance_find(objFishyboss, 0);
-        if (instance_exists(fb) && (!variable_instance_exists(fb, "coop_fishy_dying_ticks") || fb.coop_fishy_dying_ticks < 360))
-        {
-            return fb;
-        }
+        return instance_find(objFishyboss, 0);
     }
     if (instance_exists(objBlafknoft))
     {
@@ -579,11 +568,7 @@ function scrCoopIsBossArenaLocked()
     }
     if (instance_exists(objFishyboss))
     {
-        var fb = instance_find(objFishyboss, 0);
-        if (instance_exists(fb) && (!variable_instance_exists(fb, "coop_fishy_dying_ticks") || fb.coop_fishy_dying_ticks < 360))
-        {
-            return true;
-        }
+        return true;
     }
     if (instance_exists(objBlafknoft))
     {
@@ -622,36 +607,15 @@ function scrCoopIsBossArenaLocked()
 
 function scrCoopIsRoomBossDeadOrGone()
 {
-    if (instance_exists(objFishyboss))
+    var _kb_drm = scrCoopGetActualRoom();
+    var _kb_dkind = scrCoopBossResolveKindByObject(_kb_drm, 0);
+    if (scrCoopBossIsKindV2(_kb_dkind))
     {
-        var _fb_chk = instance_find(objFishyboss, 0);
-        if (instance_exists(_fb_chk))
+        if (global.coop_kboss_room == _kb_drm && global.coop_kboss_phase >= 1 && global.coop_kboss_phase <= 3)
         {
-            if (_fb_chk.Hp[1] > 0)
-            {
-                return false;
-            }
-            if (((variable_instance_exists(_fb_chk, "coop_boss_loot_done") && _fb_chk.coop_boss_loot_done) || _fb_chk.Hp[1] <= -900) && instance_exists(objBossHP))
-            {
-                with (objBossHP)
-                {
-                    if (vspeed == 0)
-                    {
-                        vspeed = -10;
-                        alarmSet(1, 20);
-                    }
-                }
-            }
-            if (!variable_instance_exists(_fb_chk, "coop_fishy_dying_ticks"))
-            {
-                _fb_chk.coop_fishy_dying_ticks = 0;
-            }
-            _fb_chk.coop_fishy_dying_ticks += 1;
-            if (_fb_chk.coop_fishy_dying_ticks < 360)
-            {
-                return false;
-            }
+            return false;
         }
+        return (scrCoopFindAnyLiveBoss() == noone);
     }
     if (instance_exists(objBlendbjickDeath))
     {
@@ -727,23 +691,6 @@ function scrCoopCleanupDefeatedBossRemnants()
     if (scrCoopBossIsKindV2(_kb_ckind))
     {
         return scrCoopBossKernelCleanupClearedHUD(_kb_crm);
-    }
-    if (instance_exists(objFishyboss))
-    {
-        with (objFishyboss)
-        {
-            if (Hp[1] <= 0 || (variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done))
-            {
-                if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
-                {
-                    Hp[1] = 0;
-                    event_perform(ev_alarm, 2);
-                }
-                global.coop_handling_remote_bosskill = true;
-                instance_destroy();
-                global.coop_handling_remote_bosskill = false;
-            }
-        }
     }
     if (instance_exists(objBlendbjick))
     {

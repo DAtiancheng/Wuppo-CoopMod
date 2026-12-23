@@ -72,14 +72,6 @@ function scrCoopSilentClearBossForWipe()
         with (objLightMaskBlafknoft) { instance_destroy(); }
     }
     global.game_speed = 1;
-    if (instance_exists(objFishyboss))
-    {
-        with (objFishyboss) { instance_destroy(); }
-    }
-    if (instance_exists(objFishyBossBlop))
-    {
-        with (objFishyBossBlop) { instance_destroy(); }
-    }
     if (instance_exists(objBlendbjickDeath))
     {
         with (objBlendbjickDeath)
@@ -104,31 +96,6 @@ function scrCoopSilentClearBossForWipe()
     {
         with (objKingCone) { instance_destroy(); }
     }
-    if (instance_exists(objBulgaSelfdestruct))
-    {
-        with (objBulgaSelfdestruct)
-        {
-            explosion_size = 0;
-            instance_destroy();
-        }
-    }
-    if (instance_exists(objKnepper))
-    {
-        with (objKnepper) { instance_destroy(); }
-    }
-    if (instance_exists(parSewerVermin))
-    {
-        with (parSewerVermin)
-        {
-            x = -9999;
-            y = -9999;
-            instance_destroy();
-        }
-    }
-    if (instance_exists(objVerminCreator))
-    {
-        with (objVerminCreator) { instance_destroy(); }
-    }
     if (instance_exists(objMurkMask))
     {
         with (objMurkMask) { instance_destroy(); }
@@ -148,10 +115,6 @@ function scrCoopSilentClearBossForWipe()
     if (instance_exists(objAllFnakkersAreAMiniBossController))
     {
         with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
-    }
-    if (instance_exists(objTLWF))
-    {
-        with (objTLWF) { ANGRY = false; }
     }
     if (room == rm_18_9 && instance_exists(objSpierBlione))
     {

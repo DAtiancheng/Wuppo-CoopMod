@@ -111,16 +111,6 @@ function scrCoopPushFullRoomStateNow()
             }
             scrCoopSendBossHpSyncNow(_afc_push);
         }
-        if (instance_exists(objVerminCreator))
-        {
-            var _vc_push = instance_find(objVerminCreator, 0);
-            if (_can_push_trig)
-            {
-                with (_vc_push) { scrCoopOnLocalBossTriggered(); }
-                _did_push_trig = true;
-            }
-            scrCoopSendBossHpSyncNow(_vc_push);
-        }
         if (instance_exists(objBankkrentDefinitiveController))
         {
             var _bk2_push = instance_find(objBankkrentDefinitiveController, 0);
@@ -298,21 +288,7 @@ function scrCoopSendBossSnapshotNow()
 
     with (boss_inst)
     {
-        if (bkind == 1)
-        {
-            if (variable_instance_exists(id, "twlkd") && twlkd) { form_flags = form_flags | 1; }
-            if (mask_index == sprNothing || Hp[1] <= -900) { form_flags = form_flags | 2; }
-            if (allow_spawn) { form_flags = form_flags | 128; }
-            bvx = variable_instance_exists(id, "d_hspeed") ? d_hspeed : 0;
-            bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
-            b_sub_img = variable_instance_exists(id, "ind") ? ind : 0;
-            b_dir = (image_yscale < 0) ? -1 : 1;
-            bp1 = variable_instance_exists(id, "move") ? move : 0;
-            bp2 = variable_instance_exists(id, "BOUNCE_SCALE") ? BOUNCE_SCALE : 1;
-            bp3 = variable_instance_exists(id, "ANGLE") ? ANGLE : 0;
-            bp4 = ystart;
-        }
-        else if (bkind == 2)
+        if (bkind == 2)
         {
             if (!variable_instance_exists(id, "VISIBLE") || VISIBLE) { form_flags = form_flags | 1; }
             if (variable_instance_exists(id, "BLIKSEM") && BLIKSEM) { form_flags = form_flags | 2; }
@@ -356,21 +332,6 @@ function scrCoopSendBossSnapshotNow()
             bp4 = _kface + (clamp(_kfind, 0, 9) * 0.1);
             bp5 = clamp(round(_kdoor), 0, 99) + (clamp(round(_kheat * 10), 0, 999) * 100);
             bp6 = variable_instance_exists(id, "armlA") ? armlA : 0;
-        }
-        else if (bkind == 5)
-        {
-            if (variable_instance_exists(id, "ANGRY") && ANGRY) { form_flags = form_flags | 1; }
-            if (variable_instance_exists(id, "sleeping") && sleeping) { form_flags = form_flags | 2; }
-            var _tlight = variable_instance_exists(id, "light") ? light : 0;
-            form_flags = form_flags | ((clamp(round(_tlight), 0, 7)) << 2);
-            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
-            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
-            bp1 = variable_instance_exists(id, "move") ? move : 0;
-            bp2 = variable_instance_exists(id, "yplus") ? yplus : 0;
-            bp3 = variable_instance_exists(id, "angL") ? angL : 0;
-            bp4 = variable_instance_exists(id, "angR") ? angR : 0;
-            bp5 = variable_instance_exists(id, "himgL") ? himgL : 0;
-            bp6 = variable_instance_exists(id, "himgR") ? himgR : 0;
         }
         else if (bkind == 6)
         {
@@ -795,32 +756,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
     var can_spawn = ((form_flags & 128) != 0);
     if (can_spawn)
     {
-        if (b_obj == objFishyboss)
-        {
-            if (instance_exists(objFishyCreator))
-            {
-                with (objFishyCreator)
-                {
-                    instance_destroy();
-                }
-            }
-            var _fishy_already_cleared = (rm_id == rm_15_12 && global.boss[1] == 1 && (!variable_global_exists("bossmode_active") || !global.bossmode_active));
-            if (!instance_exists(objFishyboss) && !_fishy_already_cleared && (r_hp1 > 0 || (r_bp1 == 2 && r_hp1 > -900)))
-            {
-                var _spawn_fy = (r_bp4 > 0) ? r_bp4 : ((rm_id == rm_22_12) ? 452 : 400);
-                global.coop_force_spawning_boss = true;
-                var nfish = instance_create(rx, _spawn_fy, objFishyboss);
-                if (instance_exists(nfish))
-                {
-                    nfish.ystart = _spawn_fy;
-                    nfish.y = ry;
-                    nfish.depth = -5;
-                    nfish.twlkd = ((form_flags & 1) != 0);
-                }
-                global.coop_force_spawning_boss = false;
-            }
-        }
-        else if (!instance_exists(b_obj) && (r_hp1 > 0 || (b_obj == objBlafknoft && (form_flags & 4) == 0)))
+        if (!instance_exists(b_obj) && (r_hp1 > 0 || (b_obj == objBlafknoft && (form_flags & 4) == 0)))
         {
             if (b_obj == objBlendbjick || b_obj == objDustboss || b_obj == objKingCone)
             {
@@ -957,40 +893,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             scrBossHPupdate();
         }
 
-        if (b_obj == objFishyboss)
-        {
-            depth = -5;
-            twlkd = ((form_flags & 1) != 0);
-            ind = round(r_sub_img);
-            move = r_bp1;
-            BOUNCE_SCALE = r_bp2;
-            ANGLE = r_bp3;
-            if (r_bp4 > 0)
-            {
-                ystart = r_bp4;
-            }
-            d_hspeed = 0;
-            vsp = 0;
-
-            if ((form_flags & 2) || r_hp1 <= -900)
-            {
-                if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
-                {
-                    var _prev_rbk_fb = variable_global_exists("coop_handling_remote_bosskill") ? global.coop_handling_remote_bosskill : false;
-                    global.coop_handling_remote_bosskill = true;
-                    Hp[1] = 0;
-                    event_perform(ev_alarm, 2);
-                    global.coop_handling_remote_bosskill = _prev_rbk_fb;
-                    coop_boss_loot_done = true;
-                    Hp[1] = -1000;
-                }
-                if (move != 2 && sprite_index != sprSuperFishySpew2 && move == 1 && ry >= (ystart + 68))
-                {
-                    instance_destroy();
-                }
-            }
-        }
-        else if (b_obj == objBlendbjick)
+        if (b_obj == objBlendbjick)
         {
             VISIBLE = (form_flags & 1) ? true : false;
             visible = VISIBLE;
@@ -1073,32 +976,6 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                 scrEnemyDie();
                 scrCoopFinalizeKingConeVictory(_kc_rem_x);
                 global.coop_handling_remote_bosskill = _prev_rbk_kc;
-            }
-        }
-        else if (b_obj == objTLWF)
-        {
-            var want_angry = (form_flags & 1) ? true : false;
-            if (want_angry && !ANGRY)
-            {
-                scrCoopWakeUpStoplightBoss(r_hp1, r_hp2);
-            }
-            sleeping = (form_flags & 2) ? true : false;
-            light = (form_flags >> 2) & 7;
-            img = round(r_sub_img);
-            dir = (r_dir < 0) ? -1 : 1;
-            move = r_bp1;
-            yplus = r_bp2;
-            angL = r_bp3;
-            angR = r_bp4;
-            himgL = round(r_bp5);
-            himgR = round(r_bp6);
-            if (r_hp1 <= 0 && prev_hp1 > 0)
-            {
-                var _prev_rbk_tl = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
-                global.coop_handling_remote_bosskill = true;
-                Hp[1] = 0;
-                scrEnemyDie();
-                global.coop_handling_remote_bosskill = _prev_rbk_tl;
             }
         }
         else if (b_obj == objChefnaquer)
@@ -1718,12 +1595,7 @@ function scrCoopPuppetStepBoss()
         hspeed = 0;
         vspeed = 0;
         speed = 0;
-        if (object_index == objFishyboss)
-        {
-            d_hspeed = 0;
-            vsp = 0;
-        }
-        else if (object_index == objBlendbjick)
+        if (object_index == objBlendbjick)
         {
             HSP = 0;
             VSP = 0;
@@ -1778,37 +1650,7 @@ function scrCoopPuppetStepBoss()
         y = pred_y;
     }
 
-    if (object_index == objFishyboss)
-    {
-        depth = -5;
-        d_hspeed = 0;
-        vsp = 0;
-        var _fishy_dying_done = ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || Hp[1] <= -900);
-        if (_fishy_dying_done && move != 2 && sprite_index != sprSuperFishySpew2 && move == 1)
-        {
-            if (coop_boss_net_vy >= 0)
-            {
-                coop_boss_net_y += (2.5 * global.DELTA);
-                y = coop_boss_net_y;
-            }
-            if (y >= (ystart + 68))
-            {
-                instance_destroy();
-                return 1;
-            }
-        }
-        else if (!_fishy_dying_done && move == 3 && place_meeting(x, y, objBobo))
-        {
-            with (objBobo)
-            {
-                if (move < 4)
-                {
-                    scrBoboHurt(0, 1.5, invincible_base);
-                }
-            }
-        }
-    }
-    else if (object_index == objBlendbjick)
+    if (object_index == objBlendbjick)
     {
         HSP = 0;
         VSP = 0;
@@ -3338,15 +3180,7 @@ function scrCoopOnLocalBossTriggered()
     var bx = x;
     var by = y;
     var fflags = 0;
-    if (b_obj == objFishyboss)
-    {
-        if (twlkd) { fflags = fflags | 1; }
-        if (variable_instance_exists(id, "ystart") && ystart > 0)
-        {
-            by = ystart;
-        }
-    }
-    else if (b_obj == objBlafknoft)
+    if (b_obj == objBlafknoft)
     {
         fflags = fflags | 1;
     }
@@ -3638,22 +3472,6 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         return 1;
     }
 
-    if (b_obj == objTLWF)
-    {
-        if (!instance_exists(objTLWF) && rhp1 > 0)
-        {
-            global.coop_force_spawning_boss = true;
-            instance_create(rx, ry, objTLWF);
-            global.coop_force_spawning_boss = false;
-        }
-        scrCoopWakeUpStoplightBoss(rhp1, rhp2);
-        if (scrCoopAmIBossAuthority(rm_id))
-        {
-            scrCoopSendBossSnapshotNow(true, 1);
-        }
-        return 1;
-    }
-
     if (b_obj == objKingCone && instance_exists(objKingCone))
     {
         if (is_message())
@@ -3762,17 +3580,7 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         return 1;
     }
 
-    if (b_obj == objFishyboss)
-    {
-        if (instance_exists(objFishyCreator))
-        {
-            with (objFishyCreator)
-            {
-                instance_destroy();
-            }
-        }
-    }
-    else if (b_obj == objDustboss && instance_exists(objDUSTBALL))
+    if (b_obj == objDustboss && instance_exists(objDUSTBALL))
     {
         with (objDUSTBALL)
         {
@@ -3826,14 +3634,6 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         var nb = instance_create(rx, ry, b_obj);
         if (instance_exists(nb))
         {
-            if (b_obj == objFishyboss)
-            {
-                nb.depth = -5;
-                if (scrCoopGetBossAuthorityPid(rm_id) == s_pid)
-                {
-                    nb.twlkd = ((fflags & 1) != 0);
-                }
-            }
             if (rhp2 > 0)
             {
                 nb.Hp[2] = rhp2;
@@ -3848,14 +3648,6 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
             }
         }
         global.coop_force_spawning_boss = false;
-    }
-    else if (b_obj == objFishyboss && instance_exists(objFishyboss))
-    {
-        objFishyboss.depth = -5;
-        if (scrCoopGetBossAuthorityPid(rm_id) == s_pid)
-        {
-            objFishyboss.twlkd = ((fflags & 1) != 0);
-        }
     }
 
     if (scrCoopAmIBossAuthority(rm_id))
@@ -4134,19 +3926,7 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         global.boss[bossid] = 1;
     }
 
-    if (b_obj == objFishyboss && instance_exists(objFishyboss))
-    {
-        with (objFishyboss)
-        {
-            if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
-            {
-                Hp[1] = 0;
-                event_perform(ev_alarm, 2);
-            }
-            instance_destroy();
-        }
-    }
-    else if (b_obj == objBlendbjick)
+    if (b_obj == objBlendbjick)
     {
         scrCoopTriggerBlendbjickDeath(350, 200);
     }
@@ -4426,37 +4206,6 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         if (instance_exists(objFnakSlab1)) { with (objFnakSlab1) { Hp[1] = 0; scrEnemyDie(); } }
         if (instance_exists(objFnakSlab2)) { with (objFnakSlab2) { Hp[1] = 0; scrEnemyDie(); } }
         if (instance_exists(objSlabFnakkerBoss)) { with (objSlabFnakkerBoss) { instance_destroy(); } }
-    }
-    else if (b_obj == objVerminCreator)
-    {
-        if (instance_exists(objVerminCage)) { with (objVerminCage) { instance_destroy(); } }
-        if (instance_exists(objBulgaSelfdestruct))
-        {
-            with (objBulgaSelfdestruct)
-            {
-                explosion_size = (size >= 6 || (size >= 5 && fill >= 65)) ? explosion_size_max : max(0.1, explosion_size);
-                instance_destroy();
-            }
-        }
-        if (instance_exists(parSewerVermin)) { with (parSewerVermin) { instance_destroy(); } }
-        if (instance_exists(objBulga)) { with (objBulga) { instance_destroy(); } }
-        if (instance_exists(objKnepper)) { with (objKnepper) { instance_destroy(); } }
-        if (instance_exists(objVerminCreator))
-        {
-            with (objVerminCreator)
-            {
-                if (variable_instance_exists(id, "Hp")) { Hp[1] = 0; }
-                instance_destroy();
-            }
-        }
-        if (instance_exists(objTubias))
-        {
-            with (objTubias) { boss9 = 1; }
-        }
-        if (instance_exists(objVerminDoor))
-        {
-            with (objVerminDoor) { M = -1; }
-        }
     }
     else if (b_obj > 0 && scrCoopIsRemoteDestroyableBossObj(b_obj) && instance_exists(b_obj))
     {

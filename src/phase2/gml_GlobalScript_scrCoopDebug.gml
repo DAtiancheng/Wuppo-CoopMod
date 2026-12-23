@@ -583,9 +583,21 @@ function scrCoopExecuteLocalInstantKill()
 
     var _kb_ik_rm = scrCoopGetActualRoom();
     var _kb_ik_kind = scrCoopBossKernelFindActiveV2Kind(_kb_ik_rm);
+    if (_kb_ik_kind <= 0)
+    {
+        var _kb_ik_cand = scrCoopBossResolveKindByObject(_kb_ik_rm, 0);
+        if (scrCoopBossIsKindV2(_kb_ik_cand))
+        {
+            _kb_ik_kind = _kb_ik_cand;
+        }
+    }
     if (_kb_ik_kind > 0)
     {
-        return scrCoopBossKernelExecuteInstantKill(_kb_ik_kind);
+        var _kb_ik_res = scrCoopBossKernelExecuteInstantKill(_kb_ik_kind);
+        if (is_string(_kb_ik_res) && string_length(_kb_ik_res) > 0)
+        {
+            return _kb_ik_res;
+        }
     }
 
     // 1. KingCone (rm_13_12)
@@ -638,52 +650,6 @@ function scrCoopExecuteLocalInstantKill()
             }
         }
         return "objBlafknoft(巨岩怪)";
-    }
-
-    // 3. Fishyboss / FishyCreator (rm_15_12 / rm_22_12)
-    if (!instance_exists(objFishyboss) && instance_exists(objFishyCreator))
-    {
-        var _fcx = objFishyCreator.x;
-        var _fcy = objFishyCreator.y;
-        with (objFishyCreator) { instance_destroy(); }
-        instance_create(_fcx, _fcy, objFishyboss);
-    }
-    if (instance_exists(objFishyboss))
-    {
-        with (objFishyboss)
-        {
-            Hp[1] = 0;
-            if (move != 3)
-            {
-                if (x > 185 && x < 515)
-                {
-                    if (x < 350)
-                    {
-                        x = 120;
-                        image_yscale = 1;
-                    }
-                    else
-                    {
-                        x = 580;
-                        image_yscale = -1;
-                    }
-                }
-                y = min(y, ystart + 8);
-                vsp = -2.5;
-                d_hspeed = 0;
-                move = 2;
-                ind = 0;
-                sprite_index = sprSuperFishySpew2;
-                alarmSet(1, 16);
-                if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
-                {
-                    alarmSet(2, 18);
-                }
-                alarmSet(0, 150);
-            }
-        }
-        scrCoopSendBossSnapshotNow(true, 1);
-        return "objFishyboss(沼跃鱼)";
     }
 
     // 4. SpierBlione (rm_18_9)
@@ -743,18 +709,6 @@ function scrCoopExecuteLocalInstantKill()
         return "objDustboss(污妖王)";
     }
 
-    // 7. Stoplight / TLWF (rm_2_12)
-    if (instance_exists(objTLWF))
-    {
-        with (objTLWF)
-        {
-            ANGRY = true;
-            Hp[1] = 0;
-            scrEnemyDie();
-        }
-        return "objTLWF(红绿灯)";
-    }
-
     // 8. Murk + MurkMask (rm_8_205)
     if (instance_exists(objMurk))
     {
@@ -782,22 +736,6 @@ function scrCoopExecuteLocalInstantKill()
             }
             return "objMurk(大锅怪)";
         }
-    }
-
-    // 9. Sewer Vermin Arena (rm_24_399)
-    if (instance_exists(objVerminCreator))
-    {
-        if (instance_exists(parSewerVermin)) { with (parSewerVermin) { instance_destroy(); } }
-        if (instance_exists(objBulga)) { with (objBulga) { instance_destroy(); } }
-        if (instance_exists(objBulgaSelfdestruct)) { with (objBulgaSelfdestruct) { instance_destroy(); } }
-        if (instance_exists(objKnepper)) { with (objKnepper) { instance_destroy(); } }
-        with (objVerminCreator)
-        {
-            count = 0;
-            Hp[1] = 0;
-            event_perform(ev_alarm, 0);
-        }
-        return "objVerminCreator(虫灾)";
     }
 
     // 10. Underwater Breevis / Knevis (rm_18_404)

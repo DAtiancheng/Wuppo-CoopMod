@@ -1629,16 +1629,6 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             scrCoopWakeUpBankkrentPhase2(auth_hp1, auth_hp2);
         }
     }
-    else if (b_obj == objVerminCreator && !instance_exists(objVerminCreator) && auth_hp1 > 0 && rm_id == rm_24_399)
-    {
-        global.coop_force_spawning_boss = true;
-        var _vc_sp = instance_create(256, 399, objVerminCreator);
-        global.coop_force_spawning_boss = false;
-        if (instance_exists(_vc_sp))
-        {
-            scrCoopEnsureBossHPForInstance(_vc_sp, auth_hp1, auth_hp2, "pkt22_vermin_wake");
-        }
-    }
 
     with (b_obj)
     {
@@ -1665,7 +1655,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                 Hp[2] = auth_hp2;
             }
             var prev_hp1 = Hp[1];
-            if (!instance_exists(objBossHP) && auth_hp1 > 0 && object_index != objMiniBlendbjick && object_index != objFishyboss)
+            if (!instance_exists(objBossHP) && auth_hp1 > 0 && object_index != objMiniBlendbjick)
             {
                 scrCoopEnsureBossHPForInstance(id, auth_hp1, auth_hp2, "pkt22_late_join");
             }
@@ -1674,29 +1664,10 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                 scrCoopTriggerRemoteSpierBlioneMercy();
                 break;
             }
-            var hp_changed = (object_index == objAllFnakkersAreAMiniBossController || object_index == objVerminCreator) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
+            var hp_changed = (object_index == objAllFnakkersAreAMiniBossController) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
             if (hp_changed)
             {
                 Hp[1] = auth_hp1;
-                if (object_index == objVerminCreator && auth_hp1 > 0)
-                {
-                    if (instance_exists(objBulga))
-                    {
-                        with (objBulga)
-                        {
-                            Hp[1] = auth_hp1;
-                            if (Hp[2] < auth_hp1) { Hp[2] = auth_hp1; }
-                        }
-                    }
-                    if (instance_exists(objBulgaSelfdestruct))
-                    {
-                        with (objBulgaSelfdestruct)
-                        {
-                            Hp[1] = auth_hp1;
-                            if (Hp[2] < auth_hp1) { Hp[2] = auth_hp1; }
-                        }
-                    }
-                }
                 if (instance_exists(objBossHP) && object_index != objMiniBlendbjick)
                 {
                     scrBossHPupdate();
