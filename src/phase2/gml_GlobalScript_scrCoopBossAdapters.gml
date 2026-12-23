@@ -112,10 +112,6 @@ function scrCoopOnBossAuthorityStep()
     {
         return scrCoopBossKernelAuthorityStep(_kb_akind);
     }
-    if (object_index == objHarft)
-    {
-        scrCoopScaleHarftHpTick();
-    }
     if (variable_instance_exists(id, "coop_was_puppet") && coop_was_puppet)
     {
         coop_was_puppet = false;
@@ -259,22 +255,6 @@ function scrCoopOnBossAuthorityStep()
                 }
             }
         }
-        else if (object_index == objDustboss)
-        {
-            image_speed = (MOVE == 5) ? 0 : (0.1 * global.DELTA);
-            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
-            if (CheckAlarm(5) <= 0) { alarmSet(5, 30); }
-            if (MOVE == 6 && (AMMO <= 0 || CheckAlarm(6) <= 0))
-            {
-                AMMO = 4;
-                alarmSet(6, 12);
-            }
-            else if (MOVE == 3 && JUMP[2] <= 0)
-            {
-                JUMP[1] = 0;
-                JUMP[2] = 0.35;
-            }
-        }
         else if (object_index == objKingCone)
         {
             if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
@@ -284,19 +264,6 @@ function scrCoopOnBossAuthorityStep()
                 ATKreadyIn = 0;
             }
             if ((eatingBobo || ATK == -1) && CheckAlarm(5) <= 0) { alarmSet(5, 35); }
-        }
-        else if (object_index == objChefnaquer)
-        {
-            NoMotion = false;
-            violent = true;
-            atkable = true;
-            if (move == 3 || move == 3.1 || move == 3.5)
-            {
-                move = 0;
-                M = 0;
-            }
-            if (CheckAlarm(0) <= 0) { alarmSet(0, 10); }
-            if (CheckAlarm(4) <= 0 && CheckAlarm(5) <= 0) { alarmSet(5, 25); }
         }
         else if (object_index == objSpierBlione)
         {
@@ -308,27 +275,6 @@ function scrCoopOnBossAuthorityStep()
             if (room == rm_18_9 && global.definitive_edition && Hp[1] > 0 && (!variable_instance_exists(id, "INTRO") || INTRO < 2) && (!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && !instance_exists(objDefinitiveSpierBlioneBossBattle))
             {
                 instance_create(x, y, objDefinitiveSpierBlioneBossBattle);
-            }
-        }
-        else if (object_index == objHarft)
-        {
-            if (ATTACK == 3 && M == 2 && !instance_exists(objDreamPumpkinBullet2))
-            {
-                img = 6;
-                visible = true;
-                M = 3;
-            }
-            else if (ATTACK == 2 && M == 2 && !instance_exists(objHarftBomb))
-            {
-                img = 6;
-                visible = true;
-                M = 3;
-            }
-            else if (ATTACK == 1 && M == 2 && abs(speed) < 0.1)
-            {
-                speed = 0;
-                M = 0;
-                ATTACK = -1;
             }
         }
         else if (object_index == objBlafknoft)
@@ -597,10 +543,6 @@ function scrCoopOnBossAuthorityStep()
         coop_tgt_inst = tgt;
         coop_tgt_x = tgt.x;
         coop_tgt_y = tgt.y;
-        if (object_index == objChefnaquer)
-        {
-            TARGET = tgt;
-        }
     }
     return 1;
 }

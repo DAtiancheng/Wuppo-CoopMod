@@ -281,8 +281,10 @@ if (!gmlCoopCombat.Contains("coop_hp_scaled") || !gmlCoopCombat.Contains("scrCoo
     throw new Exception("Regression: scrCoopCombat missing coop_hp_scaled guard, scrCoopSendBossHpSyncNow, or named leader distance relaxation!");
 
 string gmlCoopBossSync = DecompileSingle("gml_GlobalScript_scrCoopBossSync");
-if (!gmlCoopBossSync.Contains("pkt35_fnak_gang") || !gmlCoopBossSync.Contains("alarm[1] = -1") || !gmlCoopBossSync.Contains("scrCoopForceClearNonSlabParFnaks"))
-    throw new Exception("Regression: scrCoopBossSync missing pkt=35 gang wake, scrCoopForceClearNonSlabParFnaks, or Pelvin alarm[1] cleanup!");
+string gmlBossKernel = DecompileSingle("gml_GlobalScript_scrCoopBossKernel");
+string gmlBossDrvSimple = DecompileSingle("gml_GlobalScript_scrCoopBossDrvSimple");
+if (!gmlBossDrvSimple.Contains("pkt35_fnak_gang") || !gmlBossDrvSimple.Contains("alarm[1] = -1") || !gmlBossDrvSimple.Contains("scrCoopForceClearNonSlabParFnaks"))
+    throw new Exception("Regression: scrCoopBossDrvSimple missing pkt=35 gang wake, scrCoopForceClearNonSlabParFnaks, or Pelvin alarm[1] cleanup!");
 
 string gmlCancelDia = DecompileSingle("gml_GlobalScript_scrCancelAllDialoguesAndChoices");
 string gmlGotTalkMouth = DecompileSingle("gml_GlobalScript_scrGotTalkMouth");
@@ -361,13 +363,13 @@ if (!gmlDiaChoiceStep.Contains("scrCoopIsDialogueInputBlocked") || !gmlDiaAllSte
 if (!gmlCoopCore.Contains("coop_debug.prev.log") || !gmlCoopCore.Contains("scrCoopShowNetToast") || !gmlMgrStep0.Contains("host_last_seen") || !gmlMgrStep0.Contains("18000") || !gmlMenuDraw.Contains("net_toast_timer"))
     throw new Exception("Regression: missing 18s ghost-slot heartbeat timeout, 3s critical net toast, or 512KB coop_debug.log startup rotation!");
 
-if (!gmlDeathRevive.Contains("objSpierBlione") || !gmlDeathRevive.Contains("objChefnaquer") || !gmlDeathRevive.Contains("objHarft") || !gmlDeathRevive.Contains("objBramFight"))
-    throw new Exception("Regression: scrCoopSilentClearBossForWipe missing SpierBlione / Chefnaquer / Harft / BramFight wipe cleanup!");
+if (!gmlDeathRevive.Contains("objSpierBlione") || !gmlBossDrvSimple.Contains("objChefnaquerRock") || !gmlBossDrvSimple.Contains("objHarft") || !gmlBossDrvSimple.Contains("objBramFight"))
+    throw new Exception("Regression: wipe cleanup missing SpierBlione (scrCoopBossDeathRevive) or Chefnaquer / Harft / BramFight (scrCoopBossDrvSimple)!");
 
 string gmlBramStep2 = DecompileSingle("gml_Object_objBramFight_Step_2");
 string gmlBramDestroy = DecompileSingle("gml_Object_objBramFight_Destroy_0");
-if (!gmlCoopBossReg.Contains("bkind = 14") || !gmlBramStep2.Contains("scrCoopHasStandingBramPeer") || !gmlBramStep2.Contains("objEnemyGumball") || !gmlBramDestroy.Contains("coop_silent_boss_cleanup"))
-    throw new Exception("Regression: objBramFight bkind=14 sparring sync or silent wipe guard missing!");
+if (!gmlBossDrvSimple.Contains("scrCoopBossDrv_BramFight") || !gmlBramStep2.Contains("scrCoopHasStandingBramPeer") || !gmlBramStep2.Contains("objEnemyGumball") || !gmlBramDestroy.Contains("coop_silent_boss_cleanup"))
+    throw new Exception("Regression: objBramFight bkind=14 V2 driver or silent wipe guard missing!");
 
 string gmlEnemyHP = DecompileSingle("gml_GlobalScript_scrEnemyHP");
 string gmlEnemyGotHit = DecompileSingle("gml_GlobalScript_scrEnemyGotHit");
@@ -437,8 +439,6 @@ if (!gmlBlioneHurt.Contains("clamp(") || !gmlBlioneHp1Step.Contains("clamp(10 - 
     throw new Exception("Regression: Point 1 (Blione leafcol[10] OOB clamp, non-Boss post_hp2 sync, or rm_18_9 guard activation/targeting) missing!");
 if (!gmlBkCreate.Contains("barfspd = 0") || !gmlBkFootCreate.Contains("flPdst = 80") || !gmlCoopBossSync.Contains("pathOrient") || !gmlCoopBossSync.Contains("0.04") || (!gmlCoopBossSync.Contains("objBKhurtfoot") && !gmlCoopBossSync.Contains("573")))
     throw new Exception("Regression: Point 2 (objBlafknoft barfspd/flPdst init or 2P large-stride stomp hurtbox/FX) missing!");
-string gmlBossKernel = DecompileSingle("gml_GlobalScript_scrCoopBossKernel");
-string gmlBossDrvSimple = DecompileSingle("gml_GlobalScript_scrCoopBossDrvSimple");
 if (!gmlFishyCreate.Contains("depth = -5") || !gmlBossDrvSimple.Contains("depth = -5"))
     throw new Exception("Regression: Point 3 (objFishyboss depth = -5 underwater visibility) missing!");
 if (!gmlCoopBossReg.Contains("coop_dying_ticks") || !gmlCoopBossSync.Contains("scrCoopTriggerBlendbjickDeath"))
@@ -458,10 +458,10 @@ if (!gmlCoopCore.Contains("scrCoopSendTxBufToRoomPeers") || !gmlCoopCore.Contain
     throw new Exception("Regression: DRY helpers scrCoopSendTxBufToRoomPeers / scrCoopCollectRoomLivingPlayers missing or not wired!");
 if (!gmlCoopAdapters.Contains("scrCoopTriggerRemoteSpierBlioneMercy") || !gmlCoopAdapters.Contains("scrCoopTickSpierBlionePostFight") || !gmlSpierStep.Contains("scrCoopTickSpierBlionePostFight") || !gmlEnemyDie.Contains("coop_spier_postfight") || !gmlCoopBossSync.Contains("coop_destroy_after_talk"))
     throw new Exception("Regression: SpierBlione post-fight mercy dialogue / destroy-after-talk door guard missing!");
-if (!gmlCoopBossSync.Contains("scrForceBoboFnakHat") || !gmlCoopBossSync.Contains("coop_remote_vrienden_done"))
-    throw new Exception("Regression: FnakkerVriendenCreator pkt=39 dialogue protection / scrForceBoboFnakHat missing!");
-if (!gmlDreamGumStep.Contains("scrCoopSendBossSnapshotNow") || !gmlCoopBossSync.Contains("ATTACK != 99") || !gmlCoopBossSync.Contains("with (objHarft)"))
-    throw new Exception("Regression: Harft ATTACK=99 immediate reliable snapshot or pkt=39 objDreamReward fallback missing!");
+if (!gmlBossDrvSimple.Contains("scrForceBoboFnakHat") || !gmlBossDrvSimple.Contains("coop_remote_vrienden_done"))
+    throw new Exception("Regression: FnakkerVriendenCreator V2 pkt=39 dialogue protection / scrForceBoboFnakHat missing!");
+if (!gmlDreamGumStep.Contains("scrCoopSendBossSnapshotNow") || !gmlBossDrvSimple.Contains("ATTACK != 99") || !gmlBossDrvSimple.Contains("with (objHarft)") || !gmlBossDrvSimple.Contains("objDreamReward"))
+    throw new Exception("Regression: Harft V2 ATTACK=99 immediate reliable snapshot or pkt=39 objDreamReward fallback missing!");
 if (!gmlVerminDestroy.Contains("boss9 = 1") || !gmlTubiasAlarm5.Contains("720") || !gmlBossDrvSimple.Contains("boss9 = 1"))
     throw new Exception("Regression: VerminCreator / Tubias boss9=1 sync or 720px DONE1 distance relaxation missing!");
 if (!gmlChefDestroy.Contains("instance_exists(objBobo)") || !gmlChefCtrlStep.Contains("coop_post_chef_ticks") || !gmlCoopBossSync.Contains("TALK_AFTER") || !gmlCoopCombat.Contains("_prev_rbk_p22"))
@@ -494,12 +494,14 @@ string gmlBossHpStep = DecompileSingle("gml_Object_objBossHP_Step_0");
 if (!gmlBossHpStep.Contains("scrCoopApplyBlafknoftDeathLighting") || !gmlCoopAdapters.Contains("coop_bk_dead_start_ms") || !gmlCoopAdapters.Contains("scrCoopCleanupKingConeIntroAndDoor") || !gmlCoopBossReg.Contains("scrCoopCleanupKingConeIntroAndDoor") || !gmlCoopBossSync.Contains("scrCoopCleanupKingConeIntroAndDoor"))
     throw new Exception("Regression: Blafknoft 3s death flash gentle decay or KingCone late-join chef/door cleanup guard missing!");
 
-// Phase 0 + Phase 1A Strangler Fig Boss V2 Microkernel & Dual-Routing Gate Checks
+// Phase 0 + Phase 1A + Phase 1B Strangler Fig Boss V2 Microkernel & Dual-Routing Gate Checks
 int drumCheckerObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDSFnakkerDrumcirkelChecker"));
 if (!gmlBossKernel.Contains("scrCoopBossKernelInit") || !gmlBossKernel.Contains("coop_bdrv_count = 17") || !gmlBossKernel.Contains("scrCoopBossResolveKindByObject") || !gmlBossKernel.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlBossKernel.Contains("scrCoopBossDrvDispatch") || !gmlBossKernel.Contains("scrCoopBossKernelCleanupClearedHUD") || !gmlBossKernel.Contains("drv_inst == -2") || !gmlBossKernel.Contains("alarmSet(a_idx, 60)") || !gmlBossKernel.Contains("coop_bdrv_protect_intro") || !gmlBossKernel.Contains("coop_bdrv_hit_triggers_die") || !gmlBossKernel.Contains("scrCoopGetBossAggroTarget") || !gmlBossKernel.Contains("scrEnemyGotHit") || !gmlBossKernel.Contains("scrCoopBossDrvDispatch(bkind, 14") || (!gmlBossKernel.Contains("objDSFnakkerDrumcirkelChecker") && !gmlBossKernel.Contains($"case {drumCheckerObjId}:")))
     throw new Exception("Regression: gml_GlobalScript_scrCoopBossKernel missing core V2 microkernel functions, 5 Phase 0 guards, or 3 Phase 1A seam fixes!");
-if (!gmlBossDrvSimple.Contains("scrCoopBossDrv_Fishyboss") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_TLWF") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_VerminCreator") || !gmlBossDrvSimple.Contains("scrCoopSpawnFishyBossLoot") || !gmlBossDrvSimple.Contains("scrCoopWakeUpStoplightBoss") || !gmlBossDrvSimple.Contains("scrCoopPickStoplightTarget") || !gmlBossDrvSimple.Contains("return -2;"))
-    throw new Exception("Regression: gml_GlobalScript_scrCoopBossDrvSimple missing Phase 1A drivers (Fishyboss / TLWF / VerminCreator) or helpers!");
+if (!gmlBossDrvSimple.Contains("scrCoopBossDrv_Fishyboss") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_Dustboss") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_TLWF") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_Chefnaquer") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_Harft") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_BramFight") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_VerminCreator") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_SlabFnakkerBoss") || !gmlBossDrvSimple.Contains("scrCoopBossDrv_FnakkerMiniBoss") || !gmlBossDrvSimple.Contains("scrCoopSpawnFishyBossLoot") || !gmlBossDrvSimple.Contains("scrCoopWakeUpStoplightBoss") || !gmlBossDrvSimple.Contains("scrCoopPickStoplightTarget") || !gmlBossDrvSimple.Contains("scrCoopForceClearNonSlabParFnaks") || !gmlBossDrvSimple.Contains("scrCoopOnAllFnakkersMiniBossCleared") || !gmlBossDrvSimple.Contains("scrCoopWakeOrSpawnBramFight") || !gmlBossDrvSimple.Contains("return -2;"))
+    throw new Exception("Regression: gml_GlobalScript_scrCoopBossDrvSimple missing Phase 1A/1B drivers (1, 3, 5, 6, 8, 14, 15, 16, 17) or helpers!");
+if (gmlCoopBossReg.Contains("bkind = 1;") || gmlCoopBossReg.Contains("bkind = 3;") || gmlCoopBossReg.Contains("bkind = 5;") || gmlCoopBossReg.Contains("bkind = 6;") || gmlCoopBossReg.Contains("bkind = 8;") || gmlCoopBossReg.Contains("bkind = 14;") || gmlCoopBossSync.Contains("scrCoopOnAllFnakkersMiniBossCleared"))
+    throw new Exception("Regression: legacy V1 branches for Phase 1A/1B Bosses were not net-deleted from scrCoopBossRegistry / scrCoopBossSync!");
 int idxMetaFn = gmlBossKernel.IndexOf("function scrCoopBossRegisterMeta");
 int idxEnsureFn = gmlBossKernel.IndexOf("function scrCoopBossEnsureKernelInited");
 if (idxMetaFn < 0 || idxEnsureFn <= idxMetaFn)
@@ -507,28 +509,38 @@ if (idxMetaFn < 0 || idxEnsureFn <= idxMetaFn)
 string metaBody = gmlBossKernel.Substring(idxMetaFn, idxEnsureFn - idxMetaFn);
 if (metaBody.Contains("coop_bdrv_v2[k] = 1") || metaBody.Contains("coop_bdrv_v2[k] = true"))
     throw new Exception("Regression: scrCoopBossRegisterMeta must default coop_bdrv_v2[k] = false!");
-int[] phase1aActive = new[] { 1, 5, 15 };
+int[] phase1Active = new[] { 1, 3, 5, 6, 8, 14, 15, 16, 17 };
 for (int bk = 1; bk <= 17; bk++)
 {
     bool hasEnable = gmlBossKernel.Contains($"coop_bdrv_v2[{bk}] = 1") || gmlBossKernel.Contains($"coop_bdrv_v2[{bk}] = true");
-    if (phase1aActive.Contains(bk))
+    if (phase1Active.Contains(bk))
     {
         if (!hasEnable)
-            throw new Exception($"Regression: Phase 1A must enable global.coop_bdrv_v2[{bk}] = true!");
+            throw new Exception($"Regression: Phase 1B must enable global.coop_bdrv_v2[{bk}] = true!");
     }
     else
     {
         if (hasEnable)
-            throw new Exception($"Regression: Phase 1A must keep un-migrated global.coop_bdrv_v2[{bk}] == false!");
+            throw new Exception($"Regression: Phase 1B must keep un-migrated global.coop_bdrv_v2[{bk}] == false!");
     }
 }
 int idxAfterResolve = gmlBossKernel.IndexOf("function scrCoopBossKernelOnRoomStart");
-if (idxAfterResolve <= 0 || gmlBossKernel.Substring(idxAfterResolve).Contains("object_index =="))
+int idxSetPhase = gmlBossKernel.IndexOf("function scrCoopBossKernelSetPhase");
+if (idxAfterResolve <= 0 || idxSetPhase <= idxAfterResolve || gmlBossKernel.Substring(idxAfterResolve).Contains("object_index =="))
     throw new Exception("Architecture Redline Violation: scrCoopBossKernel general flow functions contain specific Boss 'object_index ==' checks!");
+if (gmlBossKernel.Substring(idxAfterResolve, idxSetPhase - idxAfterResolve).Contains("coop_kboss_room != cur_rm"))
+    throw new Exception("Regression: scrCoopBossKernelOnRoomStart must unconditionally reset room kernel state on same-room reload (Shift+F11)!");
+
+string gmlInvItemsStep = DecompileSingle("gml_Object_objINVitems_Step_0");
+string gmlInvItemsDestroy = DecompileSingle("gml_Object_objINVitems_Destroy_0");
+string gmlQuickslotStep = DecompileSingle("gml_Object_objQuickslotWindow_Step_0");
+if (!gmlInvItemsStep.Contains("coop_mode == 0") || !gmlInvItemsDestroy.Contains("coop_mode == 0") || !gmlInvItemsDestroy.Contains("game_speed <= 0") || !gmlQuickslotStep.Contains("coop_mode == 0") || !gmlQuickslotStep.Contains("0.11"))
+    throw new Exception("Regression: objINVitems / objQuickslotWindow missing co-op bypass for Boss-fight game_speed time-stop / 0.1x slow-mo!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)
     throw new Exception("Regression: Core isolation invariant broken (protocol v2 or core object event counts changed)!");
 
-Console.WriteLine("[Verify-P4] Verified Phase 1A BossKernel + BossDrvSimple (bkind={1,5,15} V2=true, remaining 14 V2=false, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
+Console.WriteLine("[Verify-P4] Verified Phase 1A+1B BossKernel + BossDrvSimple (bkind={1,3,5,6,8,14,15,16,17} V2=true, remaining 8 V2=false, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

@@ -868,39 +868,6 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         scrCoopWakeUpBankkrentPhase2(max(1, post_hp1 + dmg_val), post_hp2);
     }
-    if (best_inst.object_index == objHarft)
-    {
-        with (best_inst)
-        {
-            if (variable_instance_exists(id, "hp") && ATTACK < 99)
-            {
-                var _hdmg = scrDmg(choose(1, 2, 3), 0, hx, hy);
-                _hdmg.COLOR = image_blend;
-                hp -= max(1, dmg_val);
-                Hp[1] = max(0, hp);
-                if (CheckAlarm(10) < 120)
-                {
-                    alarmSet(10, alarm[10] + 10);
-                }
-                if (hp <= 0 && scrCoopAmIBossAuthority(rm_id))
-                {
-                    sprite_index = sprHarft_laugh;
-                    attack_order_at = 9999;
-                    TALKING = false;
-                    ani = 0;
-                    hp = 0;
-                    Hp[1] = 0;
-                    prog = 0;
-                    ATTACK = 99;
-                    x = centerx;
-                    y = centery;
-                    M = 0;
-                    scrCoopSendBossSnapshotNow(true, 1);
-                }
-            }
-        }
-        return 1;
-    }
     if (!variable_instance_exists(best_inst, "Hp"))
     {
         return 0;
@@ -962,15 +929,7 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         with (best_inst)
         {
-            if (object_index == objBramFight)
-            {
-                scrWumHurt(0, 3, 5, dmg_val, false);
-                if (instance_exists(objBossHP))
-                {
-                    scrBossHPupdate();
-                }
-            }
-            else if (object_index == objBKrock)
+            if (object_index == objBKrock)
             {
                 instance_create(hx, hy, objBKrockBreak);
                 var _bk_is_pup = false;
@@ -1664,7 +1623,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                 scrCoopTriggerRemoteSpierBlioneMercy();
                 break;
             }
-            var hp_changed = (object_index == objAllFnakkersAreAMiniBossController) ? (Hp[1] != auth_hp1 || Hp[2] != prev_hp2) : (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
+            var hp_changed = (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
             if (hp_changed)
             {
                 Hp[1] = auth_hp1;
@@ -1688,7 +1647,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                             scrBKhpDown();
                         }
                     }
-                    else if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController && object_index != objSlabFnakkerBoss && object_index != objAllFnakkersAreAMiniBossController && object_index != objVerminCreator)
+                    else if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController)
                     {
                         var _p22_kcx = x;
                         var _p22_is_kc = (object_index == objKingCone);

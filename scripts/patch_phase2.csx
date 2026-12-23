@@ -423,6 +423,25 @@ void ApplyMenuAndHudHooks(CodeImportGroup group)
         "scrBoboDraw();",
         "var _coop_saved_c1 = col[1];\n    if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && global.coop_color_idx > 0)\n    {\n        col[1] = merge_colour(col[1], scrCoopGetColorValue(global.coop_color_idx), 0.65);\n    }\n    scrBoboDraw();\n    col[1] = _coop_saved_c1;"
     );
+
+    // Bypass vanilla Definitive Edition Boss-fight inventory time-stop (game_speed=0) & quickslot slow-mo (game_speed=0.1) in co-op
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objINVitems_Step_0",
+        "if (global.definitive_edition)\n{\n    if (obj_exists(491))\n    {\n        if (M == 0)\n        {\n            global.game_speed = 0;\n        }\n        else\n        {\n            global.game_speed = 1;\n        }\n    }\n}",
+        "if (global.definitive_edition && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0))\n{\n    if (obj_exists(491))\n    {\n        if (M == 0)\n        {\n            global.game_speed = 0;\n        }\n        else\n        {\n            global.game_speed = 1;\n        }\n    }\n}"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objINVitems_Destroy_0",
+        "if (global.definitive_edition)\n{\n    global.game_speed = 1;\n}",
+        "if (global.definitive_edition && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || global.game_speed <= 0))\n{\n    global.game_speed = 1;\n}"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objQuickslotWindow_Step_0",
+        "    global.game_speed = 1;\n    animation = -1;\n    exit;\n}\nelse if (instance_number(objBossHP))\n{\n    global.game_speed = 0.1;\n}",
+        "    if (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || (global.game_speed <= 0.11 && !instance_exists(objDSblafknoftImplode)))\n    {\n        global.game_speed = 1;\n    }\n    animation = -1;\n    exit;\n}\nelse if (instance_number(objBossHP) && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0))\n{\n    global.game_speed = 0.1;\n}"
+    );
 }
 
 // ============================================================================

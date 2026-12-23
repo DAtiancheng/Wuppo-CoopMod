@@ -101,14 +101,7 @@ function scrCoopIsRemoteDestroyableBossObj(arg0)
     switch (arg0)
     {
         case objBlendbjick:
-        case objDustboss:
-        case objTLWF:
-        case objChefnaquer:
-        case objVerminCreator:
         case objKnevis:
-        case objSlabFnakkerBoss:
-        case objAllFnakkersAreAMiniBossController:
-        case objBramFight:
             return true;
         default:
             return false;
@@ -131,32 +124,14 @@ function scrCoopBossGetSyncKind(arg0)
                 bkind = 2;
                 break;
 
-            case objDustboss:
-                bkind = 3;
-                break;
-
             case objKingCone:
                 bkind = 4;
-                break;
-
-            case objChefnaquer:
-                if (instance_exists(objBossHP) && !scrAmITalking())
-                {
-                    bkind = 6;
-                }
                 break;
 
             case objSpierBlione:
                 if (room == rm_18_9 && (!variable_instance_exists(id, "INTRO") || INTRO < 2) && (!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && ((variable_instance_exists(id, "angry") && angry == 1) || instance_exists(objBossHP)) && !scrAmITalking())
                 {
                     bkind = 7;
-                }
-                break;
-
-            case objHarft:
-                if ((!variable_instance_exists(id, "TALKING") || !TALKING) && (!variable_instance_exists(id, "coop_harft_dying") || !coop_harft_dying))
-                {
-                    bkind = 8;
                 }
                 break;
 
@@ -191,10 +166,6 @@ function scrCoopBossGetSyncKind(arg0)
                 {
                     bkind = 13;
                 }
-                break;
-
-            case objBramFight:
-                bkind = 14;
                 break;
 
             default:
@@ -303,26 +274,11 @@ function scrCoopFindActiveSyncBoss()
     if (instance_exists(objBlafknoft)) { return instance_find(objBlafknoft, 0); }
     if (instance_exists(objMurk)) { return instance_find(objMurk, 0); }
     if (instance_exists(objKnevis)) { return instance_find(objKnevis, 0); }
-    if (instance_exists(objDustboss)) { return instance_find(objDustboss, 0); }
     if (instance_exists(objKingCone)) { return instance_find(objKingCone, 0); }
-    if (instance_exists(objChefnaquer))
-    {
-        var ch = instance_find(objChefnaquer, 0);
-        if (scrCoopBossGetSyncKind(ch) > 0) { return ch; }
-    }
     if (instance_exists(objSpierBlione))
     {
         var sb = instance_find(objSpierBlione, 0);
         if (scrCoopBossGetSyncKind(sb) > 0) { return sb; }
-    }
-    if (instance_exists(objHarft))
-    {
-        var hf = instance_find(objHarft, 0);
-        if (scrCoopBossGetSyncKind(hf) > 0) { return hf; }
-    }
-    if (instance_exists(objBramFight))
-    {
-        return instance_find(objBramFight, 0);
     }
     if (instance_exists(objBankkrentDefinitiveController))
     {
@@ -397,7 +353,7 @@ function scrCoopFindAnyLiveBoss()
     if (instance_exists(objChefnaquer))
     {
         var ch = instance_find(objChefnaquer, 0);
-        if (instance_exists(ch) && scrCoopBossGetSyncKind(ch) > 0 && ch.Hp[1] > 0) { return ch; }
+        if (instance_exists(ch) && scrCoopBossKernelFindKindInstance(6) != noone && ch.Hp[1] > 0) { return ch; }
     }
     if (room != rm_9_13 && instance_exists(objSpierBlione))
     {
@@ -407,7 +363,7 @@ function scrCoopFindAnyLiveBoss()
     if (instance_exists(objHarft))
     {
         var hf = instance_find(objHarft, 0);
-        if (instance_exists(hf) && scrCoopBossGetSyncKind(hf) > 0 && (!variable_instance_exists(hf, "Hp") || hf.Hp[1] > 0)) { return hf; }
+        if (instance_exists(hf) && scrCoopBossKernelFindKindInstance(8) != noone && (!variable_instance_exists(hf, "Hp") || hf.Hp[1] > 0)) { return hf; }
     }
     if (instance_exists(objVerminCreator))
     {
@@ -589,7 +545,7 @@ function scrCoopIsBossArenaLocked()
     if (instance_exists(objHarft))
     {
         var hf_l = instance_find(objHarft, 0);
-        if (instance_exists(hf_l) && scrCoopBossGetSyncKind(hf_l) > 0 && (!variable_instance_exists(hf_l, "Hp") || hf_l.Hp[1] > 0))
+        if (instance_exists(hf_l) && scrCoopBossKernelFindKindInstance(8) != noone && (!variable_instance_exists(hf_l, "Hp") || hf_l.Hp[1] > 0))
         {
             return true;
         }

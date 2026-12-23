@@ -691,24 +691,6 @@ function scrCoopExecuteLocalInstantKill()
         return "objBlendbjick(巨灵板)";
     }
 
-    // 6. Dustboss / DUSTBALL (rm_11_8)
-    if (!instance_exists(objDustboss) && instance_exists(objDUSTBALL))
-    {
-        var _dbx = objDUSTBALL.x;
-        var _dby = objDUSTBALL.y;
-        with (objDUSTBALL) { instance_destroy(); }
-        instance_create(_dbx, _dby, objDustboss);
-    }
-    if (instance_exists(objDustboss))
-    {
-        with (objDustboss)
-        {
-            Hp[1] = 0;
-            scrEnemyDie();
-        }
-        return "objDustboss(污妖王)";
-    }
-
     // 8. Murk + MurkMask (rm_8_205)
     if (instance_exists(objMurk))
     {
@@ -749,96 +731,6 @@ function scrCoopExecuteLocalInstantKill()
         return "objKnevis(布瑞维斯)";
     }
 
-    // 11. Bib Fnakkers (rm_42_402 / rm_38_402)
-    if (instance_exists(objSlabFnakkerBoss))
-    {
-        with (objSlabFnakkerBoss)
-        {
-            BOSS_STARTED = true;
-            fightSTARTED = true;
-        }
-        if (instance_exists(objFnakSlab1)) { with (objFnakSlab1) { Hp[1] = 0; scrEnemyDie(); } }
-        if (instance_exists(objFnakSlab2)) { with (objFnakSlab2) { Hp[1] = 0; scrEnemyDie(); } }
-        return "objSlabFnakkerBoss(双煞)";
-    }
-
-    // 12. Church Fnakkers / BramFight (rm_45_398)
-    if (instance_exists(objBramFight))
-    {
-        with (objBramFight) { Hp[1] = 0; scrEnemyDie(); }
-        return "objBramFight";
-    }
-    if (room == rm_45_398 && (instance_exists(objDSFnakkerDrumcirkelChecker) || instance_exists(objFnakkerDrumcirkelController) || instance_exists(objFnakTrommel) || instance_exists(objFnakGnurk1)))
-    {
-        if (instance_exists(objFnakkerDrumcirkelController)) { with (objFnakkerDrumcirkelController) { instance_destroy(); } }
-        if (instance_exists(objFnakker1)) { with (objFnakker1) { Hp[1] = 0; scrEnemyDie(); } }
-        if (instance_exists(objFnakTrommel)) { with (objFnakTrommel) { Hp[1] = 0; scrEnemyDie(); } }
-        if (instance_exists(objFnakGnurk1)) { with (objFnakGnurk1) { Hp[1] = 0; scrEnemyDie(); } }
-        if (instance_exists(objAllFnakkersAreAMiniBossController))
-        {
-            scrCoopOnAllFnakkersMiniBossCleared();
-            with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
-        }
-        return "ChurchFnakkers(教堂鼓圈)";
-    }
-
-    // 13. Fnakker Friends (rm_44_395) & General AllFnakkers MiniBoss
-    if (instance_exists(objAllFnakkersAreAMiniBossController) || (room == rm_44_395 && instance_exists(objFnakkerVriendenCreator) && instance_exists(objFnakker1)))
-    {
-        if (room == rm_44_395 && instance_exists(objFnakkerVriendenCreator))
-        {
-            with (objFnakkerVriendenCreator)
-            {
-                if (STAGE < 5 && STAGE != -1)
-                {
-                    scrCancelAllDialoguesAndChoices();
-                    if (PARALYZE != -1 && instance_exists(PARALYZE))
-                    {
-                        with (PARALYZE) { instance_destroy(); }
-                        PARALYZE = -1;
-                    }
-                    with (objFnakdoorUp) { M = 1; }
-                    STAGE = 5;
-                }
-            }
-        }
-        with (parFnak)
-        {
-            if (object_index == objFnakker1 || (object_index != objFnakSlab1 && object_index != objFnakSlab2 && variable_instance_exists(id, "Hp") && (!variable_instance_exists(id, "violent") || violent)))
-            {
-                Hp[1] = 0;
-                scrEnemyDie();
-            }
-        }
-        if (instance_exists(objAllFnakkersAreAMiniBossController))
-        {
-            scrCoopOnAllFnakkersMiniBossCleared();
-            with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
-        }
-        return "FnakkerFriends(友人团)";
-    }
-
-    if (instance_exists(objFnakTrommel) || instance_exists(objFnakGnurk1))
-    {
-        if (instance_exists(objFnakTrommel)) { with (objFnakTrommel) { Hp[1] = 0; scrEnemyDie(); } }
-        if (instance_exists(objFnakGnurk1)) { with (objFnakGnurk1) { Hp[1] = 0; scrEnemyDie(); } }
-        return "ChurchFnakkers(教堂鼓圈)";
-    }
-
-    // 14. Chefnaquer (rm_43_394)
-    if (instance_exists(objChefnaquer))
-    {
-        var _ch = instance_find(objChefnaquer, 0);
-        scrCoopEnsureBossHPForInstance(_ch, _ch.Hp[1], _ch.Hp[2], "f3_instakill_chef");
-        with (_ch)
-        {
-            violent = true;
-            Hp[1] = 0;
-            scrEnemyDie();
-        }
-        return "objChefnaquer(大厨)";
-    }
-
     // 15. Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8)
     if (instance_exists(objBankkrentDefinitivePhase1Controller))
     {
@@ -854,28 +746,6 @@ function scrCoopExecuteLocalInstantKill()
     {
         scrCoopFinalizeBankkrentPhase1();
         return "objBankkrentBossController";
-    }
-
-    // 16. Harft / Zwepel & Bram sparring fight
-    if (instance_exists(objHarft))
-    {
-        with (objHarft)
-        {
-            TALKING = false;
-            Hp[1] = 0;
-            scrEnemyDie();
-        }
-        return "objHarft";
-    }
-    if (instance_exists(objBramFight))
-    {
-        with (objBramFight)
-        {
-            FIGHT_WON = true;
-            Hp[1] = 0;
-            instance_destroy();
-        }
-        return "objBramFight(布拉姆)";
     }
 
     // 17. 普通房间清怪兜底：秒杀当前房间内所有可战斗普通敌怪

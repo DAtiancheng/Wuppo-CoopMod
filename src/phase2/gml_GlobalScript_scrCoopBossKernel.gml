@@ -67,13 +67,19 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(13, "BankkrentP1",     objBankkrentDefinitivePhase1Controller,objBankkrentDefinitivePhase1Controller,objBankkrentBossController,  rm_39_402,-1,       15, 0,    false, false, false);
     scrCoopBossRegisterMeta(14, "BramFight",       objBramFight,                          objBramFight,                          objBram,                     rm_11_8,  -1,       -1, 63,   false, false, true);
     scrCoopBossRegisterMeta(15, "VerminCreator",   objVerminCreator,                      objVerminCreator,                      objTubias,                   rm_24_399,-1,       9,  0,    true,  false, false);
-    scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,-1,       11, 0,    true,  false, false);
+    scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,rm_38_402,11, 0,    true,  false, false);
     scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   -1,       -1,       12, 0,    true,  false, false);
 
-    // Phase 1A 实弹启用首批 3 个样板 Boss (1=Fishyboss, 5=TLWF, 15=VerminCreator)，其余 14 个保持 false
+    // Phase 1A + 1B 已启用 9 场简单与波次 Boss: {1, 3, 5, 6, 8, 14, 15, 16, 17}，其余 8 场复杂 Boss 保持 false
     global.coop_bdrv_v2[1] = true;
+    global.coop_bdrv_v2[3] = true;
     global.coop_bdrv_v2[5] = true;
+    global.coop_bdrv_v2[6] = true;
+    global.coop_bdrv_v2[8] = true;
+    global.coop_bdrv_v2[14] = true;
     global.coop_bdrv_v2[15] = true;
+    global.coop_bdrv_v2[16] = true;
+    global.coop_bdrv_v2[17] = true;
 
     global.coop_bdrv_snap_dist[9] = 160;
     global.coop_bdrv_snap_dist[11] = 240;
@@ -249,7 +255,7 @@ function scrCoopBossResolveKindByObject(arg0, arg1)
 
             case objFnakSlab1:
             case objFnakSlab2:
-                if (rm_id == rm_42_402)
+                if (rm_id == rm_42_402 || rm_id == rm_38_402)
                 {
                     return 16;
                 }
@@ -295,6 +301,10 @@ function scrCoopBossResolveKindByObject(arg0, arg1)
         if (instance_exists(objAllFnakkersAreAMiniBossController))
         {
             return 17;
+        }
+        if (instance_exists(objSlabFnakkerBoss))
+        {
+            return 16;
         }
         if (rm_id == rm_11_8)
         {
@@ -347,6 +357,7 @@ function scrCoopBossResolveKindByObject(arg0, arg1)
         case rm_24_399:
             return 15;
         case rm_42_402:
+        case rm_38_402:
             return 16;
         case rm_44_395:
         case rm_45_398:
@@ -360,17 +371,14 @@ function scrCoopBossKernelOnRoomStart()
 {
     scrCoopBossEnsureKernelInited();
     var cur_rm = scrCoopGetActualRoom();
-    if (global.coop_kboss_room != cur_rm)
-    {
-        global.coop_kboss_room = cur_rm;
-        global.coop_kboss_kind = 0;
-        global.coop_kboss_phase = 0;
-        global.coop_kboss_owner_pid = 0;
-        global.coop_kboss_phase_ms = current_time;
-        global.coop_kboss_hp1 = 0;
-        global.coop_kboss_hp2 = 0;
-        global.coop_kboss_takeover_pending = false;
-    }
+    global.coop_kboss_room = cur_rm;
+    global.coop_kboss_kind = 0;
+    global.coop_kboss_phase = 0;
+    global.coop_kboss_owner_pid = 0;
+    global.coop_kboss_phase_ms = current_time;
+    global.coop_kboss_hp1 = 0;
+    global.coop_kboss_hp2 = 0;
+    global.coop_kboss_takeover_pending = false;
     return 1;
 }
 
@@ -1830,15 +1838,27 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
     var inst = arg2;
     var extra = arg3;
 
-    // Phase 1A: 首批 3 个样板 Boss (1=Fishyboss, 5=TLWF, 15=VerminCreator) 路由至 scrCoopBossDrvSimple
+    // Phase 1A + 1B: 9 场简单与波次 Boss {1, 3, 5, 6, 8, 14, 15, 16, 17} 路由至 scrCoopBossDrvSimple
     switch (bkind)
     {
         case 1:
             return scrCoopBossDrv_Fishyboss(op, inst, extra);
+        case 3:
+            return scrCoopBossDrv_Dustboss(op, inst, extra);
         case 5:
             return scrCoopBossDrv_TLWF(op, inst, extra);
+        case 6:
+            return scrCoopBossDrv_Chefnaquer(op, inst, extra);
+        case 8:
+            return scrCoopBossDrv_Harft(op, inst, extra);
+        case 14:
+            return scrCoopBossDrv_BramFight(op, inst, extra);
         case 15:
             return scrCoopBossDrv_VerminCreator(op, inst, extra);
+        case 16:
+            return scrCoopBossDrv_SlabFnakkerBoss(op, inst, extra);
+        case 17:
+            return scrCoopBossDrv_FnakkerMiniBoss(op, inst, extra);
         default:
             break;
     }

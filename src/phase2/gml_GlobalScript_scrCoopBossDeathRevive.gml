@@ -88,10 +88,6 @@ function scrCoopSilentClearBossForWipe()
     {
         with (objMiniBlendbjick) { instance_destroy(); }
     }
-    if (instance_exists(objDustboss))
-    {
-        with (objDustboss) { instance_destroy(); }
-    }
     if (instance_exists(objKingCone))
     {
         with (objKingCone) { instance_destroy(); }
@@ -107,14 +103,6 @@ function scrCoopSilentClearBossForWipe()
     if (instance_exists(objKnevis))
     {
         with (objKnevis) { instance_destroy(); }
-    }
-    if (instance_exists(objSlabFnakkerBoss))
-    {
-        with (objSlabFnakkerBoss) { instance_destroy(); }
-    }
-    if (instance_exists(objAllFnakkersAreAMiniBossController))
-    {
-        with (objAllFnakkersAreAMiniBossController) { instance_destroy(); }
     }
     if (room == rm_18_9 && instance_exists(objSpierBlione))
     {
@@ -138,37 +126,6 @@ function scrCoopSilentClearBossForWipe()
     if (instance_exists(objBlioneSlash))
     {
         with (objBlioneSlash) { instance_destroy(); }
-    }
-    if (instance_exists(objChefnaquerRock))
-    {
-        with (objChefnaquerRock) { instance_destroy(); }
-    }
-    if (instance_exists(objChefnaquer))
-    {
-        with (objChefnaquer)
-        {
-            Hp[1] = 10;
-            instance_destroy();
-        }
-    }
-    if (instance_exists(objHarft))
-    {
-        with (objHarft)
-        {
-            ATTACK = 0;
-            speed = 0;
-            alarm[0] = -1;
-            alarm[1] = -1;
-            alarm[2] = -1;
-        }
-    }
-    if (instance_exists(objEnemyGumball))
-    {
-        with (objEnemyGumball) { instance_destroy(); }
-    }
-    if (instance_exists(objBramFight))
-    {
-        with (objBramFight) { instance_destroy(); }
     }
     if (instance_exists(objBankkrentDefinitiveController))
     {
