@@ -881,12 +881,15 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             {
                 if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
                 {
+                    var _prev_rbk_fb = variable_global_exists("coop_handling_remote_bosskill") ? global.coop_handling_remote_bosskill : false;
+                    global.coop_handling_remote_bosskill = true;
                     Hp[1] = 0;
                     event_perform(ev_alarm, 2);
+                    global.coop_handling_remote_bosskill = _prev_rbk_fb;
                     coop_boss_loot_done = true;
                     Hp[1] = -1000;
                 }
-                if (ry >= (ystart + 65))
+                if (move != 2 && sprite_index != sprSuperFishySpew2 && move == 1 && ry >= (ystart + 68))
                 {
                     instance_destroy();
                 }
@@ -1667,17 +1670,21 @@ function scrCoopPuppetStepBoss()
         depth = -5;
         d_hspeed = 0;
         vsp = 0;
-        if ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || Hp[1] <= -900)
+        var _fishy_dying_done = ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || Hp[1] <= -900);
+        if (_fishy_dying_done && move != 2 && sprite_index != sprSuperFishySpew2 && move == 1)
         {
-            coop_boss_net_y += (2.5 * global.DELTA);
-            y = coop_boss_net_y;
+            if (coop_boss_net_vy >= 0)
+            {
+                coop_boss_net_y += (2.5 * global.DELTA);
+                y = coop_boss_net_y;
+            }
             if (y >= (ystart + 68))
             {
                 instance_destroy();
                 return 1;
             }
         }
-        else if (move == 3 && place_meeting(x, y, objBobo))
+        else if (!_fishy_dying_done && move == 3 && place_meeting(x, y, objBobo))
         {
             with (objBobo)
             {
@@ -1779,6 +1786,10 @@ function scrCoopPuppetStepBoss()
                 ANGLE += _adiff * clamp(0.45 * global.DELTA, 0.2, 0.85);
             }
         }
+        if (M != 5 && M != 5.1)
+        {
+            ANGLE = ((ANGLE mod 360) + 360) mod 360;
+        }
         image_angle = ANGLE;
 
         var _foff;
@@ -1879,7 +1890,7 @@ function scrCoopPuppetStepBoss()
                     {
                         _ft_inst.coop_stepping = false;
                         _ft_inst.coop_step_prog = 0;
-                        if (!variable_instance_exists(_ft_inst, "coop_plant_valid") || !_ft_inst.coop_plant_valid || M == 7 || M == 8 || point_distance(_ft_inst.coop_plant_x, _ft_inst.coop_plant_y, _tx_arr[_fi], _ty_arr[_fi]) > 170)
+                        if (!variable_instance_exists(_ft_inst, "coop_plant_valid") || !_ft_inst.coop_plant_valid || M == 7 || M == 8 || point_distance(_ft_inst.coop_plant_x, _ft_inst.coop_plant_y, _tx_arr[_fi], _ty_arr[_fi]) > 170 || abs(angle_difference(_ft_inst.coop_plant_ang, _tang_arr[_fi])) > 25)
                         {
                             _ft_inst.coop_plant_valid = true;
                             _ft_inst.coop_plant_x = _tx_arr[_fi];

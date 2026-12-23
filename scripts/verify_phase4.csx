@@ -460,5 +460,17 @@ if (!gmlVerminDestroy.Contains("boss9 = 1") || !gmlTubiasAlarm5.Contains("720") 
 if (!gmlChefDestroy.Contains("instance_exists(objBobo)") || !gmlChefCtrlStep.Contains("coop_post_chef_ticks") || !gmlCoopBossSync.Contains("TALK_AFTER") || !gmlCoopCombat.Contains("_prev_rbk_p22"))
     throw new Exception("Regression: Chefnaquer Destroy/Controller post-cutscene fallback or pkt=22/33 remote_bosskill / KingCone TALK_AFTER guard missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths OK!");
+// Blafknoft negative rock frame clamp + 4-foot cohesion & Fishyboss X-eyes 360f death animation verification
+string gmlBkHpDown = DecompileSingle("gml_GlobalScript_scrBKhpDown");
+string gmlBkRockStep = DecompileSingle("gml_Object_objBKrock_Step_0");
+string gmlDrawBkHead = DecompileSingle("gml_GlobalScript_scrDrawBKhead");
+string gmlBkStep = DecompileSingle("gml_Object_objBlafknoft_Step_0");
+if (!gmlBkHpDown.Contains("clamp(") || !gmlBkRockStep.Contains("clamp(") || !gmlDrawBkHead.TrimStart().StartsWith("function ") || !gmlDrawBkHead.Contains("clamp("))
+    throw new Exception("Regression: objBKrock / scrBKhpDown / scrDrawBKhead missing [0, 4] negative image_index wrap guard!");
+if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.Contains("340") || !gmlCoopBossSync.Contains("> 25"))
+    throw new Exception("Regression: objBlafknoft 4-foot cohesive path snap / 340px ceiling-floor split self-heal / Puppet >25deg angle refresh missing!");
+if (!gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || !gmlCoopBossReg.Contains("360") || !gmlCoopBossSync.Contains("_fishy_dying_done") || !gmlCoopBossSync.Contains("move != 2") || !gmlCoopDebug.Contains("sprSuperFishySpew2"))
+    throw new Exception("Regression: objFishyboss 360f X-eyes death animation protection / Puppet move!=2 surface guard / F3 spew-to-X-eyes animation missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths + Blafknoft 4-foot cohesion & Fishyboss X-eyes death OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

@@ -622,6 +622,37 @@ function scrCoopIsBossArenaLocked()
 
 function scrCoopIsRoomBossDeadOrGone()
 {
+    if (instance_exists(objFishyboss))
+    {
+        var _fb_chk = instance_find(objFishyboss, 0);
+        if (instance_exists(_fb_chk))
+        {
+            if (_fb_chk.Hp[1] > 0)
+            {
+                return false;
+            }
+            if (instance_exists(objBossHP))
+            {
+                with (objBossHP)
+                {
+                    if (vspeed == 0)
+                    {
+                        vspeed = -10;
+                        alarmSet(1, 20);
+                    }
+                }
+            }
+            if (!variable_instance_exists(_fb_chk, "coop_fishy_dying_ticks"))
+            {
+                _fb_chk.coop_fishy_dying_ticks = 0;
+            }
+            _fb_chk.coop_fishy_dying_ticks += 1;
+            if (_fb_chk.coop_fishy_dying_ticks < 360)
+            {
+                return false;
+            }
+        }
+    }
     if (instance_exists(objBlendbjickDeath))
     {
         var _bbd_chk = instance_find(objBlendbjickDeath, 0);

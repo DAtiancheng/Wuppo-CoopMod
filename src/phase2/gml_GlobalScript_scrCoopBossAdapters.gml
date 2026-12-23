@@ -400,39 +400,9 @@ function scrCoopOnBossAuthorityStep()
             }
             if (M != 5 && M != 5.1 && M != 7.1 && M != 7.2 && M != 7.3 && instance_exists(objBKpath))
             {
-                for (var _fi = 1; _fi <= 4; _fi += 1)
-                {
-                    if (instance_exists(foot[_fi]))
-                    {
-                        with (foot[_fi])
-                        {
-                            if (instance_exists(TARGET))
-                            {
-                                with (TARGET)
-                                {
-                                    scrBK_ConnectToPath(FOOT.x, FOOT.y);
-                                    image_angle = 90 + scrBK_pathAngle();
-                                    path_position = path_get_nearest_pos(objBKpath.mypath, x, y);
-                                    pOsition = path_position;
-                                    SetStep = 0;
-                                }
-                                x = TARGET.x;
-                                y = TARGET.y;
-                                ANGLE = TARGET.image_angle;
-                                oldX = x;
-                                oldY = y;
-                                targX = x;
-                                targY = y;
-                                targAng = ANGLE;
-                                oldAng = ANGLE;
-                            }
-                            M = 2;
-                            PROG = 0;
-                        }
-                    }
-                }
+                scrCoopSnapBlafknoftFeetCohesive((M == 8 || M == 9.1 || M == 9.2) && y > 700);
             }
-            if (instance_exists(foot[FootTurn]))
+            if ((M == 1 || M == 2) && instance_exists(foot[FootTurn]))
             {
                 foot[FootTurn].M = 0;
             }
@@ -532,6 +502,51 @@ function scrCoopOnBossAuthorityStep()
         }
     }
 
+    if (object_index == objBlafknoft && !DEAD)
+    {
+        if (M != 5 && M != 5.1)
+        {
+            ANGLE = ((ANGLE mod 360) + 360) mod 360;
+        }
+        var _prev_bkm = variable_instance_exists(id, "coop_bk_prev_m") ? coop_bk_prev_m : M;
+        coop_bk_prev_m = M;
+        if ((_prev_bkm == 5 || _prev_bkm == 5.1 || _prev_bkm == 8) && M == 9.1 && y > 700)
+        {
+            scrCoopSnapBlafknoftFeetCohesive(true);
+        }
+        else if ((M == 0 || M == 1 || M == 2) && instance_exists(objBKpath))
+        {
+            var _min_fy = 999999;
+            var _max_fy = -999999;
+            var _max_fdist = 0;
+            var _fcnt = 0;
+            for (var _cfi = 1; _cfi <= 4; _cfi += 1)
+            {
+                if (instance_exists(foot[_cfi]))
+                {
+                    _fcnt += 1;
+                    var _cfy = foot[_cfi].y;
+                    if (_cfy < _min_fy) { _min_fy = _cfy; }
+                    if (_cfy > _max_fy) { _max_fy = _cfy; }
+                    var _cfd = point_distance(x, y, foot[_cfi].x, _cfy);
+                    if (_cfd > _max_fdist) { _max_fdist = _cfd; }
+                }
+            }
+            if (_fcnt == 4 && ((_max_fy - _min_fy) > 340 || _max_fdist > 340))
+            {
+                scrCoopSnapBlafknoftFeetCohesive(false);
+                if (M == 1 || M == 2)
+                {
+                    FootTurn = clamp(round(FootTurn), 1, 4);
+                    if (instance_exists(foot[FootTurn]))
+                    {
+                        foot[FootTurn].M = 0;
+                    }
+                }
+            }
+        }
+    }
+
     if (object_index == objBlafknoft && !DEAD && M == 1)
     {
         startupPROG = max(startupPROG, 0.25);
@@ -584,6 +599,114 @@ function scrCoopOnBossAuthorityStep()
         if (object_index == objChefnaquer)
         {
             TARGET = tgt;
+        }
+    }
+    return 1;
+}
+function scrCoopSnapBlafknoftFeetCohesive(arg0)
+{
+    var _force_ground = (arg0 != 0);
+    var _foff;
+    _foff[1] = 108;
+    _foff[2] = 44;
+    _foff[3] = -64;
+    _foff[4] = -128;
+
+    if (!instance_exists(objBKpath))
+    {
+        if (_force_ground)
+        {
+            ANGLE = 0;
+            UPPP = 66;
+            for (var _gfi = 1; _gfi <= 4; _gfi += 1)
+            {
+                if (instance_exists(foot[_gfi]))
+                {
+                    with (foot[_gfi])
+                    {
+                        x = other.x + _foff[_gfi];
+                        y = (variable_instance_exists(id, "YBACKUP") && YBACKUP > 860) ? YBACKUP : 944;
+                        ANGLE = 0;
+                        oldX = x;
+                        oldY = y;
+                        targX = x;
+                        targY = y;
+                        targAng = 0;
+                        oldAng = 0;
+                        M = 2;
+                        PROG = 0;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    var _qx = _force_ground ? clamp(x, 220, 1320) : x;
+    var _qy = _force_ground ? 944 : y;
+    var _base_p = path_get_nearest_pos(objBKpath.mypath, _qx, _qy);
+    var _bx = path_get_x(objBKpath.mypath, _base_p);
+    var _by = path_get_y(objBKpath.mypath, _base_p);
+    var _or_p = path_get_nearest_pos(objBKpath.pathOrient, _bx, _by);
+    var _ox = path_get_x(objBKpath.pathOrient, _or_p);
+    var _oy = path_get_y(objBKpath.pathOrient, _or_p);
+    var _base_ang = _force_ground ? 0 : (90 + point_direction(_bx, _by, _ox, _oy));
+
+    if (_force_ground)
+    {
+        ANGLE = 0;
+        UPPP = 66;
+    }
+    else
+    {
+        ANGLE = ((_base_ang mod 360) + 360) mod 360;
+    }
+
+    for (var _fi = 1; _fi <= 4; _fi += 1)
+    {
+        var _qfx = _bx + lengthdir_x(_foff[_fi], _base_ang);
+        var _qfy = _by + lengthdir_y(_foff[_fi], _base_ang);
+        if (_force_ground)
+        {
+            _qfy = 944;
+        }
+        if (instance_exists(foot[_fi]))
+        {
+            with (foot[_fi])
+            {
+                if (instance_exists(TARGET))
+                {
+                    with (TARGET)
+                    {
+                        scrBK_ConnectToPath(_qfx, _qfy);
+                        image_angle = 90 + scrBK_pathAngle();
+                        path_position = path_get_nearest_pos(objBKpath.mypath, x, y);
+                        pOsition = path_position;
+                        SetStep = 0;
+                    }
+                    x = TARGET.x;
+                    y = TARGET.y;
+                    ANGLE = _force_ground ? 0 : TARGET.image_angle;
+                }
+                else
+                {
+                    x = _qfx;
+                    y = _qfy;
+                    ANGLE = _base_ang;
+                }
+                if (_force_ground)
+                {
+                    YBACKUP = y;
+                }
+                oldX = x;
+                oldY = y;
+                targX = x;
+                targY = y;
+                targAng = ANGLE;
+                oldAng = ANGLE;
+                M = 2;
+                PROG = 0;
+            }
         }
     }
     return 1;

@@ -1360,6 +1360,21 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if ((dir == 1 && objBobo.x < x && x > 480) || (dir == -1 && objBobo.x > x && x < 1064))",
         "var _bk_ax = scrCoopBossTgtX();\n    if ((dir == 1 && _bk_ax < x && x > 480) || (dir == -1 && _bk_ax > x && x < 1064))"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "UPPP = 66;\n        M = 9.1;\n        UPPPspd = -12;\n        with (foot[1].object_index)\n        {\n            y = YBACKUP;\n        }",
+        "UPPP = 66;\n        ANGLE = 0;\n        M = 9.1;\n        UPPPspd = -12;\n        scrCoopSnapBlafknoftFeetCohesive(1);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "d_gravity = 0.5;\n        M = 5;\n        angleSpd = 0;\n        d_vspeed = UPPPspd;",
+        "ANGLE = ((ANGLE mod 360) + 360) mod 360;\n        d_gravity = 0.5;\n        M = 5;\n        angleSpd = 0;\n        d_vspeed = UPPPspd;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "d_vspeed = 0;\n        d_gravity = 0;\n        for (i = 1; i <= 4; i += 1)\n        {\n            with (foot[i])\n            {\n                with (TARGET)\n                {\n                    scrBK_ConnectToPath(FOOT.x, FOOT.y);\n                    image_angle = 90 + scrBK_pathAngle();\n                    path_position = path_get_nearest_pos(objBKpath.mypath, x, y);\n                }\n                x = TARGET.x;\n                y = TARGET.y;\n                ANGLE = TARGET.image_angle;\n                oldX = x;\n                oldY = y;\n                targX = x;\n                targY = y;\n                targAng = ANGLE;\n                oldAng = ANGLE;\n            }\n        }",
+        "d_vspeed = 0;\n        d_gravity = 0;\n        scrCoopSnapBlafknoftFeetCohesive(1);"
+    );
     group.QueuePrepend(
         "gml_Object_objBlafknoft_Alarm_0",
         "if (scrCoopIsBossPuppet())\n{\n    img[1] = (img[1] + 1) mod 4;\n    alarmSet(0, (prepBlaf > 0) ? 6 : 8);\n    if (floor(M) == 9)\n    {\n        var _pwox = x + lengthdir_x(100, ANGLE + 90) + lengthdir_x(dir * 150, ANGLE);\n        var _pwoy = y + lengthdir_y(100, ANGLE + 90) + lengthdir_y(dir * 150, ANGLE);\n        instance_create(_pwox, _pwoy, objBlafknoftWave);\n    }\n    exit;\n}\n"
@@ -1411,6 +1426,20 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend(
         "gml_Object_objBlafknoftFoot_Step_0",
         "if (instance_exists(objBlafknoft))\n{\n    var _bkf_pup = false;\n    with (objBlafknoft) { _bkf_pup = scrCoopIsBossPuppet(); }\n    if (_bkf_pup) { exit; }\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
+        "image_index = round((1 - (Hp[1] / Hp[2])) * 4);\n    if (image_index > 4)\n    {\n        image_index = 4;\n    }",
+        "image_index = clamp(round((1 - (Hp[1] / max(1, Hp[2]))) * 4), 0, 4);"
+    );
+    group.QueueAppend(
+        "gml_Object_objBKrock_Step_0",
+        "\nimage_index = clamp(round(image_index), 0, 4);\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawBKhead",
+        "draw_sprite_ext(sprite_index, image_index, x, y, image_xscale * XSCALE, image_yscale, image_angle, image_blend, image_alpha);",
+        "image_index = clamp(round(image_index), 0, 4);\n            draw_sprite_ext(sprite_index, image_index, x, y, image_xscale * XSCALE, image_yscale, image_angle, image_blend, image_alpha);"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBKhpDown",
