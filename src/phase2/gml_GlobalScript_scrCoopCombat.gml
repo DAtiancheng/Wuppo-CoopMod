@@ -86,7 +86,17 @@ function scrCoopGetBossAuthorityPid(arg0)
     {
         return 1;
     }
-    var local_elig = (scrCoopIsLocalInActiveBossFight() || scrCoopIsLocalBossPrereqMet(rm_id, 0));
+    var local_in_boss = scrCoopIsLocalInActiveBossFight();
+    var local_elig = (local_in_boss || scrCoopIsLocalBossPrereqMet(rm_id, 0));
+
+    var act_alive_pid = 0;
+    var act_alive_seq = 2000000000;
+    var found_act_alive = false;
+
+    var act_any_pid = 0;
+    var act_any_seq = 2000000000;
+    var found_act_any = false;
+
     var best_alive_pid = 0;
     var best_alive_seq = 2000000000;
     var found_alive = false;
@@ -101,25 +111,44 @@ function scrCoopGetBossAuthorityPid(arg0)
         {
             if (slot_active[i] && slot_room[i] == rm_id)
             {
-                var elig = (i == global.coop_local_pid) ? local_elig : (slot_in_boss[i] || slot_boss_ready[i]);
+                var in_boss = (i == global.coop_local_pid) ? local_in_boss : slot_in_boss[i];
+                var elig = (i == global.coop_local_pid) ? local_elig : (in_boss || slot_boss_ready[i]);
+                var s = slot_room_seq[i];
+                if (s <= 0)
+                {
+                    s = 1000000000 + i;
+                }
+                var is_dead = slot_dead[i];
+                if (i == global.coop_local_pid)
+                {
+                    is_dead = ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0));
+                    slot_dead[i] = is_dead;
+                }
+                if (in_boss)
+                {
+                    if (!found_act_any || s < act_any_seq || (s == act_any_seq && i < act_any_pid))
+                    {
+                        found_act_any = true;
+                        act_any_seq = s;
+                        act_any_pid = i;
+                    }
+                    if (!is_dead)
+                    {
+                        if (!found_act_alive || s < act_alive_seq || (s == act_alive_seq && i < act_alive_pid))
+                        {
+                            found_act_alive = true;
+                            act_alive_seq = s;
+                            act_alive_pid = i;
+                        }
+                    }
+                }
                 if (elig)
                 {
-                    var s = slot_room_seq[i];
-                    if (s <= 0)
-                    {
-                        s = 1000000000 + i;
-                    }
                     if (!found_any || s < best_any_seq || (s == best_any_seq && i < best_any_pid))
                     {
                         found_any = true;
                         best_any_seq = s;
                         best_any_pid = i;
-                    }
-                    var is_dead = slot_dead[i];
-                    if (i == global.coop_local_pid)
-                    {
-                        is_dead = ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0));
-                        slot_dead[i] = is_dead;
                     }
                     if (!is_dead)
                     {
@@ -133,6 +162,14 @@ function scrCoopGetBossAuthorityPid(arg0)
                 }
             }
         }
+    }
+    if (found_act_alive && act_alive_pid > 0)
+    {
+        return act_alive_pid;
+    }
+    if (found_act_any && act_any_pid > 0)
+    {
+        return act_any_pid;
     }
     if (found_alive && best_alive_pid > 0)
     {
@@ -1532,8 +1569,17 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
         scrCoopLogThrottled("hp_prereq_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
+    if (instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4 && auth_hp1 > 0)
+    {
+        if (!objCoopManager.slot_in_boss[sender_pid])
+        {
+            scrCoopNoteSlotEnteredBoss(sender_pid, rm_id);
+        }
+        objCoopManager.slot_in_boss[sender_pid] = true;
+    }
     if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objFishyboss)
     {
+        scrCoopCachePendingBossState(rm_id, b_obj, auth_hp1, auth_hp2, 0, 0, false);
         scrCoopLogThrottled("hp_cut_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }

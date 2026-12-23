@@ -332,6 +332,10 @@ function scrCoopOnBossAuthorityStep()
             {
                 alarmSet(2, 15);
             }
+            if (room == rm_18_9 && global.definitive_edition && Hp[1] > 0 && (!variable_instance_exists(id, "INTRO") || INTRO < 2) && (!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && !instance_exists(objDefinitiveSpierBlioneBossBattle))
+            {
+                instance_create(x, y, objDefinitiveSpierBlioneBossBattle);
+            }
         }
         else if (object_index == objHarft)
         {
@@ -887,6 +891,19 @@ function scrCoopSpawnFishyBossLoot()
         gift2.vsp = -6.5;
     }
     return 1;
+}
+function scrCoopShouldSkipSpierBlioneFightToMercy()
+{
+    if (object_index != objSpierBlione || room != rm_18_9 || !instance_exists(objCoopManager))
+    {
+        return false;
+    }
+    if (objCoopManager.pending_boss_rm == room && objCoopManager.pending_boss_obj == objSpierBlione && objCoopManager.pending_boss_hp1 <= 0 && (current_time - objCoopManager.pending_boss_ms) < 30000)
+    {
+        scrCoopTriggerRemoteSpierBlioneMercy();
+        return true;
+    }
+    return false;
 }
 function scrCoopTriggerRemoteSpierBlioneMercy()
 {

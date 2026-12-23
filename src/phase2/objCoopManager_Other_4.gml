@@ -63,6 +63,11 @@ if (global.coop_mode != 0)
     var cur_rm = scrCoopGetActualRoom();
     if (cur_rm != last_synced_room)
     {
+        if (pending_boss_rm != cur_rm)
+        {
+            pending_boss_rm = -1;
+            pending_boss_has_pos = false;
+        }
         last_synced_room = cur_rm;
         scrCoopSendRoomChange(cur_rm);
     }

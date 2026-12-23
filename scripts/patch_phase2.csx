@@ -1214,8 +1214,8 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_11",
-        "objBlione1.angry = true;",
-        "if (instance_exists(objBlione1))\n    {\n        with (objBlione1) { angry = true; }\n    }"
+        "angry = true;\n    objBlione1.angry = true;",
+        "if (room == rm_18_9 && scrCoopShouldSkipSpierBlioneFightToMercy()) { exit; }\n    angry = true;\n    if (instance_exists(objBlione1))\n    {\n        with (objBlione1) { angry = true; }\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_1",
@@ -1229,7 +1229,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueuePrepend(
         "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
-        "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\n"
+        "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\nvar _dsb_mode = 0;\nwith (objSpierBlione)\n{\n    if ((variable_instance_exists(id, \"coop_spier_postfight\") && coop_spier_postfight) || (variable_instance_exists(id, \"INTRO\") && INTRO >= 2))\n    {\n        _dsb_mode = -1;\n    }\n    else if (scrCoopIsBossPuppet())\n    {\n        _dsb_mode = 1;\n    }\n}\nif (_dsb_mode < 0) { instance_destroy(); exit; }\nif (_dsb_mode > 0) { ani_override = false; exit; }\n"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",

@@ -1230,6 +1230,51 @@ function scrCoopHostUpdateSlotRoom(arg0, arg1)
     return changed;
 }
 
+function scrCoopNoteSlotEnteredBoss(arg0, arg1)
+{
+    var pid = arg0;
+    var cur_rm = arg1;
+    if (!instance_exists(objCoopManager) || pid < 1 || pid > 4 || cur_rm < 0)
+    {
+        return 0;
+    }
+    var _need_roster = false;
+    with (objCoopManager)
+    {
+        var _peer_fighting = false;
+        var _max_seq = slot_room_seq[pid];
+        for (var _bi = 1; _bi <= 4; _bi += 1)
+        {
+            if (_bi != pid && slot_active[_bi] && slot_room[_bi] == cur_rm && slot_in_boss[_bi])
+            {
+                _peer_fighting = true;
+                if (slot_room_seq[_bi] > _max_seq)
+                {
+                    _max_seq = slot_room_seq[_bi];
+                }
+            }
+        }
+        if (_peer_fighting)
+        {
+            if (global.coop_mode == 1)
+            {
+                host_room_enter_counter = max(host_room_enter_counter + 1, _max_seq + 1);
+                slot_room_seq[pid] = host_room_enter_counter;
+                _need_roster = true;
+            }
+            else if (pid == global.coop_local_pid)
+            {
+                slot_room_seq[pid] = max(slot_room_seq[pid], _max_seq + 1);
+            }
+        }
+    }
+    if (_need_roster)
+    {
+        scrCoopBroadcastRoster();
+    }
+    return 1;
+}
+
 function scrCoopBroadcastRoster()
 {
     with (objCoopManager)
@@ -1907,7 +1952,12 @@ function scrCoopWriteLocalBoboBlock(arg0)
     }
     if (instance_exists(objCoopManager) && global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
     {
-        objCoopManager.slot_in_boss[global.coop_local_pid] = ((_phase_bits & 16) != 0);
+        var _now_in_boss = ((_phase_bits & 16) != 0);
+        if (_now_in_boss && !objCoopManager.slot_in_boss[global.coop_local_pid])
+        {
+            scrCoopNoteSlotEnteredBoss(global.coop_local_pid, cur_rm);
+        }
+        objCoopManager.slot_in_boss[global.coop_local_pid] = _now_in_boss;
         objCoopManager.slot_boss_ready[global.coop_local_pid] = ((_phase_bits & 32) != 0);
     }
     if (!instance_exists(objBobo))
@@ -2023,7 +2073,12 @@ function scrCoopReadToAvatar(arg0, arg1)
         }
         slot_last_seen[pid] = current_time;
         slot_dead[pid] = (r_flags & 4) ? true : false;
-        slot_in_boss[pid] = ((r_pup1 & 16) != 0);
+        var _rem_in_boss = ((r_pup1 & 16) != 0);
+        if (_rem_in_boss && !slot_in_boss[pid])
+        {
+            scrCoopNoteSlotEnteredBoss(pid, r_room);
+        }
+        slot_in_boss[pid] = _rem_in_boss;
         slot_boss_ready[pid] = ((r_pup1 & 32) != 0);
     }
 

@@ -190,6 +190,33 @@ function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
     }
     return 1;
 }
+function scrCoopCachePendingBossState(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
+{
+    if (!instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var _has_pos = arg6;
+    with (objCoopManager)
+    {
+        if (pending_boss_rm != arg0 || pending_boss_obj != arg1)
+        {
+            pending_boss_has_pos = false;
+        }
+        pending_boss_rm = arg0;
+        pending_boss_obj = arg1;
+        pending_boss_hp1 = arg2;
+        pending_boss_hp2 = arg3;
+        if (_has_pos)
+        {
+            pending_boss_x = arg4;
+            pending_boss_y = arg5;
+            pending_boss_has_pos = true;
+        }
+        pending_boss_ms = current_time;
+    }
+    return 1;
+}
 function scrCoopSendBossSnapshotNow()
 {
     var force_tcp = (argument_count > 0) ? argument[0] : false;
@@ -336,6 +363,16 @@ function scrCoopSendBossSnapshotNow()
             if (variable_instance_exists(id, "angry") && angry) { form_flags = form_flags | 1; }
             if (variable_instance_exists(id, "free") && free) { form_flags = form_flags | 2; }
             if (variable_instance_exists(id, "RUN") && RUN) { form_flags = form_flags | 4; }
+            if (variable_instance_exists(id, "got_stick") && got_stick) { form_flags = form_flags | 8; }
+            var _sb_ani_ovr = false;
+            if (instance_exists(objDefinitiveSpierBlioneBossBattle))
+            {
+                with (objDefinitiveSpierBlioneBossBattle)
+                {
+                    if (ani_override) { _sb_ani_ovr = true; }
+                }
+            }
+            if (_sb_ani_ovr) { form_flags = form_flags | 16; }
             bvx = variable_instance_exists(id, "wspeed") ? wspeed : 0;
             bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
             b_sub_img = variable_instance_exists(id, "img") ? img : 0;
@@ -343,6 +380,9 @@ function scrCoopSendBossSnapshotNow()
             bp1 = variable_instance_exists(id, "move") ? move : 0;
             bp2 = variable_instance_exists(id, "head") ? head : 0;
             bp3 = variable_instance_exists(id, "weapon") ? weapon : 0;
+            bp4 = variable_instance_exists(id, "FULL_ANGLE") ? FULL_ANGLE : 0;
+            bp5 = variable_instance_exists(id, "DJUMP_ANGLE") ? DJUMP_ANGLE : 0;
+            bp6 = variable_instance_exists(id, "ang_arm1") ? ang_arm1 : 0;
         }
         else if (bkind == 8)
         {
@@ -688,9 +728,18 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
         scrCoopLogThrottled("snap_prereq_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=33(BossSnapshot) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
+    if (instance_exists(objCoopManager) && s_pid >= 1 && s_pid <= 4 && (r_hp1 > 0 || (b_obj == objBlafknoft && (form_flags & 4) == 0)))
+    {
+        if (!objCoopManager.slot_in_boss[s_pid])
+        {
+            scrCoopNoteSlotEnteredBoss(s_pid, rm_id);
+        }
+        objCoopManager.slot_in_boss[s_pid] = true;
+    }
     var _is_bankkrent_ctrl = (b_obj == objBankkrentDefinitiveController || b_obj == objBankkrentDefinitivePhase1Controller || b_obj == objBankkrentBossController);
     if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && !_is_bankkrent_ctrl && b_obj != objFishyboss)
     {
+        scrCoopCachePendingBossState(rm_id, b_obj, r_hp1, r_hp2, rx, ry, true);
         scrCoopLogThrottled("snap_cut_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=33(BossSnapshot) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
@@ -1062,6 +1111,8 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                 angry = sb_want_angry;
                 free = (form_flags & 2) ? 1 : 0;
                 RUN = (form_flags & 4) ? true : false;
+                got_stick = (form_flags & 8) ? true : false;
+                coop_sb_ani_ovr = ((form_flags & 16) != 0);
                 img = round(r_sub_img);
                 dir = (r_dir < 0) ? -1 : 1;
                 wspeed = rvx;
@@ -1069,6 +1120,13 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                 move = r_bp1;
                 head = round(r_bp2);
                 weapon = round(r_bp3);
+                FULL_ANGLE = r_bp4;
+                DJUMP_ANGLE = r_bp5;
+                if (coop_sb_ani_ovr)
+                {
+                    ang_arm1 = r_bp6;
+                    ang_arm2 = (r_bp6 < -20) ? r_bp6 : (180 + (8 * vsp));
+                }
             }
         }
         else if (b_obj == objHarft)
@@ -1726,7 +1784,10 @@ function scrCoopPuppetStepBoss()
     }
     else if (object_index == objSpierBlione)
     {
-        scrBlioneAnimations();
+        if (!variable_instance_exists(id, "coop_sb_ani_ovr") || !coop_sb_ani_ovr)
+        {
+            scrBlioneAnimations();
+        }
     }
     else if (object_index == objBramFight)
     {
@@ -3143,6 +3204,65 @@ function scrCoopOnLocalBossTriggered()
         return 0;
     }
 
+    var _peer_already_in_boss = false;
+    if (instance_exists(objCoopManager) && global.coop_local_pid >= 1 && global.coop_local_pid <= 4)
+    {
+        for (var _pbi = 1; _pbi <= 4; _pbi += 1)
+        {
+            if (_pbi != global.coop_local_pid && objCoopManager.slot_active[_pbi] && objCoopManager.slot_room[_pbi] == my_rm && objCoopManager.slot_in_boss[_pbi])
+            {
+                _peer_already_in_boss = true;
+                break;
+            }
+        }
+        if (!objCoopManager.slot_in_boss[global.coop_local_pid])
+        {
+            scrCoopNoteSlotEnteredBoss(global.coop_local_pid, my_rm);
+        }
+        objCoopManager.slot_in_boss[global.coop_local_pid] = true;
+    }
+
+    if (_peer_already_in_boss && instance_exists(objCoopManager))
+    {
+        if (objCoopManager.pending_boss_rm == my_rm && (current_time - objCoopManager.pending_boss_ms) < 30000)
+        {
+            if (object_index == objSpierBlione && objCoopManager.pending_boss_hp1 <= 0)
+            {
+                scrCoopTriggerRemoteSpierBlioneMercy();
+                return 1;
+            }
+            if (objCoopManager.pending_boss_hp1 > 0 && variable_instance_exists(id, "Hp") && (objCoopManager.pending_boss_obj == object_index || objCoopManager.pending_boss_obj == 0))
+            {
+                if (objCoopManager.pending_boss_hp2 > 0)
+                {
+                    Hp[2] = objCoopManager.pending_boss_hp2;
+                }
+                Hp[1] = clamp(objCoopManager.pending_boss_hp1, 1, Hp[2]);
+                if (object_index == objSpierBlione)
+                {
+                    HPdisp = clamp(10 - round(10 * (Hp[1] / max(1, Hp[2]))), 0, 10);
+                }
+                if (objCoopManager.pending_boss_has_pos && bkind > 0 && object_index != objBlafknoft && object_index != objMurk)
+                {
+                    x = objCoopManager.pending_boss_x;
+                    y = objCoopManager.pending_boss_y;
+                    coop_boss_net_x = x;
+                    coop_boss_net_y = y;
+                    coop_boss_has_net = true;
+                }
+                if (instance_exists(objBossHP))
+                {
+                    scrBossHPupdate();
+                }
+            }
+        }
+        if (!scrCoopAmIBossAuthority(my_rm))
+        {
+            scrCoopSendReqRoomSync(my_rm);
+            return 1;
+        }
+    }
+
     var b_obj = object_index;
     var bx = x;
     var by = y;
@@ -3230,8 +3350,17 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }
+    if (instance_exists(objCoopManager) && rhp1 > 0)
+    {
+        if (!objCoopManager.slot_in_boss[s_pid])
+        {
+            scrCoopNoteSlotEnteredBoss(s_pid, rm_id);
+        }
+        objCoopManager.slot_in_boss[s_pid] = true;
+    }
     if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objFishyboss && b_obj != objTLWF && b_obj != objKingCone && b_obj != objMurk && b_obj != objMurkMask && b_obj != objAllFnakkersAreAMiniBossController && b_obj != objBankkrentBossController && b_obj != objBankkrentDefinitivePhase1Controller && b_obj != objBankkrentDefinitiveController && b_obj != objBramFight)
     {
+        scrCoopCachePendingBossState(rm_id, b_obj, rhp1, rhp2, rx, ry, true);
         scrCoopLog("[BOSS_SYNC_DROP] pkt=35(BossTrigger) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
         return 0;
     }

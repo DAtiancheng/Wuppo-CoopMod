@@ -111,6 +111,15 @@ for (var i = 1; i <= 4; i += 1)
     slot_last_seen[i] = current_time;
 }
 
+pending_boss_rm = -1;
+pending_boss_obj = 0;
+pending_boss_hp1 = 0;
+pending_boss_hp2 = 0;
+pending_boss_x = 0;
+pending_boss_y = 0;
+pending_boss_has_pos = false;
+pending_boss_ms = -999999;
+
 scrCoopLoadConfig();
 var _st_boot_ok = wuppo_steam_init();
 scrCoopLog("[Steam] Boot init: ready=" + string(_st_boot_ok) + " diag=" + string(wuppo_steam_get_last_error()) + " steam_active=" + string(variable_global_exists("STEAM_ACTIVE") ? global.STEAM_ACTIVE : -1));
