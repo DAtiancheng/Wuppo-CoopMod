@@ -12,6 +12,12 @@ function scrCoopIsWipeFrozen()
 }
 function scrCoopSilentClearBossForWipe()
 {
+    var _kb_wrm = scrCoopGetActualRoom();
+    var _kb_wkind = scrCoopBossResolveKindByObject(_kb_wrm, 0);
+    if (scrCoopBossIsKindV2(_kb_wkind))
+    {
+        return scrCoopBossKernelSilentClearForWipe(_kb_wkind);
+    }
     global.coop_silent_boss_cleanup = true;
     if (instance_exists(objBossHP))
     {

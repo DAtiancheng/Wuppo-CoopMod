@@ -722,6 +722,12 @@ function scrCoopIsRoomBossDeadOrGone()
 
 function scrCoopCleanupDefeatedBossRemnants()
 {
+    var _kb_crm = scrCoopGetActualRoom();
+    var _kb_ckind = scrCoopBossResolveKindByObject(_kb_crm, 0);
+    if (scrCoopBossIsKindV2(_kb_ckind))
+    {
+        return scrCoopBossKernelCleanupClearedHUD(_kb_crm);
+    }
     if (instance_exists(objFishyboss))
     {
         with (objFishyboss)

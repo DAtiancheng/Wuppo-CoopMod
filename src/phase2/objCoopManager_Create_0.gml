@@ -120,6 +120,7 @@ pending_boss_y = 0;
 pending_boss_has_pos = false;
 pending_boss_ms = -999999;
 
+scrCoopBossKernelInit();
 scrCoopLoadConfig();
 var _st_boot_ok = wuppo_steam_init();
 scrCoopLog("[Steam] Boot init: ready=" + string(_st_boot_ok) + " diag=" + string(wuppo_steam_get_last_error()) + " steam_active=" + string(variable_global_exists("STEAM_ACTIVE") ? global.STEAM_ACTIVE : -1));

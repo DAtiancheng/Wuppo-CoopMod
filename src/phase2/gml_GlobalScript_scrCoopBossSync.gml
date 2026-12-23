@@ -52,6 +52,27 @@ function scrCoopPushFullRoomStateNow()
     {
         return 0;
     }
+    var _kb_pkind = scrCoopBossKernelFindActiveV2Kind(my_rm);
+    if (_kb_pkind <= 0)
+    {
+        var _kb_rcand = scrCoopBossResolveKindByObject(my_rm, 0);
+        if (scrCoopBossIsKindV2(_kb_rcand))
+        {
+            _kb_pkind = _kb_rcand;
+        }
+    }
+    if (_kb_pkind > 0)
+    {
+        if (scrCoopAmIBossAuthority(my_rm))
+        {
+            scrCoopBossKernelPushRoomState(my_rm, _kb_pkind);
+        }
+        if (scrCoopAmIRoomAuthority(my_rm))
+        {
+            scrCoopSendEnemySnapshotFullTcpNow();
+        }
+        return 1;
+    }
     if (scrCoopAmIBossAuthority(my_rm))
     {
         scrCoopSendBossSnapshotNow(true, 1);
@@ -230,6 +251,11 @@ function scrCoopSendBossSnapshotNow()
         return 0;
     }
     var my_rm = scrCoopGetActualRoom();
+    var _kb_skind = scrCoopBossKernelFindActiveV2Kind(my_rm);
+    if (_kb_skind > 0)
+    {
+        return scrCoopBossKernelSendSnapshot(force_tcp, allow_spawn, _kb_skind);
+    }
     if (my_rm < 0 || scrCoopSameRoomCount() <= 0 || !scrCoopAmIBossAuthority(my_rm))
     {
         return 0;
@@ -671,6 +697,17 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
 {
     var buf = arg0;
     var bsize = arg1;
+
+    if (bsize >= 12)
+    {
+        var _pk33_rm = buffer_peek(buf, 4, buffer_s16);
+        var _pk33_obj = buffer_peek(buf, 10, buffer_u16);
+        var _pk33_kind = scrCoopBossResolveKindByObject(_pk33_rm, _pk33_obj);
+        if (scrCoopBossIsKindV2(_pk33_kind))
+        {
+            return scrCoopBossKernelHandleSnapshotPacket(buf, bsize, _pk33_kind);
+        }
+    }
 
     var s_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
@@ -1656,6 +1693,11 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
 }
 function scrCoopPuppetStepBoss()
 {
+    var _kb_pkind = scrCoopBossResolveKindByObject(scrCoopGetActualRoom(), object_index);
+    if (scrCoopBossIsKindV2(_kb_pkind))
+    {
+        return scrCoopBossKernelPuppetStep(_kb_pkind);
+    }
     coop_was_puppet = true;
     if (object_index == objKingCone)
     {
@@ -3185,6 +3227,11 @@ function scrCoopFinalizeBankkrentPhase2()
 
 function scrCoopOnLocalBossTriggered()
 {
+    var _kb_tkind = scrCoopBossResolveKindByObject(scrCoopGetActualRoom(), object_index);
+    if (scrCoopBossIsKindV2(_kb_tkind))
+    {
+        return scrCoopBossKernelOnLocalTriggered(_kb_tkind, id);
+    }
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsWipeFrozen())
     {
         return 0;
@@ -3347,6 +3394,17 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
 {
     var buf = arg0;
     var bsize = arg1;
+
+    if (bsize >= 8)
+    {
+        var _pk35_rm = buffer_peek(buf, 4, buffer_s16);
+        var _pk35_obj = buffer_peek(buf, 6, buffer_u16);
+        var _pk35_kind = scrCoopBossResolveKindByObject(_pk35_rm, _pk35_obj);
+        if (scrCoopBossIsKindV2(_pk35_kind))
+        {
+            return scrCoopBossKernelHandleTriggerPacket(buf, bsize, _pk35_kind);
+        }
+    }
 
     var s_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
@@ -3897,6 +3955,11 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
 {
     var b_obj = arg0;
     var bossid = arg1;
+    var _kb_kkind = scrCoopBossResolveKindByObject(scrCoopGetActualRoom(), b_obj);
+    if (scrCoopBossIsKindV2(_kb_kkind))
+    {
+        return scrCoopBossKernelOnLocalKilled(_kb_kkind, b_obj, bossid);
+    }
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
     {
         return 0;
@@ -4032,6 +4095,16 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
 {
     var buf = arg0;
     var bsize = arg1;
+    if (bsize >= 8)
+    {
+        var _pk39_rm = buffer_peek(buf, 4, buffer_s16);
+        var _pk39_obj = buffer_peek(buf, 6, buffer_u16);
+        var _pk39_kind = scrCoopBossResolveKindByObject(_pk39_rm, _pk39_obj);
+        if (scrCoopBossIsKindV2(_pk39_kind))
+        {
+            return scrCoopBossKernelHandleDefeatedPacket(buf, bsize, _pk39_kind);
+        }
+    }
     var s_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
     var b_obj = buffer_read(buf, buffer_u16);

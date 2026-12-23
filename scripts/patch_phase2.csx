@@ -22,6 +22,7 @@ string[] coopGlobalScripts = new[]
     "gml_GlobalScript_scrCoopCombat",
     "gml_GlobalScript_scrCoopEnemies",
     "gml_GlobalScript_scrCoopBossRegistry",
+    "gml_GlobalScript_scrCoopBossKernel",
     "gml_GlobalScript_scrCoopBossSync",
     "gml_GlobalScript_scrCoopBossDeathRevive",
     "gml_GlobalScript_scrCoopBossAdapters"

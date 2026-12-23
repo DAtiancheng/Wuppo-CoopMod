@@ -107,6 +107,11 @@ function scrCoopGetBossAggroTarget()
 }
 function scrCoopOnBossAuthorityStep()
 {
+    var _kb_akind = scrCoopBossResolveKindByObject(scrCoopGetActualRoom(), object_index);
+    if (scrCoopBossIsKindV2(_kb_akind))
+    {
+        return scrCoopBossKernelAuthorityStep(_kb_akind);
+    }
     if (object_index == objHarft)
     {
         scrCoopScaleHarftHpTick();

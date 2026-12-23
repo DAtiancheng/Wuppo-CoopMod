@@ -82,6 +82,11 @@ function scrCoopAmIRoomAuthority(arg0)
 function scrCoopGetBossAuthorityPid(arg0)
 {
     var rm_id = arg0;
+    var _v2_owner = scrCoopBossKernelTryGetAuthorityPid(rm_id);
+    if (_v2_owner > 0)
+    {
+        return _v2_owner;
+    }
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || global.coop_local_pid <= 0 || rm_id < 0)
     {
         return 1;
@@ -760,6 +765,15 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     var hx = arg9;
     var hy = arg10;
     var hcol = arg11;
+
+    if (boss_flag != 0)
+    {
+        var _kb_dkind = scrCoopBossResolveKindByObject(rm_id, obj_idx);
+        if (scrCoopBossIsKindV2(_kb_dkind))
+        {
+            return scrCoopBossKernelHandleRemoteDamage(_kb_dkind, sender_pid, rm_id, obj_idx, tx, ty, dmg_val, post_hp1, post_hp2, hx, hy, hcol);
+        }
+    }
 
     if (sender_pid == global.coop_local_pid)
     {
@@ -1551,6 +1565,12 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
     var b_obj = arg2;
     var auth_hp1 = arg3;
     var auth_hp2 = arg4;
+
+    var _kb_hkind = scrCoopBossResolveKindByObject(rm_id, b_obj);
+    if (scrCoopBossIsKindV2(_kb_hkind))
+    {
+        return scrCoopBossKernelHandleHpSync(_kb_hkind, sender_pid, rm_id, b_obj, auth_hp1, auth_hp2);
+    }
 
     if (sender_pid == global.coop_local_pid)
     {

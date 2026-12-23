@@ -10,6 +10,7 @@ global.coop_force_spawning_boss = false;
 global.coop_wiping = false;
 global.coop_silent_boss_cleanup = false;
 global.coop_handling_remote_bosskill = false;
+scrCoopBossKernelOnRoomStart();
 
 if (room == rm_9_13 || room == rm_8_205)
 {

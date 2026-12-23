@@ -28,6 +28,7 @@ string[] coopGlobalScripts = {
     "gml_GlobalScript_scrCoopCombat",
     "gml_GlobalScript_scrCoopEnemies",
     "gml_GlobalScript_scrCoopBossRegistry",
+    "gml_GlobalScript_scrCoopBossKernel",
     "gml_GlobalScript_scrCoopBossSync",
     "gml_GlobalScript_scrCoopBossDeathRevive",
     "gml_GlobalScript_scrCoopBossAdapters"
@@ -51,6 +52,7 @@ string[] checkCodes = {
     "gml_GlobalScript_scrCoopCombat",
     "gml_GlobalScript_scrCoopEnemies",
     "gml_GlobalScript_scrCoopBossRegistry",
+    "gml_GlobalScript_scrCoopBossKernel",
     "gml_GlobalScript_scrCoopBossSync",
     "gml_GlobalScript_scrCoopBossDeathRevive",
     "gml_GlobalScript_scrCoopBossAdapters",
@@ -488,5 +490,29 @@ string gmlBossHpStep = DecompileSingle("gml_Object_objBossHP_Step_0");
 if (!gmlBossHpStep.Contains("scrCoopApplyBlafknoftDeathLighting") || !gmlCoopAdapters.Contains("coop_bk_dead_start_ms") || !gmlCoopAdapters.Contains("scrCoopCleanupKingConeIntroAndDoor") || !gmlCoopBossReg.Contains("scrCoopCleanupKingConeIntroAndDoor") || !gmlCoopBossSync.Contains("scrCoopCleanupKingConeIntroAndDoor"))
     throw new Exception("Regression: Blafknoft 3s death flash gentle decay or KingCone late-join chef/door cleanup guard missing!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11/RoomLivingPlayers/TxBufRoomPeers + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + First-4-Bosses WAN stability + All-Boss post-fight dialogues/deaths + Blafknoft 4-foot cohesion & 3s death flash decay + Fishyboss late-join spawn/X-eyes + KingCone intro chef/door sync + objDmg low-FPS DELTA clamp + Active-combat BossAuthority & dialogue catch-up OK!");
+// Phase 0 Strangler Fig Boss V2 Microkernel & Dual-Routing Gate Checks
+string gmlBossKernel = DecompileSingle("gml_GlobalScript_scrCoopBossKernel");
+if (!gmlBossKernel.Contains("scrCoopBossKernelInit") || !gmlBossKernel.Contains("coop_bdrv_count = 17") || !gmlBossKernel.Contains("scrCoopBossResolveKindByObject") || !gmlBossKernel.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlBossKernel.Contains("scrCoopBossDrvDispatch") || !gmlBossKernel.Contains("scrCoopBossKernelCleanupClearedHUD"))
+    throw new Exception("Regression: gml_GlobalScript_scrCoopBossKernel missing core Phase 0 functions or bkind=1..17 registry!");
+int idxMetaFn = gmlBossKernel.IndexOf("function scrCoopBossRegisterMeta");
+int idxEnsureFn = gmlBossKernel.IndexOf("function scrCoopBossEnsureKernelInited");
+if (idxMetaFn < 0 || idxEnsureFn <= idxMetaFn)
+    throw new Exception("Regression: scrCoopBossKernel meta registration functions malformed!");
+string metaBody = gmlBossKernel.Substring(idxMetaFn, idxEnsureFn - idxMetaFn);
+if (metaBody.Contains("coop_bdrv_v2[k] = 1") || metaBody.Contains("coop_bdrv_v2[k] = true"))
+    throw new Exception("Regression: Phase 0 baseline requires scrCoopBossRegisterMeta to initialize coop_bdrv_v2[k] = false!");
+for (int bk = 1; bk <= 17; bk++)
+{
+    if (gmlBossKernel.Contains($"coop_bdrv_v2[{bk}] = 1") || gmlBossKernel.Contains($"coop_bdrv_v2[{bk}] = true"))
+        throw new Exception($"Regression: Phase 0 baseline must keep global.coop_bdrv_v2[{bk}] == false!");
+}
+int idxAfterResolve = gmlBossKernel.IndexOf("function scrCoopBossKernelOnRoomStart");
+if (idxAfterResolve <= 0 || gmlBossKernel.Substring(idxAfterResolve).Contains("object_index =="))
+    throw new Exception("Architecture Redline Violation: scrCoopBossKernel general flow functions contain specific Boss 'object_index ==' checks!");
+if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
+    throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
+if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)
+    throw new Exception("Regression: Core isolation invariant broken (protocol v2 or core object event counts changed)!");
+
+Console.WriteLine("[Verify-P4] Verified Phase 0 BossKernel (bkind=1..17, coop_bdrv_v2=false, sticky owner, buffer_peek dual-routing, core & Steam 20-fn isolation) + all Phase 4 Boss checks OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

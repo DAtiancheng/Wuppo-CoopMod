@@ -581,6 +581,13 @@ function scrCoopExecuteLocalInstantKill()
         scrCancelAllDialoguesAndChoices();
     }
 
+    var _kb_ik_rm = scrCoopGetActualRoom();
+    var _kb_ik_kind = scrCoopBossKernelFindActiveV2Kind(_kb_ik_rm);
+    if (_kb_ik_kind > 0)
+    {
+        return scrCoopBossKernelExecuteInstantKill(_kb_ik_kind);
+    }
+
     // 1. KingCone (rm_13_12)
     if (instance_exists(objKingCone))
     {
