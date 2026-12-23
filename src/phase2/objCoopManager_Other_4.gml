@@ -10,6 +10,27 @@ global.coop_wiping = false;
 global.coop_silent_boss_cleanup = false;
 global.coop_handling_remote_bosskill = false;
 
+if (room == rm_9_13 || room == rm_8_205)
+{
+    if (global.CurrentWorld == 98 || global.CurrentWorld == 99)
+    {
+        global.CurrentWorld = 3;
+        if (room == rm_9_13)
+        {
+            global.raylight_alpha = 0;
+        }
+        if (instance_exists(objLightNshader))
+        {
+            with (objLightNshader)
+            {
+                var_shader_contrast = (room == rm_9_13) ? 0.4 : 0;
+                var_shader_curve = 0;
+                var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
+            }
+        }
+    }
+}
+
 if (!instance_exists(objDSreturntocheckpoint) && instance_exists(objBobo) && objBobo.DEAD == 0)
 {
     var was_down_or_dead = (variable_global_exists("coop_downed") && global.coop_downed);

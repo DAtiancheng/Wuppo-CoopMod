@@ -339,6 +339,7 @@ static SOCKET   g_cli_tcp_sock   = INVALID_SOCKET;
 static SOCKET   g_cli_udp_sock   = INVALID_SOCKET;
 static uint16_t g_cli_gml_udp_port = 0;
 static int      g_cli_sent_connect = 0;
+static int      g_cli_tcp_accepted = 0;
 static int      g_cli_tcp_out_len = 0;
 static uint8_t  g_cli_tcp_out_buf[TCP_OUT_BUF_CAP];
 
@@ -639,6 +640,7 @@ static void leave_session_internal(void) {
     g_cli_proxy_port = 0;
     g_cli_gml_udp_port = 0;
     g_cli_sent_connect = 0;
+    g_cli_tcp_accepted = 0;
     g_cli_tcp_out_len = 0;
 }
 
@@ -771,6 +773,7 @@ static int bind_client_loopback_proxy(void) {
     g_cli_proxy_port = 0;
     g_cli_gml_udp_port = 0;
     g_cli_sent_connect = 0;
+    g_cli_tcp_accepted = 0;
     g_cli_tcp_out_len = 0;
 
     uint16_t base_p = (uint16_t)(26100 + (GetTickCount() % 700));
@@ -1010,7 +1013,8 @@ static void pump_host_bridge(void) {
                 int from_len = sizeof(from_a);
                 int n = recvfrom(p->udp_sock, (char*)g_io_buf, (int)sizeof(g_io_buf), 0, (struct sockaddr*)&from_a, &from_len);
                 if (n > 0) {
-                    S.SendP2PPacket(net, p->steam_id, g_io_buf, (uint32_t)n, k_EP2PSendUnreliableNoDelay, P2P_CH_UDP);
+                    int send_mode = (n > 1150) ? k_EP2PSendReliable : k_EP2PSendUnreliableNoDelay;
+                    S.SendP2PPacket(net, p->steam_id, g_io_buf, (uint32_t)n, send_mode, P2P_CH_UDP);
                 } else {
                     break;
                 }
@@ -1031,11 +1035,10 @@ static void pump_client_bridge(void) {
         if (acc != INVALID_SOCKET) {
             configure_nonblocking_tcp(acc);
             g_cli_tcp_sock = acc;
-            if (!g_cli_sent_connect) {
-                S.AcceptP2PSessionWithUser(net, g_host_steam_id);
-                send_p2p_ctrl(g_host_steam_id, CTRL_CMD_CONNECT, g_cli_nonce);
-                g_cli_sent_connect = 1;
-            }
+            g_cli_tcp_accepted = 1;
+            S.AcceptP2PSessionWithUser(net, g_host_steam_id);
+            send_p2p_ctrl(g_host_steam_id, CTRL_CMD_CONNECT, g_cli_nonce);
+            g_cli_sent_connect = 1;
         }
     }
 
@@ -1067,7 +1070,7 @@ static void pump_client_bridge(void) {
         uint32_t nonce = 0;
         memcpy(&nonce, g_io_buf, 4);
         if (nonce != 0 && nonce != g_cli_nonce) continue;
-        if (g_cli_sent_connect && g_cli_tcp_sock == INVALID_SOCKET) continue;
+        if (g_cli_tcp_accepted && g_cli_tcp_sock == INVALID_SOCKET) continue;
         if (!queue_or_send_tcp(g_cli_tcp_sock, (g_cli_tcp_sock != INVALID_SOCKET), g_cli_tcp_out_buf, &g_cli_tcp_out_len, g_io_buf + 4, (int)(got - 4))) {
             close_sock(&g_cli_tcp_sock);
             g_cli_tcp_out_len = 0;
@@ -1133,7 +1136,8 @@ static void pump_client_bridge(void) {
             int n = recvfrom(g_cli_udp_sock, (char*)g_io_buf, (int)sizeof(g_io_buf), 0, (struct sockaddr*)&from_a, &from_len);
             if (n > 0) {
                 g_cli_gml_udp_port = ntohs(from_a.sin_port);
-                S.SendP2PPacket(net, g_host_steam_id, g_io_buf, (uint32_t)n, k_EP2PSendUnreliableNoDelay, P2P_CH_UDP);
+                int send_mode = (n > 1150) ? k_EP2PSendReliable : k_EP2PSendUnreliableNoDelay;
+                S.SendP2PPacket(net, g_host_steam_id, g_io_buf, (uint32_t)n, send_mode, P2P_CH_UDP);
             } else {
                 break;
             }
@@ -1714,6 +1718,12 @@ GM_EXPORT double __cdecl wuppo_steam_poll(void) {
                 } else {
                     g_host_steam_id = owner;
                     g_join_state = JOIN_STATE_READY;
+                    void* net = S.ctx_networking;
+                    if (net) {
+                        S.AcceptP2PSessionWithUser(net, owner);
+                        send_p2p_ctrl(owner, CTRL_CMD_CONNECT, g_cli_nonce);
+                        g_cli_sent_connect = 1;
+                    }
                     if (fr) {
                         char connect_buf[64];
                         snprintf(connect_buf, sizeof(connect_buf), "+connect_lobby %llu", (unsigned long long)g_current_lobby);

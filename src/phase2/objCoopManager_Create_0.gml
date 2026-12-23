@@ -83,6 +83,7 @@ dialogue_block_cd = 0;
 debug_pending_warp_rm = -1;
 debug_pending_warp_x = 0;
 debug_pending_warp_y = 0;
+debug_dark_glow_active = false;
 
 for (var i = 1; i <= 4; i += 1)
 {

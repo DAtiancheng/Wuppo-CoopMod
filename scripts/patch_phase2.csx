@@ -451,6 +451,10 @@ void ApplyDebugHooks(CodeImportGroup group)
         "gml_Object_objLightNshader_KeyPress_117",
         "if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists(\"coop_debug_hotkeys\") && global.coop_debug_hotkeys) { exit; }\n"
     );
+    group.QueueAppend(
+        "gml_Object_objLightNshader_Step_2",
+        "\nscrCoopDrawDarknessSupportLights();\n"
+    );
 }
 
 // ============================================================================

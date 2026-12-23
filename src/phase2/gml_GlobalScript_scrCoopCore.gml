@@ -1574,7 +1574,7 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
     {
         target_ip = tip;
         target_port = tport;
-        network_set_config(network_config_connect_timeout, 2500);
+        network_set_config(network_config_connect_timeout, via_steam ? 10000 : 4500);
         network_set_config(network_config_use_non_blocking_socket, 1);
         tcp_client = network_create_socket(network_socket_tcp);
         if (tcp_client < 0)
@@ -1602,7 +1602,7 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
         client_connecting = true;
         client_tcp_connected = false;
         client_udp_ready = false;
-        connect_timer = via_steam ? 480 : 300;
+        connect_timer = via_steam ? 660 : 330;
         udp_rx_watchdog = 0;
         local_seq = 1;
         host_last_seq = 0;

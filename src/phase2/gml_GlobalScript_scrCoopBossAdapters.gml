@@ -405,11 +405,44 @@ function scrCoopOnBossAuthorityStep()
         }
         else if (object_index == objBlafknoft)
         {
+            var _snapped_m = scrCoopSnapBlafknoftMode(M);
+            if (_snapped_m == -999)
+            {
+                M = 1;
+                startupPROG = 1;
+                STARTED = true;
+            }
+            else
+            {
+                M = _snapped_m;
+            }
+            if (!variable_instance_exists(id, "YBACKUP"))
+            {
+                YBACKUP = y;
+            }
+
             if (CheckAlarm(0) <= 0) { alarmSet(0, 8); }
             if (CheckAlarm(10) <= 0) { alarmSet(10, 80); }
             if (!DEAD && CheckAlarm(9) <= 0) { alarmSet(9, 150); }
 
             FootTurn = clamp(round(FootTurn), 1, 4);
+            for (var _fri = 1; _fri <= 4; _fri += 1)
+            {
+                if (instance_exists(foot[_fri]))
+                {
+                    with (foot[_fri])
+                    {
+                        if (!variable_instance_exists(id, "YBACKUP") || YBACKUP <= 0)
+                        {
+                            YBACKUP = (y > 860) ? y : 944;
+                        }
+                        if (instance_exists(TARGET) && variable_instance_exists(TARGET, "RAGE") && TARGET.RAGE < 161)
+                        {
+                            TARGET.RAGE = 161;
+                        }
+                    }
+                }
+            }
             if (M != 5 && M != 5.1 && M != 7.1 && M != 7.2 && M != 7.3 && instance_exists(objBKpath))
             {
                 for (var _fi = 1; _fi <= 4; _fi += 1)
@@ -443,10 +476,10 @@ function scrCoopOnBossAuthorityStep()
                         }
                     }
                 }
-                if (instance_exists(foot[FootTurn]))
-                {
-                    foot[FootTurn].M = 0;
-                }
+            }
+            if (instance_exists(foot[FootTurn]))
+            {
+                foot[FootTurn].M = 0;
             }
 
             if (DEAD)
@@ -539,6 +572,44 @@ function scrCoopOnBossAuthorityStep()
             if (STAGE == 1.2 && CheckAlarm(2) <= 0) { alarmSet(2, 90); }
             if (STAGE == 2 && CheckAlarm(4) <= 0) { alarmSet(4, 100); }
             if ((STAGE == 1 || STAGE == 2) && CheckAlarm(5) <= 0) { alarmSet(5, 180); }
+        }
+    }
+
+    if (object_index == objBlafknoft && !DEAD && M == 1)
+    {
+        startupPROG = max(startupPROG, 0.25);
+        var _active_feet = 0;
+        for (var _wfi = 1; _wfi <= 4; _wfi += 1)
+        {
+            if (instance_exists(foot[_wfi]) && (foot[_wfi].M == 0 || foot[_wfi].M == 1))
+            {
+                _active_feet += 1;
+            }
+        }
+        if (_active_feet == 0)
+        {
+            if (!variable_instance_exists(id, "coop_bk_foot_stall"))
+            {
+                coop_bk_foot_stall = 0;
+            }
+            coop_bk_foot_stall += 1;
+            if (coop_bk_foot_stall >= 12)
+            {
+                coop_bk_foot_stall = 0;
+                FootTurn = clamp(round(FootTurn), 1, 4);
+                if (instance_exists(foot[FootTurn]))
+                {
+                    if (instance_exists(foot[FootTurn].TARGET) && variable_instance_exists(foot[FootTurn].TARGET, "RAGE") && foot[FootTurn].TARGET.RAGE < 161)
+                    {
+                        foot[FootTurn].TARGET.RAGE = 161;
+                    }
+                    foot[FootTurn].M = 0;
+                }
+            }
+        }
+        else
+        {
+            coop_bk_foot_stall = 0;
         }
     }
 
@@ -1634,4 +1705,95 @@ function scrCoopPreRoomChangeGuard(arg0)
         return true;
     }
     return false;
+}
+function scrCoopSnapBlafknoftMode(arg0)
+{
+    var _m = arg0;
+    if (abs(_m - 0) < 0.03) { return 0; }
+    if (abs(_m - 1) < 0.03) { return 1; }
+    if (abs(_m - 4) < 0.03) { return 4; }
+    if (abs(_m - 4.1) < 0.03) { return 4.1; }
+    if (abs(_m - 5) < 0.03) { return 5; }
+    if (abs(_m - 5.1) < 0.03) { return 5.1; }
+    if (abs(_m - 7) < 0.03) { return 7; }
+    if (abs(_m - 7.1) < 0.03) { return 7.1; }
+    if (abs(_m - 7.2) < 0.03) { return 7.2; }
+    if (abs(_m - 7.3) < 0.03) { return 7.3; }
+    if (abs(_m - 8) < 0.03) { return 8; }
+    if (abs(_m - 9.1) < 0.03) { return 9.1; }
+    if (abs(_m - 9.2) < 0.03) { return 9.2; }
+    return -999;
+}
+function scrCoopDrawDarknessSupportLights()
+{
+    if (!variable_global_exists("lightSurface") || !surface_exists(global.lightSurface))
+    {
+        return 0;
+    }
+    if (variable_global_exists("lightSurface_update") && !global.lightSurface_update)
+    {
+        return 0;
+    }
+    if (variable_instance_exists(id, "darknessALPHA") && darknessALPHA <= 0.02)
+    {
+        return 0;
+    }
+
+    var _glow_hue = 127 + lengthdir_x(127, current_time * 0.03);
+    var _glow_col = make_colour_hsv(_glow_hue, 55, 255);
+    var _glow_rot = 0.01 * current_time;
+
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(obj_remote_wum))
+    {
+        var _my_rm = scrCoopGetActualRoom();
+        if (_my_rm >= 0)
+        {
+            with (obj_remote_wum)
+            {
+                if (remote_active && remote_room == _my_rm && DEAD == 0 && (!variable_instance_exists(id, "remote_hidden") || !remote_hidden))
+                {
+                    var _slot_ko = (remote_pid >= 1 && remote_pid <= 4 && instance_exists(objCoopManager) && objCoopManager.slot_dead[remote_pid]);
+                    if (!_slot_ko)
+                    {
+                        var _has_food_glow = (raw_col1 != 16777215 && colour_get_saturation(raw_col1) > 25);
+                        if (curItem == 13)
+                        {
+                            var _hdir = (dir < 0) ? -1 : 1;
+                            var _hang = ang[1] + ang[2] + ang[4];
+                            var _hscale = _has_food_glow ? 1.75 : 1.15;
+                            scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, 0.95);
+                            scrDrawLightExt(sprLight5, 0, x, y, _hscale, _hscale, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.85);
+                        }
+                        else if (_has_food_glow || curItem == 169 || curItem == 105 || curItem == 83 || curItem == 5 || curItem == 27)
+                        {
+                            scrDrawLightExt(sprLight5, 0, x, y, 1.75, 1.75, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.95);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    var _swallowed = (room == rm_9_13 && ((instance_exists(objBlafknoft) && objBlafknoft.SPITOUTBOBO) || (instance_exists(objBlafknoftSharkATK) && instance_exists(objBobo) && !objBobo.visible)));
+    var _downed_spec = ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0));
+    if (_swallowed || _downed_spec)
+    {
+        var _fx = global.view0_left + (0.5 * global.view0_width);
+        var _fy = global.view0_top + (0.5 * global.view0_height);
+        if (_swallowed)
+        {
+            if (instance_exists(objBlafknoftSharkATK))
+            {
+                _fx = objBlafknoftSharkATK.x;
+                _fy = clamp(objBlafknoftSharkATK.y, 180, 900);
+            }
+            else if (instance_exists(objBlafknoft))
+            {
+                _fx = objBlafknoft.x;
+                _fy = clamp(objBlafknoft.y, 160, 900);
+            }
+        }
+        scrDrawLightExt(sprLight5, 0, _fx, _fy, 2.2, 2.2, _glow_rot, 16777215, 0.85);
+    }
+    return 1;
 }

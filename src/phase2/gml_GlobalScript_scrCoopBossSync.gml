@@ -1127,7 +1127,8 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             var packed_bk_img = round(r_sub_img);
             img[1] = clamp(packed_bk_img mod 10, 0, 3);
             img[2] = clamp(packed_bk_img div 10, 0, 4);
-            M = r_bp1;
+            var _rx_bkm = scrCoopSnapBlafknoftMode(r_bp1);
+            M = (_rx_bkm == -999) ? 1 : _rx_bkm;
             UPPP = r_bp2;
             mouthAng1 = r_bp3;
             mouthAng2 = r_bp4;
@@ -1766,79 +1767,227 @@ function scrCoopPuppetStepBoss()
         var _has_path = instance_exists(objBKpath);
         var _base_fx = x - lengthdir_x(UPPP, ANGLE + 90);
         var _base_fy = y - lengthdir_y(UPPP, ANGLE + 90);
+        var _is_special_m = (M == 5 || M == 5.1 || M == 7.1 || M == 7.2 || M == 7.3);
 
-        for (var _fi = 1; _fi <= 4; _fi += 1)
+        if (_is_special_m)
         {
-            if (instance_exists(foot[_fi]))
+            for (var _fi = 1; _fi <= 4; _fi += 1)
             {
-                if (dir == 1)
+                if (instance_exists(foot[_fi]))
                 {
-                    foot[_fi].depth = (_fi <= 2) ? (depth + 1) : (depth - 1);
-                }
-                else
-                {
-                    foot[_fi].depth = (_fi <= 2) ? (depth - 1) : (depth + 1);
-                }
-
-                var _tx = x + _foff[_fi];
-                var _ty = y + 24;
-                var _tang = ANGLE;
-                var _fm = 2;
-                var _fprog = 0;
-
-                if (M == 7.1 || M == 7.2 || M == 7.3)
-                {
-                    _tx = x + _foff[_fi];
-                    _ty = 936 + clamp(feetGoUnder, 0, 60);
-                    _tang = 0;
-                }
-                else if (M == 5 || M == 5.1)
-                {
-                    _tx = x + lengthdir_x(_foff[_fi], ANGLE) + lengthdir_x(-54, ANGLE + 90);
-                    _ty = y + lengthdir_y(_foff[_fi], ANGLE) + lengthdir_y(-54, ANGLE + 90);
-                    _tang = ANGLE;
-                }
-                else
-                {
-                    _tx = _base_fx + lengthdir_x(_foff[_fi], ANGLE);
-                    _ty = _base_fy + lengthdir_y(_foff[_fi], ANGLE);
-                    if (_has_path)
+                    var _ft_inst = foot[_fi];
+                    if (dir == 1)
                     {
-                        var _pp = path_get_nearest_pos(objBKpath.mypath, _tx, _ty);
-                        _tx = path_get_x(objBKpath.mypath, _pp);
-                        _ty = path_get_y(objBKpath.mypath, _pp);
+                        _ft_inst.depth = (_fi <= 2) ? (depth + 1) : (depth - 1);
                     }
-                    if (M == 1 && _fi == FootTurn)
+                    else
                     {
-                        _fm = 1;
-                        _fprog = 0.5 + (0.5 * sin(current_time * 0.024));
-                        var _lift = 14 * sin(_fprog * pi);
-                        _tx += lengthdir_x(_lift, ANGLE + 90);
-                        _ty += lengthdir_y(_lift, ANGLE + 90);
+                        _ft_inst.depth = (_fi <= 2) ? (depth - 1) : (depth + 1);
                     }
+                    var _tx = x + _foff[_fi];
+                    var _ty = y + 24;
+                    var _tang = ANGLE;
+                    if (M == 7.1 || M == 7.2 || M == 7.3)
+                    {
+                        _tx = x + _foff[_fi];
+                        _ty = 936 + clamp(feetGoUnder, 0, 60);
+                        _tang = 0;
+                    }
+                    else
+                    {
+                        _tx = x + lengthdir_x(_foff[_fi], ANGLE) + lengthdir_x(-54, ANGLE + 90);
+                        _ty = y + lengthdir_y(_foff[_fi], ANGLE) + lengthdir_y(-54, ANGLE + 90);
+                        _tang = ANGLE;
+                    }
+                    _ft_inst.coop_plant_valid = false;
+                    _ft_inst.coop_stepping = false;
+                    _ft_inst.coop_step_prog = 0;
+                    if (point_distance(_ft_inst.x, _ft_inst.y, _tx, _ty) > 150)
+                    {
+                        _ft_inst.x = _tx;
+                        _ft_inst.y = _ty;
+                    }
+                    else
+                    {
+                        _ft_inst.x = lerp(_ft_inst.x, _tx, clamp(0.48 * global.DELTA, 0.25, 0.9));
+                        _ft_inst.y = lerp(_ft_inst.y, _ty, clamp(0.48 * global.DELTA, 0.25, 0.9));
+                    }
+                    _ft_inst.image_angle = 0;
+                    _ft_inst.ANGLE = _tang;
+                    _ft_inst.M = 2;
+                    _ft_inst.PROG = 0;
+                }
+            }
+        }
+        else
+        {
+            var _tx_arr, _ty_arr, _tang_arr;
+            var _airborne_cnt = 0;
+            for (var _fi = 1; _fi <= 4; _fi += 1)
+            {
+                _tx_arr[_fi] = _base_fx + lengthdir_x(_foff[_fi], ANGLE);
+                _ty_arr[_fi] = _base_fy + lengthdir_y(_foff[_fi], ANGLE);
+                _tang_arr[_fi] = ANGLE;
+                if (_has_path)
+                {
+                    var _pp = path_get_nearest_pos(objBKpath.mypath, _tx_arr[_fi], _ty_arr[_fi]);
+                    _tx_arr[_fi] = path_get_x(objBKpath.mypath, _pp);
+                    _ty_arr[_fi] = path_get_y(objBKpath.mypath, _pp);
+                    var _pp_prev = _pp - 0.004;
+                    if (_pp_prev < 0) { _pp_prev += 1; }
+                    var _pp_next = _pp + 0.004;
+                    if (_pp_next > 1) { _pp_next -= 1; }
+                    _tang_arr[_fi] = point_direction(
+                        path_get_x(objBKpath.mypath, _pp_prev),
+                        path_get_y(objBKpath.mypath, _pp_prev),
+                        path_get_x(objBKpath.mypath, _pp_next),
+                        path_get_y(objBKpath.mypath, _pp_next)
+                    );
                 }
 
-                var _ft_inst = foot[_fi];
-                if (point_distance(_ft_inst.x, _ft_inst.y, _tx, _ty) > 150)
+                if (instance_exists(foot[_fi]))
                 {
-                    _ft_inst.x = _tx;
-                    _ft_inst.y = _ty;
+                    var _ft_inst = foot[_fi];
+                    if (dir == 1)
+                    {
+                        _ft_inst.depth = (_fi <= 2) ? (depth + 1) : (depth - 1);
+                    }
+                    else
+                    {
+                        _ft_inst.depth = (_fi <= 2) ? (depth - 1) : (depth + 1);
+                    }
+
+                    if (!variable_instance_exists(_ft_inst, "coop_plant_valid") || !_ft_inst.coop_plant_valid || point_distance(_ft_inst.x, _ft_inst.y, _tx_arr[_fi], _ty_arr[_fi]) > 220)
+                    {
+                        _ft_inst.coop_plant_valid = true;
+                        _ft_inst.coop_plant_x = _tx_arr[_fi];
+                        _ft_inst.coop_plant_y = _ty_arr[_fi];
+                        _ft_inst.coop_plant_ang = _tang_arr[_fi];
+                        _ft_inst.coop_stepping = false;
+                        _ft_inst.coop_step_prog = 0;
+                        _ft_inst.x = _tx_arr[_fi];
+                        _ft_inst.y = _ty_arr[_fi];
+                        _ft_inst.ANGLE = _tang_arr[_fi];
+                        _ft_inst.image_angle = 0;
+                        _ft_inst.M = 2;
+                        _ft_inst.PROG = 0;
+                    }
+                    else if (variable_instance_exists(_ft_inst, "coop_stepping") && _ft_inst.coop_stepping)
+                    {
+                        _ft_inst.coop_step_prog += global.DELTA * 0.095;
+                        if (point_distance(_ft_inst.coop_to_x, _ft_inst.coop_to_y, _tx_arr[_fi], _ty_arr[_fi]) > 56)
+                        {
+                            _ft_inst.coop_to_x = _tx_arr[_fi];
+                            _ft_inst.coop_to_y = _ty_arr[_fi];
+                            _ft_inst.coop_to_ang = _tang_arr[_fi];
+                        }
+                        if (_ft_inst.coop_step_prog >= 1)
+                        {
+                            _ft_inst.coop_stepping = false;
+                            _ft_inst.coop_step_prog = 0;
+                            _ft_inst.coop_plant_x = _ft_inst.coop_to_x;
+                            _ft_inst.coop_plant_y = _ft_inst.coop_to_y;
+                            _ft_inst.coop_plant_ang = _ft_inst.coop_to_ang;
+                            _ft_inst.x = _ft_inst.coop_plant_x;
+                            _ft_inst.y = _ft_inst.coop_plant_y;
+                            _ft_inst.ANGLE = _ft_inst.coop_plant_ang;
+                            _ft_inst.image_angle = 0;
+                            _ft_inst.M = 2;
+                            _ft_inst.PROG = 0;
+                        }
+                        else
+                        {
+                            _airborne_cnt += 1;
+                            var _p = clamp(_ft_inst.coop_step_prog, 0, 1);
+                            var _cur_ang = _ft_inst.coop_from_ang - (angle_difference(_ft_inst.coop_from_ang, _ft_inst.coop_to_ang) * _p);
+                            var _lift = 28 * sin(_p * pi);
+                            _ft_inst.x = lerp(_ft_inst.coop_from_x, _ft_inst.coop_to_x, _p) + lengthdir_x(_lift, _cur_ang + 90);
+                            _ft_inst.y = lerp(_ft_inst.coop_from_y, _ft_inst.coop_to_y, _p) + lengthdir_y(_lift, _cur_ang + 90);
+                            _ft_inst.ANGLE = _cur_ang;
+                            _ft_inst.image_angle = 0;
+                            _ft_inst.M = 1;
+                            _ft_inst.PROG = _p;
+                        }
+                    }
                 }
-                else
+            }
+
+            var _prio_ft = clamp(round(FootTurn), 1, 4);
+            for (var _ord = 0; _ord < 4; _ord += 1)
+            {
+                var _fi = ((_prio_ft - 1 + _ord) mod 4) + 1;
+                if (instance_exists(foot[_fi]))
                 {
-                    _ft_inst.x = lerp(_ft_inst.x, _tx, clamp(0.48 * global.DELTA, 0.25, 0.9));
-                    _ft_inst.y = lerp(_ft_inst.y, _ty, clamp(0.48 * global.DELTA, 0.25, 0.9));
-                }
-                _ft_inst.image_angle = 0;
-                _ft_inst.ANGLE = _tang;
-                _ft_inst.M = _fm;
-                _ft_inst.PROG = _fprog;
-                if (_has_path && variable_instance_exists(_ft_inst, "TARGET") && instance_exists(_ft_inst.TARGET))
-                {
-                    var _sync_pp = path_get_nearest_pos(objBKpath.mypath, _ft_inst.x, _ft_inst.y);
-                    _ft_inst.TARGET.path_position = _sync_pp;
-                    _ft_inst.TARGET.x = path_get_x(objBKpath.mypath, _sync_pp);
-                    _ft_inst.TARGET.y = path_get_y(objBKpath.mypath, _sync_pp);
+                    var _ft_inst = foot[_fi];
+                    if (!_ft_inst.coop_stepping)
+                    {
+                        var _drift = point_distance(_ft_inst.coop_plant_x, _ft_inst.coop_plant_y, _tx_arr[_fi], _ty_arr[_fi]);
+                        var _adiff = abs(angle_difference(_ft_inst.coop_plant_ang, _tang_arr[_fi]));
+                        var _thresh = (M == 1 && _fi == _prio_ft) ? 34 : 52;
+                        if ((_drift > _thresh || _adiff > 38) && (_airborne_cnt < 2 || _drift > 96))
+                        {
+                            var _lead_dist = (M == 1) ? (dir * 18) : 0;
+                            var _lx = _tx_arr[_fi] + lengthdir_x(_lead_dist, _tang_arr[_fi]);
+                            var _ly = _ty_arr[_fi] + lengthdir_y(_lead_dist, _tang_arr[_fi]);
+                            var _lang = _tang_arr[_fi];
+                            if (_has_path && _lead_dist != 0)
+                            {
+                                var _lpp = path_get_nearest_pos(objBKpath.mypath, _lx, _ly);
+                                _lx = path_get_x(objBKpath.mypath, _lpp);
+                                _ly = path_get_y(objBKpath.mypath, _lpp);
+                                var _lp1 = _lpp - 0.004;
+                                if (_lp1 < 0) { _lp1 += 1; }
+                                var _lp2 = _lpp + 0.004;
+                                if (_lp2 > 1) { _lp2 -= 1; }
+                                _lang = point_direction(
+                                    path_get_x(objBKpath.mypath, _lp1),
+                                    path_get_y(objBKpath.mypath, _lp1),
+                                    path_get_x(objBKpath.mypath, _lp2),
+                                    path_get_y(objBKpath.mypath, _lp2)
+                                );
+                            }
+                            _ft_inst.coop_stepping = true;
+                            _ft_inst.coop_step_prog = 0.08;
+                            _ft_inst.coop_from_x = _ft_inst.coop_plant_x;
+                            _ft_inst.coop_from_y = _ft_inst.coop_plant_y;
+                            _ft_inst.coop_from_ang = _ft_inst.coop_plant_ang;
+                            _ft_inst.coop_to_x = _lx;
+                            _ft_inst.coop_to_y = _ly;
+                            _ft_inst.coop_to_ang = _lang;
+                            _airborne_cnt += 1;
+
+                            var _p0 = 0.08;
+                            var _cang0 = _ft_inst.coop_from_ang - (angle_difference(_ft_inst.coop_from_ang, _ft_inst.coop_to_ang) * _p0);
+                            var _lift0 = 28 * sin(_p0 * pi);
+                            _ft_inst.x = lerp(_ft_inst.coop_from_x, _ft_inst.coop_to_x, _p0) + lengthdir_x(_lift0, _cang0 + 90);
+                            _ft_inst.y = lerp(_ft_inst.coop_from_y, _ft_inst.coop_to_y, _p0) + lengthdir_y(_lift0, _cang0 + 90);
+                            _ft_inst.ANGLE = _cang0;
+                            _ft_inst.image_angle = 0;
+                            _ft_inst.M = 1;
+                            _ft_inst.PROG = _p0;
+                        }
+                        else
+                        {
+                            _ft_inst.x = _ft_inst.coop_plant_x;
+                            _ft_inst.y = _ft_inst.coop_plant_y;
+                            _ft_inst.ANGLE = _ft_inst.coop_plant_ang;
+                            _ft_inst.image_angle = 0;
+                            _ft_inst.M = 2;
+                            _ft_inst.PROG = 0;
+                        }
+                    }
+
+                    if (_ft_inst.y > 860)
+                    {
+                        _ft_inst.YBACKUP = _ft_inst.y;
+                    }
+                    if (_has_path && variable_instance_exists(_ft_inst, "TARGET") && instance_exists(_ft_inst.TARGET))
+                    {
+                        var _sync_pp = path_get_nearest_pos(objBKpath.mypath, _ft_inst.x, _ft_inst.y);
+                        _ft_inst.TARGET.path_position = _sync_pp;
+                        _ft_inst.TARGET.x = path_get_x(objBKpath.mypath, _sync_pp);
+                        _ft_inst.TARGET.y = path_get_y(objBKpath.mypath, _sync_pp);
+                    }
                 }
             }
         }

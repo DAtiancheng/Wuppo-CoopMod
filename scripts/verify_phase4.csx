@@ -128,6 +128,8 @@ string[] checkCodes = {
     "gml_Object_objDustboss_Alarm_6",
     "gml_Object_objKingCone_Create_0",
     "gml_Object_objLightNshader_KeyPress_117",
+    "gml_Object_objLightNshader_Step_2",
+    "gml_Object_objCoopManager_Other_4",
     "gml_Object_objKingCone_Step_0",
     "gml_Object_objKingCone_Alarm_5",
     "gml_Object_objKingCone_Destroy_0",
@@ -384,8 +386,22 @@ if (Data.FORM.Chunks.ContainsKey("EXTN") && Data.FORM.Chunks["EXTN"] is Undertal
     if (verifyExtn.productIdData.Count != Data.Extensions.Count)
         throw new Exception($"Regression: EXTN productIdData count ({verifyExtn.productIdData.Count}) != Extensions count ({Data.Extensions.Count})!");
 }
-if (!gmlCoopCore.Contains("wuppo_steam_host_start") || !gmlCoopCore.Contains("wuppo_steam_get_host_state") || !gmlCoopCore.Contains("steam_host_timer") || !gmlCoopCore.Contains("scrCoopGetActiveHostPort") || !gmlCoopCore.Contains("coop_actual_host_port") || !gmlCoopCore.Contains("wuppo_steam_join_start") || !gmlCoopCore.Contains("wuppo_steam_pop_invite") || !gmlCoopCore.Contains("scrCoopSteamTick") || !gmlMgrStep0.Contains("scrCoopSteamTick") || !gmlMenuDraw.Contains("scrCoopParseSteamLobbiesSnapshot") || !gmlMenuDraw.Contains("wuppo_steam_search_lobbies") || !gmlMenuDraw.Contains("sel_sub = hover_part") || !gmlMenuDraw.Contains("lobby_port_arr") || !gmlMenuDraw.Contains("【本机】"))
-    throw new Exception("Regression: Steam Lobby / CreateLobby fallback / Port auto-probe / Invite guard / Lobby Browser / Local Dual-Box loopback join hooks missing from GML!");
+if (!gmlCoopCore.Contains("wuppo_steam_host_start") || !gmlCoopCore.Contains("wuppo_steam_get_host_state") || !gmlCoopCore.Contains("steam_host_timer") || !gmlCoopCore.Contains("scrCoopGetActiveHostPort") || !gmlCoopCore.Contains("coop_actual_host_port") || !gmlCoopCore.Contains("wuppo_steam_join_start") || !gmlCoopCore.Contains("wuppo_steam_pop_invite") || !gmlCoopCore.Contains("scrCoopSteamTick") || !gmlCoopCore.Contains("via_steam ? 10000 : 4500") || !gmlCoopCore.Contains("via_steam ? 660 : 330") || !gmlMgrStep0.Contains("scrCoopSteamTick") || !gmlMenuDraw.Contains("scrCoopParseSteamLobbiesSnapshot") || !gmlMenuDraw.Contains("wuppo_steam_search_lobbies") || !gmlMenuDraw.Contains("sel_sub = hover_part") || !gmlMenuDraw.Contains("lobby_port_arr") || !gmlMenuDraw.Contains("【本机】"))
+    throw new Exception("Regression: Steam Lobby / CreateLobby fallback / Port auto-probe / Connect timeout 10s / Invite guard / Lobby Browser / Local Dual-Box loopback join hooks missing from GML!");
 
-Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension OK!");
+// Blafknoft (rm_9_13) 4-point fix checks: CurrentWorld=98 reset, darkness support lights & glow restore, Authority gait watchdog, Puppet 4-foot stepping
+string gmlMgrOther4 = DecompileSingle("gml_Object_objCoopManager_Other_4");
+string gmlLightStep2 = DecompileSingle("gml_Object_objLightNshader_Step_2");
+string gmlCoopDeathRevive = DecompileSingle("gml_GlobalScript_scrCoopBossDeathRevive");
+string gmlCoopAdapters = DecompileSingle("gml_GlobalScript_scrCoopBossAdapters");
+if (!gmlCoopDebug.Contains("global.CurrentWorld = 3") || gmlCoopDebug.Contains("var_shader_brightness = 0") || !gmlMgrOther4.Contains("global.CurrentWorld == 98") || !gmlCoopBossReg.Contains("global.CurrentWorld == 98"))
+    throw new Exception("Regression: rm_9_13 CurrentWorld=98 warp pollution reset or neutral var_shader_brightness guard missing!");
+if (!gmlCoopDebug.Contains("scrCoopEnsureDarkRoomDebugGlow") || !gmlCoopDeathRevive.Contains("saved_glow_item") || !gmlLightStep2.Contains("scrCoopDrawDarknessSupportLights") || !gmlCoopAdapters.Contains("scrCoopDrawDarknessSupportLights") || (!gmlCoopAdapters.Contains("sprHelmetLight") && !gmlCoopAdapters.Contains("scrDrawLightExt(940,")) || !gmlCoopAdapters.Contains("SPITOUTBOBO"))
+    throw new Exception("Regression: dark-room F10/revive glow preservation, swallowed/downed fallback light, or remote Miner Hat/glow illumination missing!");
+if (!gmlCoopAdapters.Contains("scrCoopSnapBlafknoftMode") || !gmlCoopAdapters.Contains("coop_bk_foot_stall"))
+    throw new Exception("Regression: Authority objBlafknoft mode snap / 4-foot gait stall watchdog missing!");
+if (!gmlCoopBossSync.Contains("coop_plant_x") || !gmlCoopBossSync.Contains("coop_step_prog") || !gmlCoopBossSync.Contains("scrCoopSnapBlafknoftMode"))
+    throw new Exception("Regression: Puppet objBlafknoft 4-foot anchored stepping state machine missing!");
+
+Console.WriteLine("[Verify-P4] Verified release debug guard + DRY Bobo/pkt11 serializer + Fnakker gang + Bankkrent P1/P2 + ESC HUD & dialogue isolation + 18s heartbeat + BramFight + Sewer Vermin BossAuthority + full Boss HP scaling + Steam Native Lobby & P2P extension + Blafknoft 4-point lighting & gait sync OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

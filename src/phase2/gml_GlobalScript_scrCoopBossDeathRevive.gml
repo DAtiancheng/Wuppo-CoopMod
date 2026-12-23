@@ -399,6 +399,19 @@ function scrCoopInterceptBoboDead()
         {
             with (parBoboCarry) { instance_destroy(); }
         }
+        coop_saved_glow_item = 0;
+        coop_saved_glow_alarm = 0;
+        if (instance_exists(objDSfoodeffectMain))
+        {
+            with (objDSfoodeffectMain)
+            {
+                if (BOBO == other.id && (ITEM == 105 || ITEM == 83) && ALARM > 0)
+                {
+                    other.coop_saved_glow_item = ITEM;
+                    other.coop_saved_glow_alarm = ALARM;
+                }
+            }
+        }
         with (parBoboLight)
         {
             instance_destroy();
@@ -562,6 +575,37 @@ function scrCoopReviveLocalPlayer(arg0, arg1)
         wspeed = 0;
         vsp = -2;
         fhsp = 0;
+        if (wepAdObj != -1 && !instance_exists(wepAdObj))
+        {
+            scrWepAdObj();
+        }
+        if (variable_instance_exists(id, "coop_saved_glow_item") && coop_saved_glow_item > 0 && coop_saved_glow_alarm > 0)
+        {
+            var _has_rev_glow = false;
+            if (instance_exists(objDSfoodeffectMain))
+            {
+                with (objDSfoodeffectMain)
+                {
+                    if (BOBO == other.id && ITEM == other.coop_saved_glow_item)
+                    {
+                        ALARM = max(ALARM, other.coop_saved_glow_alarm);
+                        _has_rev_glow = true;
+                    }
+                }
+            }
+            if (!_has_rev_glow)
+            {
+                var _rfe = instance_create(x, y, objDSfoodeffectMain);
+                if (instance_exists(_rfe))
+                {
+                    _rfe.BOBO = id;
+                    _rfe.ITEM = coop_saved_glow_item;
+                    _rfe.ALARM = coop_saved_glow_alarm;
+                }
+            }
+            coop_saved_glow_item = 0;
+            coop_saved_glow_alarm = 0;
+        }
         fvsp = 0;
         hitable = 0;
         alarmSet(5, 90);

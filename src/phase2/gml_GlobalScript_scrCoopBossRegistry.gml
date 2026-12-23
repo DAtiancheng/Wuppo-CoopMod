@@ -838,6 +838,10 @@ function scrCoopEnsureBlafknoftBossHP(arg0, arg1)
 {
     var cur_hp1 = arg0;
     var max_hp2 = arg1;
+    if (room == rm_9_13 && (global.CurrentWorld == 98 || global.CurrentWorld == 99))
+    {
+        global.CurrentWorld = 3;
+    }
     if (!instance_exists(objBKrock))
     {
         return 0;

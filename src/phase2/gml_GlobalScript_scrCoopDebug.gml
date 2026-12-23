@@ -280,6 +280,41 @@ function scrCoopGrantBossTestLoadout(arg0)
     return granted;
 }
 
+function scrCoopEnsureDarkRoomDebugGlow()
+{
+    if (!instance_exists(objBobo) || (room != rm_9_13 && room != rm_8_205))
+    {
+        return 0;
+    }
+    var has_glow = false;
+    if (instance_exists(objDSfoodeffectMain))
+    {
+        with (objDSfoodeffectMain)
+        {
+            if (BOBO == objBobo.id && (ITEM == 105 || ITEM == 83))
+            {
+                ALARM = max(ALARM, 28800);
+                has_glow = true;
+            }
+        }
+    }
+    if (!has_glow)
+    {
+        var fe = instance_create(objBobo.x, objBobo.y, objDSfoodeffectMain);
+        if (instance_exists(fe))
+        {
+            fe.BOBO = objBobo.id;
+            fe.ITEM = 105;
+            fe.ALARM = 28800;
+        }
+    }
+    if (instance_exists(objCoopManager))
+    {
+        objCoopManager.debug_dark_glow_active = true;
+    }
+    return 1;
+}
+
 function scrCoopApplyPostBossWarpSetup()
 {
     if (!instance_exists(objCoopManager))
@@ -335,24 +370,7 @@ function scrCoopApplyPostBossWarpSetup()
         }
         if (room == rm_9_13 || room == rm_8_205)
         {
-            var has_glow = false;
-            if (instance_exists(objDSfoodeffectMain))
-            {
-                with (objDSfoodeffectMain)
-                {
-                    if (BOBO == objBobo.id && (ITEM == 105 || ITEM == 83))
-                    {
-                        ALARM = max(ALARM, 28800);
-                        has_glow = true;
-                    }
-                }
-            }
-            if (!has_glow)
-            {
-                var fe = instance_create(objBobo.x, objBobo.y, objDSfoodeffectMain);
-                fe.BOBO = objBobo.id;
-                fe.ITEM = 105;
-            }
+            scrCoopEnsureDarkRoomDebugGlow();
         }
     }
     if (room == rm_45_398 && !global.boss[12] && !instance_exists(objFnakkerDrumcirkelController))
@@ -489,7 +507,33 @@ function scrCoopDebugWarpBossRoom(arg0)
     global.room_y_previous = ry;
     global.room_x = rx;
     global.room_y = ry;
+    if (rname == "rm_9_13" || rname == "rm_8_205")
+    {
+        global.CurrentWorld = 3;
+    }
+    else if (rname == "rm_1002_8")
+    {
+        global.CurrentWorld = 98;
+    }
+    else
+    {
+        global.CurrentWorld = 1.5;
+    }
     scrGetCurrentWorld();
+    if (rname == "rm_9_13")
+    {
+        global.raylight_alpha = 0;
+    }
+    if (instance_exists(objLightNshader))
+    {
+        with (objLightNshader)
+        {
+            var_shader_contrast = 0;
+            var_shader_curve = 0;
+            var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
+        }
+    }
+    objCoopManager.debug_dark_glow_active = (rname == "rm_9_13" || rname == "rm_8_205");
 
     var rtag = scrCoopResetRoomBossFlag(target_rm);
     var ltag = scrCoopGrantBossTestLoadout(rname);
@@ -1094,6 +1138,7 @@ function scrCoopUpdateDebugHotkeys()
 
     if (!ctrl_held && !shift_held && keyboard_check_pressed(vk_f10))
     {
+        var _had_dark_glow = ((instance_exists(objCoopManager) && variable_instance_exists(objCoopManager, "debug_dark_glow_active") && objCoopManager.debug_dark_glow_active) || instance_exists(objDSfoodeffectMain) || (instance_exists(objBobo) && (objBobo.col[1] != 16777215 || scrCheckWehaQ(105) > 0)));
         if (variable_global_exists("coop_downed") && global.coop_downed)
         {
             scrCoopReviveLocalPlayer(1.0, true);
@@ -1107,6 +1152,10 @@ function scrCoopUpdateDebugHotkeys()
             objBobo.PARALYZED = 0;
             objBobo.visible = true;
             scrCoopShowDebugToast(scrCoopText("F10: 本地血量与异常状态已回满", "F10: Local HP restored & status cleared"));
+        }
+        if (_had_dark_glow && (room == rm_9_13 || room == rm_8_205))
+        {
+            scrCoopEnsureDarkRoomDebugGlow();
         }
         return 1;
     }
