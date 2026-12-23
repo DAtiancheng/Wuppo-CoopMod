@@ -1919,6 +1919,16 @@ function scrCoopPuppetStepBoss()
                     _ft_inst.ANGLE = _tang;
                     _ft_inst.M = 2;
                     _ft_inst.PROG = 0;
+                    if (_has_path && variable_instance_exists(_ft_inst, "TARGET") && instance_exists(_ft_inst.TARGET))
+                    {
+                        var _t_pp = path_get_nearest_pos(objBKpath.mypath, _ft_inst.x, _ft_inst.y);
+                        _ft_inst.TARGET.path_position = _t_pp;
+                        _ft_inst.TARGET.pOsition = _t_pp;
+                        _ft_inst.TARGET.x = path_get_x(objBKpath.mypath, _t_pp);
+                        _ft_inst.TARGET.y = path_get_y(objBKpath.mypath, _t_pp);
+                        _ft_inst.TARGET.image_angle = _ft_inst.ANGLE;
+                        _ft_inst.TARGET.SetStep = 0;
+                    }
                 }
             }
         }
@@ -2079,6 +2089,16 @@ function scrCoopPuppetStepBoss()
                             _ft_inst.M = 1;
                             _ft_inst.PROG = _p;
                         }
+                    }
+                    if (_has_path && variable_instance_exists(_ft_inst, "TARGET") && instance_exists(_ft_inst.TARGET))
+                    {
+                        var _t_pp = path_get_nearest_pos(objBKpath.mypath, _ft_inst.x, _ft_inst.y);
+                        _ft_inst.TARGET.path_position = _t_pp;
+                        _ft_inst.TARGET.pOsition = _t_pp;
+                        _ft_inst.TARGET.x = path_get_x(objBKpath.mypath, _t_pp);
+                        _ft_inst.TARGET.y = path_get_y(objBKpath.mypath, _t_pp);
+                        _ft_inst.TARGET.image_angle = _ft_inst.ANGLE;
+                        _ft_inst.TARGET.SetStep = 0;
                     }
                 }
             }

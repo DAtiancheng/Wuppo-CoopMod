@@ -354,7 +354,7 @@ function scrCoopFindAnyLiveBoss()
     if (instance_exists(objFishyboss))
     {
         var fb = instance_find(objFishyboss, 0);
-        if (instance_exists(fb) && fb.Hp[1] > 0 && (!variable_instance_exists(fb, "coop_boss_loot_done") || !fb.coop_boss_loot_done))
+        if (instance_exists(fb) && (!variable_instance_exists(fb, "coop_fishy_dying_ticks") || fb.coop_fishy_dying_ticks < 360))
         {
             return fb;
         }
@@ -580,7 +580,7 @@ function scrCoopIsBossArenaLocked()
     if (instance_exists(objFishyboss))
     {
         var fb = instance_find(objFishyboss, 0);
-        if (instance_exists(fb) && fb.Hp[1] > 0 && (!variable_instance_exists(fb, "coop_boss_loot_done") || !fb.coop_boss_loot_done))
+        if (instance_exists(fb) && (!variable_instance_exists(fb, "coop_fishy_dying_ticks") || fb.coop_fishy_dying_ticks < 360))
         {
             return true;
         }
@@ -631,7 +631,7 @@ function scrCoopIsRoomBossDeadOrGone()
             {
                 return false;
             }
-            if (instance_exists(objBossHP))
+            if (((variable_instance_exists(_fb_chk, "coop_boss_loot_done") && _fb_chk.coop_boss_loot_done) || _fb_chk.Hp[1] <= -900) && instance_exists(objBossHP))
             {
                 with (objBossHP)
                 {

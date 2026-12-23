@@ -646,18 +646,34 @@ function scrCoopExecuteLocalInstantKill()
         with (objFishyboss)
         {
             Hp[1] = 0;
-            y = min(y, ystart + 8);
-            vsp = -2.5;
-            d_hspeed = 0;
-            move = 2;
-            ind = 0;
-            sprite_index = sprSuperFishySpew2;
-            alarmSet(1, 16);
-            if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
+            if (move != 3)
             {
-                alarmSet(2, 18);
+                if (x > 185 && x < 515)
+                {
+                    if (x < 350)
+                    {
+                        x = 120;
+                        image_yscale = 1;
+                    }
+                    else
+                    {
+                        x = 580;
+                        image_yscale = -1;
+                    }
+                }
+                y = min(y, ystart + 8);
+                vsp = -2.5;
+                d_hspeed = 0;
+                move = 2;
+                ind = 0;
+                sprite_index = sprSuperFishySpew2;
+                alarmSet(1, 16);
+                if (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done)
+                {
+                    alarmSet(2, 18);
+                }
+                alarmSet(0, 150);
             }
-            alarmSet(0, 150);
         }
         scrCoopSendBossSnapshotNow(true, 1);
         return "objFishyboss(沼跃鱼)";

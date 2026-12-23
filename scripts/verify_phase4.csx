@@ -465,12 +465,13 @@ string gmlBkHpDown = DecompileSingle("gml_GlobalScript_scrBKhpDown");
 string gmlBkRockStep = DecompileSingle("gml_Object_objBKrock_Step_0");
 string gmlDrawBkHead = DecompileSingle("gml_GlobalScript_scrDrawBKhead");
 string gmlBkStep = DecompileSingle("gml_Object_objBlafknoft_Step_0");
+string gmlFishyAlarm0 = DecompileSingle("gml_Object_objFishyboss_Alarm_0");
 if (!gmlBkHpDown.Contains("clamp(") || !gmlBkRockStep.Contains("clamp(") || !gmlDrawBkHead.TrimStart().StartsWith("function ") || !gmlDrawBkHead.Contains("clamp("))
     throw new Exception("Regression: objBKrock / scrBKhpDown / scrDrawBKhead missing [0, 4] negative image_index wrap guard!");
-if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.Contains("340") || !gmlCoopBossSync.Contains("> 25"))
-    throw new Exception("Regression: objBlafknoft 4-foot cohesive path snap / 340px ceiling-floor split self-heal / Puppet >25deg angle refresh missing!");
-if (!gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || !gmlCoopBossReg.Contains("360") || !gmlCoopBossSync.Contains("_fishy_dying_done") || !gmlCoopBossSync.Contains("move != 2") || !gmlCoopDebug.Contains("sprSuperFishySpew2"))
-    throw new Exception("Regression: objFishyboss 360f X-eyes death animation protection / Puppet move!=2 surface guard / F3 spew-to-X-eyes animation missing!");
+if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlCoopAdapters.Contains("620") || !gmlCoopAdapters.Contains("0.34") || !gmlCoopBossSync.Contains("TARGET.path_position = _t_pp") || !gmlCoopBossSync.Contains("> 25"))
+    throw new Exception("Regression: objBlafknoft 4-foot cohesive path snap / 620px+0.34arc ceiling-floor split self-heal / Puppet TARGET.path_position camera zoom-out missing!");
+if (!gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || !gmlCoopBossReg.Contains("360") || gmlCoopBossReg.Contains("fb.Hp[1] > 0") || !gmlCoopAdapters.Contains("abs(d_hspeed) < 0.5") || !gmlFishyAlarm0.Contains("185") || !gmlFishyAlarm0.Contains("515") || !gmlCoopBossSync.Contains("_fishy_dying_done") || !gmlCoopBossSync.Contains("move != 2") || !gmlCoopDebug.Contains("sprSuperFishySpew2"))
+    throw new Exception("Regression: objFishyboss mid-air kill water return / 360f X-eyes death animation protection / Puppet move!=2 surface guard missing!");
 
 string gmlDmgStep = DecompileSingle("gml_Object_objDmg_Step_0");
 if (!gmlDmgStep.Contains("_dmg_dt") || !gmlDmgStep.Contains("1.25"))

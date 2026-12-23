@@ -123,14 +123,19 @@ function scrCoopOnBossAuthorityStep()
                 d_hspeed = coop_boss_net_vx;
                 vsp = coop_boss_net_vy;
             }
-            if (Hp[1] > 0 && (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done))
+            if (move == 3 && abs(d_hspeed) < 0.5)
             {
-                if (move == 3 && abs(d_hspeed) < 0.1)
-                {
-                    d_hspeed = (scrCoopBossTgtX() < x) ? -5.5 : 5.5;
-                }
+                var _fhsp = (variable_global_exists("difficulty_style") && global.difficulty_style == 1393) ? 6 : 5.5;
+                d_hspeed = (image_yscale == -1) ? -_fhsp : _fhsp;
+            }
+            if (Hp[1] > -900)
+            {
                 if (CheckAlarm(0) <= 0) { alarmSet(0, 25); }
                 if (CheckAlarm(1) <= 0) { alarmSet(1, 10); }
+                if (Hp[1] <= 0 && move == 2 && (!variable_instance_exists(id, "coop_boss_loot_done") || !coop_boss_loot_done) && CheckAlarm(2) <= 0)
+                {
+                    alarmSet(2, 24);
+                }
             }
         }
         else if (object_index == objBlendbjick)
@@ -524,19 +529,43 @@ function scrCoopOnBossAuthorityStep()
             var _max_fy = -999999;
             var _max_fdist = 0;
             var _fcnt = 0;
+            var _any_stepping = false;
+            var _fpp;
             for (var _cfi = 1; _cfi <= 4; _cfi += 1)
             {
                 if (instance_exists(foot[_cfi]))
                 {
                     _fcnt += 1;
-                    var _cfy = foot[_cfi].y;
+                    var _cf_inst = foot[_cfi];
+                    var _cfy = _cf_inst.y;
                     if (_cfy < _min_fy) { _min_fy = _cfy; }
                     if (_cfy > _max_fy) { _max_fy = _cfy; }
-                    var _cfd = point_distance(x, y, foot[_cfi].x, _cfy);
+                    var _cfd = point_distance(x, y, _cf_inst.x, _cfy);
                     if (_cfd > _max_fdist) { _max_fdist = _cfd; }
+                    if (_cf_inst.M == 1 || (instance_exists(_cf_inst.TARGET) && variable_instance_exists(_cf_inst.TARGET, "SetStep") && _cf_inst.TARGET.SetStep >= 1))
+                    {
+                        _any_stepping = true;
+                    }
+                    _fpp[_fcnt] = path_get_nearest_pos(objBKpath.mypath, _cf_inst.x, _cfy);
                 }
             }
-            if (_fcnt == 4 && ((_max_fy - _min_fy) > 340 || _max_fdist > 340))
+            var _min_arc = 0;
+            if (_fcnt == 4)
+            {
+                _min_arc = 1;
+                for (var _ai = 1; _ai <= 4; _ai += 1)
+                {
+                    var _max_cw = 0;
+                    for (var _aj = 1; _aj <= 4; _aj += 1)
+                    {
+                        var _cw = _fpp[_aj] - _fpp[_ai];
+                        if (_cw < 0) { _cw += 1; }
+                        if (_cw > _max_cw) { _max_cw = _cw; }
+                    }
+                    if (_max_cw < _min_arc) { _min_arc = _max_cw; }
+                }
+            }
+            if (_fcnt == 4 && ((_max_fy - _min_fy) > 620 || _max_fdist > 620 || (!_any_stepping && _min_arc > 0.34)))
             {
                 scrCoopSnapBlafknoftFeetCohesive(false);
                 if (M == 1 || M == 2)

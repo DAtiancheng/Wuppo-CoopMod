@@ -946,6 +946,16 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend("gml_Object_objFishyboss_Alarm_0", "if (scrCoopIsBossPuppet()) { alarmSet(0, 60); exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objFishyboss_Alarm_0",
+        "else if (move == 1)\n{\n    if (HOLDX == 0)",
+        "else if (move == 1)\n{\n    if (Hp[1] <= 0 && x > 185 && x < 515)\n    {\n        if (x < 350)\n        {\n            x = 120;\n            image_yscale = 1;\n        }\n        else\n        {\n            x = 580;\n            image_yscale = -1;\n        }\n        HOLDX = 1;\n    }\n    if (HOLDX == 0)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_0",
+        "sprite_index = sprSuperFishySpew2;\n            if (alarm[2] == -1)\n            {\n                alarmSet(2, 30);\n            }",
+        "sprite_index = sprSuperFishySpew2;\n            if (alarm[2] == -1)\n            {\n                alarmSet(2, 30);\n            }\n            scrCoopSendBossSnapshotNow(1, 1);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFishyboss_Alarm_0",
         "if (objBobo.x < x)",
         "if (scrCoopBossTgtX() < x)"
     );
