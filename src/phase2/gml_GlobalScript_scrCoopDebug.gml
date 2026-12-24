@@ -397,10 +397,23 @@ function scrCoopApplyPostBossWarpSetup()
             var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
         }
     }
-    if (room == rm_45_398 && !global.boss[12] && !instance_exists(objFnakkerDrumcirkelController))
+    if (room == rm_45_398 && !global.boss[12])
     {
         global.RVAR[38] = -1050;
-        instance_create(wx, wy, objFnakkerDrumcirkelController);
+        if (!instance_exists(objFnakkerDrumcirkelController))
+        {
+            instance_create(wx, wy, objFnakkerDrumcirkelController);
+        }
+        if (instance_exists(objFnakkerDrumcirkelController))
+        {
+            with (objFnakkerDrumcirkelController)
+            {
+                if (!variable_instance_exists(id, "fnak") || fnak[0] == -1 || !instance_exists(fnak[0]))
+                {
+                    event_perform(ev_other, ev_room_start);
+                }
+            }
+        }
     }
     return 1;
 }
@@ -469,7 +482,15 @@ function scrCoopResetRoomBossFlag(arg0)
         reset_tag = "boss[11]=0(BibFnakkersAlt)";
     }
     else if (rname == "rm_45_398") { global.boss[12] = false; global.RVAR[38] = -1050; reset_tag = "boss[12]=0(ChurchFnak)"; }
-    else if (rname == "rm_43_394") { global.boss[13] = false; global.RVAR[45] = 1; reset_tag = "boss[13]=0(Chefnaquer)"; }
+    else if (rname == "rm_43_394")
+    {
+        global.boss[13] = false;
+        global.RVAR[45] = 1;
+        global.RVAR[46] = 1;
+        global.RVAR[47] = 1;
+        global.RVAR[49] = 1;
+        reset_tag = "boss[13]=0(Chefnaquer+Basket3)";
+    }
     else if (rname == "rm_44_395") { global.boss[14] = false; reset_tag = "boss[14]=0(FnakkerFriends)"; }
     else if (rname == "rm_39_402") { global.boss[15] = false; global.boss[14] = true; global.boss[13] = true; reset_tag = "boss[15]=0(BankkrentP1)"; }
     else if (rname == "rm_1002_8") { global.boss[16] = false; global.CurrentWorld = 98; reset_tag = "boss[16]=0(BankkrentP2)"; }
@@ -591,6 +612,427 @@ function scrCoopDebugWarpBossRoom(arg0)
     var dir_lbl = (step_dir < 0) ? scrCoopText("上个Boss", "PrevBoss") : scrCoopText("下个Boss", "NextBoss");
     scrCoopShowDebugToast(dir_lbl + " [" + string(next_idx + 1) + "/" + string(total_warps) + "] -> " + label + " [" + rname + "] (" + ltag + " | " + rtag + ")");
     room_goto(target_rm);
+    return 1;
+}
+
+function scrCoopFindBossWarpEntryByRoomName(arg0)
+{
+    var rname = string(arg0);
+    if (string_length(rname) <= 0)
+    {
+        return -1;
+    }
+    for (var wi = 0; wi < 16; wi += 1)
+    {
+        var meta = scrCoopGetBossWarpEntry(wi);
+        if (meta[0] == rname)
+        {
+            return wi;
+        }
+    }
+    return -1;
+}
+
+function scrCoopNeedsBossTestBootstrap(arg0, arg1)
+{
+    var target_rm = arg0;
+    var rname = string(arg1);
+    if (!scrCoopIsLocalBossPrereqMet(target_rm, 0))
+    {
+        return true;
+    }
+    if (rname == "rm_42_402")
+    {
+        return (!global.boss[14] || global.boss[13] || global.boss[11] || global.RVAR[43] || global.RVAR[44]);
+    }
+    if (rname == "rm_38_402")
+    {
+        return (!global.boss[14] || !global.boss[13] || global.boss[11] || global.RVAR[43] || global.RVAR[44]);
+    }
+    if (rname == "rm_45_398")
+    {
+        return (global.RVAR[38] != -1050 || global.boss[12]);
+    }
+    if (rname == "rm_43_394")
+    {
+        return (global.RVAR[45] != 1 || global.RVAR[46] != 1 || global.RVAR[47] != 1 || global.RVAR[49] != 1 || global.boss[13]);
+    }
+    if (rname == "rm_44_395")
+    {
+        return (global.boss[14] != 0);
+    }
+    if (rname == "rm_18_9")
+    {
+        return (global.RVAR[1] <= 0 || global.RVAR[3] != 0 || global.RVAR[4] != 0 || global.boss[2]);
+    }
+    if (rname == "rm_15_12")
+    {
+        return (global.Quest[4] == 0 || global.boss[1]);
+    }
+    if (rname == "rm_19_12")
+    {
+        return (global.Quest[5] == 0 || global.boss[3]);
+    }
+    if (rname == "rm_24_399")
+    {
+        return (global.CurrentWorld != 8 || global.boss[9]);
+    }
+    if (rname == "rm_39_402")
+    {
+        return (!global.boss[14] || !global.boss[13] || global.boss[15]);
+    }
+    if (rname == "rm_1002_8")
+    {
+        return (global.CurrentWorld != 98 || global.boss[16]);
+    }
+    if (rname == "rm_9_13" && global.boss[4]) { return true; }
+    if (rname == "rm_13_12" && global.boss[5]) { return true; }
+    if (rname == "rm_11_8" && global.boss[6]) { return true; }
+    if (rname == "rm_2_12" && global.boss[7]) { return true; }
+    if (rname == "rm_8_205" && global.boss[8]) { return true; }
+    if (rname == "rm_18_404" && global.boss[10]) { return true; }
+    return false;
+}
+
+function scrCoopFindPrimaryTeleportPeer()
+{
+    if (!instance_exists(objCoopManager) || !variable_global_exists("coop_mode") || global.coop_mode == 0)
+    {
+        return 0;
+    }
+    if (global.coop_local_pid != 1 && objCoopManager.slot_active[1] && objCoopManager.slot_room[1] >= 0)
+    {
+        return 1;
+    }
+    for (var i = 1; i <= 4; i += 1)
+    {
+        if (i != global.coop_local_pid && objCoopManager.slot_active[i] && objCoopManager.slot_room[i] >= 0)
+        {
+            return i;
+        }
+    }
+    return 0;
+}
+
+function scrCoopCloseLiveCoopMenuForTeleport()
+{
+    if (instance_exists(objCoopMenu))
+    {
+        with (objCoopMenu)
+        {
+            if (edit_field != -1)
+            {
+                scrCoopCommitEditField();
+            }
+            instance_destroy();
+        }
+    }
+    if (instance_exists(objPause))
+    {
+        with (objPause)
+        {
+            if (variable_instance_exists(id, "coop_live_pause") && coop_live_pause)
+            {
+                ResumeGame = true;
+                instance_destroy();
+            }
+            else
+            {
+                ResumeGame = true;
+            }
+        }
+    }
+    return 1;
+}
+
+function scrCoopTeleportToPeer(arg0)
+{
+    if (!instance_exists(objCoopManager) || !variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsInTitleScreen())
+    {
+        return 0;
+    }
+    var t_pid = arg0;
+    if (t_pid < 1 || t_pid > 4 || t_pid == global.coop_local_pid || !objCoopManager.slot_active[t_pid] || objCoopManager.slot_room[t_pid] < 0)
+    {
+        t_pid = scrCoopFindPrimaryTeleportPeer();
+    }
+    if (t_pid <= 0)
+    {
+        scrCoopShowNetToast(scrCoopText("暂无处于游戏房间内的队友可传送", "No teammate in a world room to teleport to"), 1);
+        scrSound(1);
+        return 0;
+    }
+
+    var target_rm = objCoopManager.slot_room[t_pid];
+    if (target_rm < 0 || !room_exists(target_rm))
+    {
+        scrCoopShowNetToast(scrCoopText("队友所在房间无效", "Teammate room unavailable"), 1);
+        scrSound(1);
+        return 0;
+    }
+
+    var rname = room_get_name(target_rm);
+    var warp_idx = scrCoopFindBossWarpEntryByRoomName(rname);
+    var wx = instance_exists(objBobo) ? objBobo.x : 240;
+    var wy = instance_exists(objBobo) ? objBobo.y : 260;
+    var rx = global.room_x;
+    var ry = global.room_y;
+
+    if (warp_idx >= 0)
+    {
+        var wmeta = scrCoopGetBossWarpEntry(warp_idx);
+        rx = wmeta[2];
+        ry = wmeta[3];
+        wx = wmeta[4];
+        wy = wmeta[5];
+    }
+    else
+    {
+        var parsed_xy = scrCoopParseAnyRoomXY(target_rm);
+        if (parsed_xy[0])
+        {
+            rx = parsed_xy[1];
+            ry = parsed_xy[2];
+        }
+    }
+
+    var av = objCoopManager.slot_avatar[t_pid];
+    if (av != noone && instance_exists(av) && av.has_first_pos && av.remote_room == target_rm && av.net_x > 16 && av.net_y > 16)
+    {
+        wx = av.net_x;
+        wy = av.net_y;
+    }
+
+    var peer_nm = string(objCoopManager.slot_name[t_pid]);
+    if (string_length(peer_nm) <= 0) { peer_nm = "P" + string(t_pid); }
+
+    scrSound(3);
+    scrCoopCloseLiveCoopMenuForTeleport();
+
+    if (target_rm == scrCoopGetActualRoom())
+    {
+        if (variable_global_exists("coop_downed") && global.coop_downed)
+        {
+            scrCoopReviveLocalPlayer(1.0, true);
+        }
+        if (instance_exists(objBobo))
+        {
+            objBobo.x = wx;
+            objBobo.y = wy;
+            objBobo.xprevious = wx;
+            objBobo.yprevious = wy;
+            objBobo.wspeed = 0;
+            objBobo.vsp = 0;
+            objBobo.fhsp = 0;
+            objBobo.fvsp = 0;
+            objBobo.PARALYZED = 0;
+        }
+        if (instance_exists(objCamera))
+        {
+            objCamera.x = wx;
+            objCamera.y = wy;
+        }
+        scrCoopShowNetToast(scrCoopText("已传送至 " + peer_nm + " 身边", "Teleported to " + peer_nm), 0);
+        return 1;
+    }
+
+    if (variable_global_exists("coop_downed") && global.coop_downed)
+    {
+        scrCoopReviveLocalPlayer(1.0, false);
+    }
+    scrCancelAllDialoguesAndChoices();
+    scrMusicEvent(-1);
+    scrResetKillAllPersistentObjects();
+    scrCoopResetBossCamerasAndView();
+    if (instance_exists(objBossHP))
+    {
+        with (objBossHP) { instance_destroy(); }
+    }
+
+    global.room_x_previous = rx;
+    global.room_y_previous = ry;
+    global.room_x = rx;
+    global.room_y = ry;
+    if (rname == "rm_9_13" || rname == "rm_8_205")
+    {
+        global.CurrentWorld = 3;
+    }
+    else if (rname == "rm_1002_8")
+    {
+        global.CurrentWorld = 98;
+    }
+    else
+    {
+        global.CurrentWorld = 1.5;
+    }
+    scrGetCurrentWorld();
+    if (rname == "rm_9_13")
+    {
+        global.raylight_alpha = 0;
+    }
+    objCoopManager.debug_dark_glow_active = (rname == "rm_9_13" || rname == "rm_8_205");
+
+    var boot_note = "";
+    if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_debug_hotkeys") && global.coop_debug_hotkeys)
+    {
+        if (scrCoopNeedsBossTestBootstrap(target_rm, rname))
+        {
+            var r_boot = scrCoopResetRoomBossFlag(target_rm);
+            var l_boot = scrCoopGrantBossTestLoadout(rname);
+            boot_note = " + " + r_boot + " / " + l_boot;
+        }
+        else if (warp_idx >= 0 || rname == "rm_38_402")
+        {
+            scrCoopGrantBossTestLoadout(rname);
+        }
+    }
+
+    objCoopManager.debug_pending_warp_rm = target_rm;
+    objCoopManager.debug_pending_warp_x = wx;
+    objCoopManager.debug_pending_warp_y = wy;
+    if (warp_idx >= 0)
+    {
+        objCoopManager.debug_boss_warp_idx = warp_idx;
+    }
+
+    if (instance_exists(objBobo))
+    {
+        objBobo.x = wx;
+        objBobo.y = wy;
+        objBobo.xprevious = wx;
+        objBobo.yprevious = wy;
+        objBobo.xstart = wx;
+        objBobo.ystart = wy;
+        objBobo.wspeed = 0;
+        objBobo.vsp = 0;
+        objBobo.fhsp = 0;
+        objBobo.fvsp = 0;
+        objBobo.d_hspeed = 0;
+        objBobo.d_vspeed = 0;
+        objBobo.DEAD = 0;
+        objBobo.visible = true;
+    }
+    if (instance_exists(objCamera))
+    {
+        objCamera.x = wx;
+        objCamera.y = wy;
+    }
+    scrCoopShowDebugToast(scrCoopText("已传送至 " + peer_nm + " 房间 " + rname + boot_note, "Teleported to " + peer_nm + " @ " + rname + boot_note));
+    room_goto(target_rm);
+    return 1;
+}
+
+function scrCoopDebugMenuTeleportStep()
+{
+    if (!visible || sub_page != 0 || edit_field != -1 || ui_time <= 2)
+    {
+        return 0;
+    }
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsInTitleScreen() || !instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var def_pid = scrCoopFindPrimaryTeleportPeer();
+    if (def_pid <= 0)
+    {
+        return 0;
+    }
+
+    if (keyboard_check_pressed(ord("T")))
+    {
+        return scrCoopTeleportToPeer(def_pid);
+    }
+    if (!global.menu_select)
+    {
+        return 0;
+    }
+
+    var curx = global.CursorXgui;
+    var cury = global.CursorYgui;
+    var btn_x1 = x + panel_w - 110;
+    var btn_y1 = y + 44;
+    var btn_x2 = x + panel_w - 18;
+    var btn_y2 = y + 59;
+    if (curx >= btn_x1 && curx <= btn_x2 && cury >= btn_y1 && cury <= btn_y2)
+    {
+        return scrCoopTeleportToPeer(def_pid);
+    }
+
+    var cell_idx = 0;
+    for (var i = 1; i <= 4; i += 1)
+    {
+        if (objCoopManager.slot_active[i])
+        {
+            var g_col = cell_idx mod 2;
+            var g_row = cell_idx div 2;
+            var cell_x = (g_col == 0) ? (x + 20) : (x + 184);
+            var cell_y = (g_row == 0) ? (y + 63) : (y + 80);
+            if (i != global.coop_local_pid && objCoopManager.slot_room[i] >= 0)
+            {
+                if (curx >= cell_x && curx <= (cell_x + 156) && cury >= cell_y && cury <= (cell_y + 16))
+                {
+                    return scrCoopTeleportToPeer(i);
+                }
+            }
+            cell_idx += 1;
+        }
+    }
+    return 0;
+}
+
+function scrCoopDebugMenuOverlayDraw()
+{
+    if (!visible || sub_page != 0 || !variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsInTitleScreen() || !instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var def_pid = scrCoopFindPrimaryTeleportPeer();
+    if (def_pid <= 0)
+    {
+        return 0;
+    }
+
+    var curx = global.CursorXgui;
+    var cury = global.CursorYgui;
+    var btn_x1 = x + panel_w - 110;
+    var btn_y1 = y + 44;
+    var btn_x2 = x + panel_w - 18;
+    var btn_y2 = y + 59;
+    var btn_hot = (edit_field == -1 && curx >= btn_x1 && curx <= btn_x2 && cury >= btn_y1 && cury <= btn_y2);
+
+    draw_set_alpha_optimalised(btn_hot ? 0.92 : 0.72);
+    draw_set_kolor_optimalised(btn_hot ? make_colour_rgb(55, 145, 110) : make_colour_rgb(35, 90, 115));
+    scrDrawRectangle(btn_x1, btn_y1, btn_x2, btn_y2, false);
+    draw_set_alpha_optimalised(1);
+    var tp_lbl = (def_pid == 1 && global.coop_local_pid != 1)
+        ? scrCoopText("传送至房主 T", "TP to Host T")
+        : scrCoopText("传送至队友 T", "TP to Peer T");
+    scrCoopDrawText((btn_x1 + btn_x2) * 0.5, btn_y1 + 2, tp_lbl, fa_center, btn_hot ? make_colour_rgb(255, 250, 185) : make_colour_rgb(215, 248, 255), 0.64);
+
+    var cell_idx = 0;
+    for (var i = 1; i <= 4; i += 1)
+    {
+        if (objCoopManager.slot_active[i])
+        {
+            var g_col = cell_idx mod 2;
+            var g_row = cell_idx div 2;
+            var cell_x = (g_col == 0) ? (x + 20) : (x + 184);
+            var cell_y = (g_row == 0) ? (y + 63) : (y + 80);
+            if (i != global.coop_local_pid && objCoopManager.slot_room[i] >= 0 && edit_field == -1)
+            {
+                if (curx >= cell_x && curx <= (cell_x + 156) && cury >= cell_y && cury <= (cell_y + 16))
+                {
+                    draw_set_alpha_optimalised(0.22);
+                    draw_set_kolor_optimalised(make_colour_rgb(120, 255, 200));
+                    scrDrawRectangle(cell_x, cell_y, cell_x + 156, cell_y + 15, false);
+                    draw_set_alpha_optimalised(1);
+                }
+            }
+            cell_idx += 1;
+        }
+    }
+    draw_set_alpha_optimalised(1);
+    draw_set_kolor_optimalised(16777215);
     return 1;
 }
 
@@ -949,6 +1391,12 @@ function scrCoopUpdateDebugHotkeys()
         return 1;
     }
 
+    if (!ctrl_held && !shift_held && keyboard_check_pressed(vk_f5))
+    {
+        scrCoopTeleportToPeer(0);
+        return 1;
+    }
+
     if (keyboard_check_pressed(vk_f6) || (ctrl_held && !shift_held && keyboard_check_pressed(vk_f10)))
     {
         scrCoopDebugWarpBossRoom(-1);
@@ -1034,6 +1482,34 @@ function scrCoopUpdateDebugHotkeys()
         if (shift_held)
         {
             var rtag2 = scrCoopResetRoomBossFlag(room);
+            var cur_rname = room_get_name(room);
+            var match_wi = scrCoopFindBossWarpEntryByRoomName(cur_rname);
+            var swx = instance_exists(objBobo) ? objBobo.x : 240;
+            var swy = instance_exists(objBobo) ? objBobo.y : 260;
+            if (match_wi >= 0)
+            {
+                var smeta = scrCoopGetBossWarpEntry(match_wi);
+                swx = smeta[4];
+                swy = smeta[5];
+                scrCoopGrantBossTestLoadout(cur_rname);
+            }
+            if (instance_exists(objCoopManager))
+            {
+                objCoopManager.debug_pending_warp_rm = room;
+                objCoopManager.debug_pending_warp_x = swx;
+                objCoopManager.debug_pending_warp_y = swy;
+            }
+            if (room == rm_45_398 && instance_exists(objFnakkerDrumcirkelController))
+            {
+                with (objFnakkerDrumcirkelController)
+                {
+                    if (variable_instance_exists(id, "SFDC_SAMPLE") && SFDC_SAMPLE != -1 && scrSoundIsPlaying(SFDC_SAMPLE))
+                    {
+                        scrSoundStop(SFDC_SAMPLE);
+                    }
+                    instance_destroy();
+                }
+            }
             scrCoopShowDebugToast(scrCoopText("Shift+F11: 重置当前房间 Boss 并重进 (" + rtag2 + ")", "Shift+F11: Reset room Boss & reload (" + rtag2 + ")"));
         }
         else

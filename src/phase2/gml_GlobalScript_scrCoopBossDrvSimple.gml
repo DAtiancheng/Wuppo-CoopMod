@@ -914,6 +914,63 @@ function scrCoopBossDrv_TLWF(arg0, arg1, arg2)
 // bkind = 6: Chefnaquer (rm_43_394)
 // ============================================================================
 
+function scrCoopCleanupChefnaquerIntroForCombat(arg0)
+{
+    var ch_target = arg0;
+    if (instance_exists(objChefnaquerIntroController))
+    {
+        var _ci_x = ch_target != noone && instance_exists(ch_target) ? ch_target.x : 275;
+        var _ci_y = ch_target != noone && instance_exists(ch_target) ? ch_target.y : 341;
+        with (objChefnaquerIntroController)
+        {
+            _ci_x = x;
+            _ci_y = y;
+            if (variable_instance_exists(id, "DJBLOCK") && DJBLOCK != -1 && instance_exists(DJBLOCK) && variable_instance_exists(id, "XXX"))
+            {
+                if (DJBLOCK.x >= 900)
+                {
+                    DJBLOCK.x = XXX;
+                }
+            }
+            if (variable_instance_exists(id, "PARALYZE") && PARALYZE != -1 && instance_exists(PARALYZE))
+            {
+                with (PARALYZE) { instance_destroy(); }
+                PARALYZE = -1;
+            }
+            instance_destroy();
+        }
+        if (!instance_exists(objChefnaquerController))
+        {
+            instance_create(_ci_x, _ci_y, objChefnaquerController);
+        }
+        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            objBobo.PARALYZED = 0;
+        }
+    }
+    if (instance_exists(objChefnaquerDoor))
+    {
+        with (objChefnaquerDoor)
+        {
+            if (y < (ystart + sprite_height - 2))
+            {
+                M = 1;
+            }
+        }
+    }
+    if (ch_target != noone && instance_exists(ch_target))
+    {
+        with (ch_target)
+        {
+            special = -1;
+            NoMotion = false;
+            violent = true;
+            atkable = true;
+        }
+    }
+    return 1;
+}
+
 function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
 {
     var op = arg0;
@@ -1028,15 +1085,13 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
                 return noone;
             }
             var ch_inst = (inst != noone && instance_exists(inst)) ? inst : instance_find(objChefnaquer, 0);
-            if (((fflags & 1) != 0) && r_hp1 > 0 && !instance_exists(objBossHP))
+            if ((((fflags & 1) != 0) || ((fflags & 16384) != 0)) && r_hp1 > 0 && (instance_exists(objChefnaquerIntroController) || !instance_exists(objBossHP)))
             {
-                with (ch_inst)
+                scrCoopCleanupChefnaquerIntroForCombat(ch_inst);
+                if (!instance_exists(objBossHP))
                 {
-                    violent = true;
-                    NoMotion = false;
-                    atkable = true;
+                    scrCoopEnsureBossHPForInstance(ch_inst, r_hp1, r_hp2, "pkt33_chefnaquer");
                 }
-                scrCoopEnsureBossHPForInstance(ch_inst, r_hp1, r_hp2, "pkt33_chefnaquer");
             }
             var prev_hp1 = scrCoopBossKernelApplyCommonSnapVisualHp(ch_inst, true);
             with (ch_inst)
@@ -1070,12 +1125,7 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
             if (instance_exists(objChefnaquer))
             {
                 var ch_tr = instance_find(objChefnaquer, 0);
-                with (ch_tr)
-                {
-                    violent = true;
-                    NoMotion = false;
-                    atkable = true;
-                }
+                scrCoopCleanupChefnaquerIntroForCombat(ch_tr);
                 scrCoopEnsureBossHPForInstance(ch_tr, global.coop_kboss_io_hp1, global.coop_kboss_io_hp2, "pkt35_chefnaquer");
             }
             return 1;
@@ -1099,15 +1149,13 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
             if (instance_exists(objChefnaquer))
             {
                 var ch_hp = instance_find(objChefnaquer, 0);
-                if (!instance_exists(objBossHP) && global.coop_kboss_io_hp1 > 0)
+                if (global.coop_kboss_io_hp1 > 0 && (instance_exists(objChefnaquerIntroController) || !instance_exists(objBossHP)))
                 {
-                    with (ch_hp)
+                    scrCoopCleanupChefnaquerIntroForCombat(ch_hp);
+                    if (!instance_exists(objBossHP))
                     {
-                        violent = true;
-                        NoMotion = false;
-                        atkable = true;
+                        scrCoopEnsureBossHPForInstance(ch_hp, global.coop_kboss_io_hp1, global.coop_kboss_io_hp2, "pkt22_chefnaquer");
                     }
-                    scrCoopEnsureBossHPForInstance(ch_hp, global.coop_kboss_io_hp1, global.coop_kboss_io_hp2, "pkt22_chefnaquer");
                 }
                 return ch_hp;
             }
@@ -1837,6 +1885,12 @@ function scrCoopBossDrv_SlabFnakkerBoss(arg0, arg1, arg2)
         case 11:
             var auth_hp1 = global.coop_kboss_io_hp1;
             var auth_hp2 = global.coop_kboss_io_hp2;
+            if (!instance_exists(objSlabFnakkerBoss) && auth_hp1 > 0)
+            {
+                global.coop_force_spawning_boss = true;
+                instance_create(304, 328, objSlabFnakkerBoss);
+                global.coop_force_spawning_boss = false;
+            }
             if (instance_exists(objSlabFnakkerBoss))
             {
                 var sfb_hp = instance_find(objSlabFnakkerBoss, 0);
@@ -2078,6 +2132,10 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
                 instance_create(rx, ry, objAllFnakkersAreAMiniBossController);
                 global.coop_force_spawning_boss = false;
             }
+            if (rm_id == rm_45_398 && !instance_exists(objDSFnakkerDrumcirkelChecker))
+            {
+                instance_create(rx, ry, objDSFnakkerDrumcirkelChecker);
+            }
             if (instance_exists(objAllFnakkersAreAMiniBossController))
             {
                 var _afc_inst = instance_find(objAllFnakkersAreAMiniBossController, 0);
@@ -2232,6 +2290,28 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
             return 4;
 
         case 11:
+            if (!instance_exists(objAllFnakkersAreAMiniBossController) && global.coop_kboss_io_hp1 > 0)
+            {
+                if (room == rm_45_398 && instance_exists(objFnakkerDrumcirkelController))
+                {
+                    with (objFnakkerDrumcirkelController)
+                    {
+                        if (variable_instance_exists(id, "SFDC_SAMPLE") && SFDC_SAMPLE != -1 && scrSoundIsPlaying(SFDC_SAMPLE))
+                        {
+                            scrSoundStop(SFDC_SAMPLE);
+                        }
+                        instance_destroy();
+                    }
+                }
+                scrMusicEvent(667);
+                global.coop_force_spawning_boss = true;
+                instance_create(200, 280, objAllFnakkersAreAMiniBossController);
+                global.coop_force_spawning_boss = false;
+            }
+            if (room == rm_45_398 && global.coop_kboss_io_hp1 > 0 && !instance_exists(objDSFnakkerDrumcirkelChecker))
+            {
+                instance_create(200, 280, objDSFnakkerDrumcirkelChecker);
+            }
             if (instance_exists(objAllFnakkersAreAMiniBossController))
             {
                 var afc_hp = instance_find(objAllFnakkersAreAMiniBossController, 0);

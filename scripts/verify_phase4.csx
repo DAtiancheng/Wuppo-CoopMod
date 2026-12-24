@@ -545,6 +545,16 @@ if (!gmlTlwfStep.Contains("GO_SWIPE || AI_swiping > 0") && !gmlTlwfStep.Contains
 if (!gmlMgrOther4.Contains("RGB_r2") || !gmlMgrOther4.Contains("-0.2") || !gmlCoopDebug.Contains("var_shader_curve = 0") || !gmlCoopDebug.Contains("RGB_r2"))
     throw new Exception("Regression: objCoopManager_Other_4 / scrCoopApplyPostBossWarpSetup missing cross-room objLightNshader RGB_r2 / shader exposure reset!");
 
+string gmlDrumStep = DecompileSingle("gml_Object_objFnakkerDrumcirkelController_Step_0");
+string gmlSlabCreate = DecompileSingle("gml_Object_objSlabFnakkerBoss_Create_0");
+string gmlSlabStep = DecompileSingle("gml_Object_objSlabFnakkerBoss_Step_0");
+if (!gmlCoopDebug.Contains("event_perform(ev_other, ev_room_start)") || !gmlDrumStep.Contains("Hp[1] < fnak[t].Hp[2]") || !gmlBossDrvSimple.Contains("objDSFnakkerDrumcirkelChecker"))
+    throw new Exception("Regression: rm_45_398 ChurchFnak missing explicit ev_room_start bootstrap, drum-hit aggro trigger, or Checker fallback spawn!");
+if (!gmlCoopDebug.Contains("global.RVAR[46] = 1") || !gmlCoopDebug.Contains("global.RVAR[47] = 1") || !gmlCoopDebug.Contains("global.RVAR[49] = 1") || !gmlBossDrvSimple.Contains("scrCoopCleanupChefnaquerIntroForCombat") || !gmlBossDrvSimple.Contains("DJBLOCK") || !gmlCoopBossReg.Contains("coop_mode == 0"))
+    throw new Exception("Regression: rm_43_394 Chefnaquer missing basket RVAR[46/47/49]=1 prerequisites, late-join IntroController cleanup, or relaxed co-op prereq!");
+if (!gmlSlabCreate.Contains("coop_force_spawning_boss") || !gmlSlabCreate.Contains("instance_find(") || !gmlSlabStep.Contains("scrCoopSendBossHpSyncNow") || !gmlCoopDebug.Contains("scrCoopTeleportToPeer") || !gmlCoopDebug.Contains("scrCoopNeedsBossTestBootstrap"))
+    throw new Exception("Regression: rm_42_402 objSlabFnakkerBoss_Create_0 missing coop_force_spawning_boss exemption / slabber reuse, or F8 peer-teleport auto-bootstrap!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

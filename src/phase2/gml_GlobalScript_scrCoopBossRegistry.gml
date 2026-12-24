@@ -501,7 +501,7 @@ function scrCoopIsLocalBossPrereqMet(arg0, arg1)
     }
     if (rm_id == rm_43_394 || b_obj == objChefnaquer)
     {
-        if (instance_exists(objChefnaquerIntroController) && variable_instance_exists(objChefnaquerIntroController, "STAGE") && objChefnaquerIntroController.STAGE < 2 && !instance_exists(objBossHP) && global.RVAR[45] == 0 && global.boss[13] == 0)
+        if ((!variable_global_exists("coop_mode") || global.coop_mode == 0) && instance_exists(objChefnaquerIntroController) && variable_instance_exists(objChefnaquerIntroController, "STAGE") && objChefnaquerIntroController.STAGE < 2 && !instance_exists(objBossHP) && global.RVAR[45] == 0 && global.boss[13] == 0)
         {
             return false;
         }

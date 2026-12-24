@@ -342,7 +342,7 @@ void ApplyMenuAndHudHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDrawGui",
         "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }",
-        "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }\n    with (objCoopManager)\n    {\n        scrCoopHudDraw();\n    }\n    with (objCoopMenu)\n    {\n        scrCoopMenuDraw();\n    }"
+        "with (objOptionsDE)\n    {\n        scrOpDE_draw();\n    }\n    with (objCoopManager)\n    {\n        scrCoopHudDraw();\n    }\n    with (objCoopMenu)\n    {\n        scrCoopMenuDraw();\n        scrCoopDebugMenuOverlayDraw();\n    }"
     );
 
     group.QueueTrimmedLinesFindReplace(
@@ -1611,6 +1611,29 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
         "if (DEAD >= TOTAL_FNAKKERS)\n{\n    instance_destroy();\n}",
         "if (DEAD >= TOTAL_FNAKKERS)\n{\n    scrCoopOnAllFnakkersMiniBossCleared();\n    instance_destroy();\n}"
+    );
+
+    // --- Church Drumcirkel (#12 ChurchFnak, rm_45_398) & Slab Fnakkers (#11 BibFnakkers, rm_42_402 / rm_38_402) ---
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFnakkerDrumcirkelController_Step_0",
+        "        fnak[t].M = 0;\n        viola += fnak[t].violent;",
+        "        fnak[t].M = 0;\n        if (room == rm_45_398 && fnak[t].Hp[1] < fnak[t].Hp[2])\n        {\n            fnak[t].violent = true;\n        }\n        viola += fnak[t].violent;"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSlabFnakkerBoss_Create_0",
+        "if ((room == rm_42_402 && global.boss[13]) || (room == rm_38_402 && !global.boss[13]))\n{\n    instance_destroy();\n    exit;\n}\nfightSTARTED = false;\nif (!global.boss[13] && global.boss[14])\n{\n    if (global.RVAR[43])\n    {\n        if (scrCheckWehaQ(73) <= 0)\n        {\n            if (!global.RVAR[47])\n            {\n                global.boss[11] = false;\n                global.RVAR[43] = false;\n            }\n        }\n    }\n}\nslabber[0] = -1;\nslabber[1] = -1;\nBOSS_STARTED = false;\nAUTOSAVE = 0;\nif (global.boss[14] && !global.boss[11])\n{\n    AUTOSAVE = 1;\n    with (objFnakker1)\n    {\n        scrFnakPreDestroy();\n    }\n    if (!global.RVAR[43])\n    {\n        slabber[0] = instance_create(304, 328, objFnakSlab1);\n    }\n    if (!global.RVAR[44])\n    {\n        slabber[1] = instance_create(400, 304, objFnakSlab2);\n    }\n    if (slabber[0] != -1 || slabber[1] != -1)\n    {\n        if ((global.RVAR[43] + global.RVAR[44]) < 2)\n        {\n            var HPPP = 0;\n            for (i = 0; i <= 1; i += 1)\n            {\n                if (instance_exists(slabber[i]) && slabber[i] != -1)\n                {\n                    HPPP += slabber[i].Hp[1];\n                }\n            }\n            Hp[2] = HPPP;\n            Hp[1] = HPPP;\n            scrBossInitialize(Hp[2]);\n            BOSS_STARTED = true;\n            scrMusicEvent(667);\n            with (parFnak)\n            {\n                violent = true;\n            }\n        }\n    }\n}",
+        "var _coop_force_slab = (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss);\nif ((!variable_global_exists(\"coop_force_spawning_boss\") || !global.coop_force_spawning_boss) && ((room == rm_42_402 && global.boss[13]) || (room == rm_38_402 && !global.boss[13])))\n{\n    instance_destroy();\n    exit;\n}\nfightSTARTED = false;\nif (!_coop_force_slab && !global.boss[13] && global.boss[14])\n{\n    if (global.RVAR[43])\n    {\n        if (scrCheckWehaQ(73) <= 0)\n        {\n            if (!global.RVAR[47])\n            {\n                global.boss[11] = false;\n                global.RVAR[43] = false;\n            }\n        }\n    }\n}\nslabber[0] = -1;\nslabber[1] = -1;\nBOSS_STARTED = false;\nAUTOSAVE = 0;\nif (_coop_force_slab || (global.boss[14] && !global.boss[11]))\n{\n    AUTOSAVE = _coop_force_slab ? 2 : 1;\n    with (objFnakker1)\n    {\n        scrFnakPreDestroy();\n    }\n    if (_coop_force_slab || !global.RVAR[43])\n    {\n        slabber[0] = instance_exists(objFnakSlab1) ? instance_find(objFnakSlab1, 0) : instance_create(304, 328, objFnakSlab1);\n    }\n    if (_coop_force_slab || !global.RVAR[44])\n    {\n        slabber[1] = instance_exists(objFnakSlab2) ? instance_find(objFnakSlab2, 0) : instance_create(400, 304, objFnakSlab2);\n    }\n    if (slabber[0] != -1 || slabber[1] != -1)\n    {\n        if (_coop_force_slab || (global.RVAR[43] + global.RVAR[44]) < 2)\n        {\n            var HPPP = 0;\n            for (i = 0; i <= 1; i += 1)\n            {\n                if (instance_exists(slabber[i]) && slabber[i] != -1)\n                {\n                    HPPP += max(0, slabber[i].Hp[1]);\n                }\n            }\n            Hp[2] = max(1, HPPP);\n            Hp[1] = Hp[2];\n            scrBossInitialize(Hp[2]);\n            BOSS_STARTED = true;\n            if (_coop_force_slab)\n            {\n                fightSTARTED = true;\n            }\n            scrMusicEvent(667);\n            with (parFnak)\n            {\n                violent = true;\n            }\n        }\n    }\n}"
+    );
+
+    group.QueuePrepend(
+        "gml_Object_objSlabFnakkerBoss_Step_0",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n{\n    if (BOSS_STARTED)\n    {\n        scrBoboDontLeaveMapOnAccident();\n        if (fightSTARTED)\n        {\n            with (parFnak) { violent = true; }\n        }\n    }\n    exit;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSlabFnakkerBoss_Step_0",
+        "            Hp[1] = HPPP;\n            scrBossHPupdate();",
+        "            var _prev_sfb_hp = Hp[1];\n            Hp[1] = max(0, HPPP);\n            scrBossHPupdate();\n            if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && Hp[1] != _prev_sfb_hp)\n            {\n                scrCoopSendBossHpSyncNow(id);\n            }"
     );
 
     // --- Side Boss Bram Sparring Fight (objBramFight, rm_11_8) ---
