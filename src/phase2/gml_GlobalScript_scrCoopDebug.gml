@@ -266,7 +266,7 @@ function scrCoopGrantBossTestLoadout(arg0)
             scrWepAdObj();
             scrWEAPTO(42);
         }
-        else if (curItem <= 0 || (curItem == 42 && rname != "rm_18_404"))
+        else if (curItem <= 0 || (curItem == 42 && rname != "rm_18_404") || scrIsFnakhat(curItem))
         {
             curItem = 1;
             scrWepAdObj();
@@ -415,6 +415,172 @@ function scrCoopApplyPostBossWarpSetup()
             }
         }
     }
+    if (room == rm_43_394 && !global.boss[13])
+    {
+        if (instance_exists(objChefnaquer))
+        {
+            with (objChefnaquer)
+            {
+                special = -1;
+                NoMotion = false;
+            }
+        }
+        if (instance_exists(objBliekHandle))
+        {
+            with (objBliekHandle)
+            {
+                FnakkerUsable = false;
+            }
+        }
+        if (instance_exists(objChefnaquerDoor))
+        {
+            with (objChefnaquerDoor)
+            {
+                if (y < (ystart + sprite_height - 2))
+                {
+                    M = 1;
+                }
+            }
+        }
+        if (instance_exists(objChefnaquerIntroController))
+        {
+            with (objChefnaquerIntroController)
+            {
+                visible = false;
+                if (variable_instance_exists(id, "PARALYZE") && PARALYZE != -1 && instance_exists(PARALYZE))
+                {
+                    with (PARALYZE) { instance_destroy(); }
+                    PARALYZE = -1;
+                }
+                STAGE = 20;
+            }
+        }
+        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+        {
+            objBobo.PARALYZED = 0;
+        }
+    }
+    if (room == rm_42_402 && !global.boss[11])
+    {
+        global.RVAR[94] = true;
+        if (instance_exists(objDSfnakkerDeathSequence))
+        {
+            with (objDSfnakkerDeathSequence)
+            {
+                if (variable_instance_exists(id, "PARALYZE") && PARALYZE != -1 && instance_exists(PARALYZE))
+                {
+                    with (PARALYZE) { instance_destroy(); }
+                }
+                instance_destroy();
+            }
+        }
+        if (instance_exists(objDSallCreate))
+        {
+            with (objDSallCreate)
+            {
+                if (variable_instance_exists(id, "ACTION") && ACTION == 11)
+                {
+                    instance_destroy();
+                }
+            }
+        }
+        if (instance_exists(objBobo))
+        {
+            with (objBobo)
+            {
+                if (y < 280)
+                {
+                    x = 180;
+                    y = 332;
+                    xprevious = 180;
+                    yprevious = 332;
+                    vsp = 0;
+                    fvsp = 0;
+                }
+                if (scrIsFnakhat(curItem))
+                {
+                    curItem = 1;
+                    scrWepAdObj();
+                    scrWEAPTO(1);
+                }
+                if (!variable_global_exists("coop_downed") || !global.coop_downed)
+                {
+                    PARALYZED = 0;
+                }
+            }
+            if (instance_exists(objCamera))
+            {
+                objCamera.x = objBobo.x;
+                objCamera.y = objBobo.y;
+            }
+        }
+        if (!instance_exists(objSlabFnakkerBoss))
+        {
+            global.coop_force_spawning_boss = true;
+            instance_create(320, 256, objSlabFnakkerBoss);
+            global.coop_force_spawning_boss = false;
+        }
+        if (instance_exists(objSlabFnakkerBoss))
+        {
+            var _sfb_fix = instance_find(objSlabFnakkerBoss, 0);
+            var _s1_fix = instance_exists(objFnakSlab1) ? instance_find(objFnakSlab1, 0) : instance_create(304, 328, objFnakSlab1);
+            var _s2_fix = instance_exists(objFnakSlab2) ? instance_find(objFnakSlab2, 0) : instance_create(400, 304, objFnakSlab2);
+            var _s_mult = max(1.0, scrCoopGetBossHpMultiplier());
+            var _s_total_hp = 0;
+            if (instance_exists(_s1_fix))
+            {
+                with (_s1_fix)
+                {
+                    if (_s_mult > 1.01 && (!variable_instance_exists(id, "coop_hp_scaled") || !coop_hp_scaled))
+                    {
+                        Hp[2] = max(1, round(Hp[2] * _s_mult));
+                        Hp[1] = Hp[2];
+                        coop_hp_scaled = true;
+                    }
+                    violent = true;
+                    visible = true;
+                    NoMotion = false;
+                    atkable = true;
+                    if (instance_exists(objBobo)) { TARGET = objBobo.id; }
+                }
+                _s_total_hp += max(0, _s1_fix.Hp[1]);
+            }
+            if (instance_exists(_s2_fix))
+            {
+                with (_s2_fix)
+                {
+                    if (_s_mult > 1.01 && (!variable_instance_exists(id, "coop_hp_scaled") || !coop_hp_scaled))
+                    {
+                        Hp[2] = max(1, round(Hp[2] * _s_mult));
+                        Hp[1] = Hp[2];
+                        coop_hp_scaled = true;
+                    }
+                    violent = true;
+                    visible = true;
+                    NoMotion = false;
+                    atkable = true;
+                    if (instance_exists(objBobo)) { TARGET = objBobo.id; }
+                }
+                _s_total_hp += max(0, _s2_fix.Hp[1]);
+            }
+            with (_sfb_fix)
+            {
+                slabber[0] = _s1_fix;
+                slabber[1] = _s2_fix;
+                BOSS_STARTED = true;
+                fightSTARTED = true;
+                if (_s_total_hp > 0)
+                {
+                    Hp[2] = max(Hp[2], _s_total_hp);
+                    Hp[1] = _s_total_hp;
+                }
+            }
+            if (_s_total_hp > 0)
+            {
+                scrCoopEnsureBossHPForInstance(_sfb_fix, _sfb_fix.Hp[1], _sfb_fix.Hp[2], "warp_slab_setup");
+            }
+        }
+    }
     return 1;
 }
 
@@ -470,6 +636,11 @@ function scrCoopResetRoomBossFlag(arg0)
         global.boss[14] = true;
         global.RVAR[43] = false;
         global.RVAR[44] = false;
+        global.RVAR[94] = true;
+        if (instance_exists(objDSfnakkerDeathSequence))
+        {
+            with (objDSfnakkerDeathSequence) { instance_destroy(); }
+        }
         reset_tag = "boss[11]=0(BibFnakkers)";
     }
     else if (rname == "rm_38_402")
@@ -479,6 +650,7 @@ function scrCoopResetRoomBossFlag(arg0)
         global.boss[14] = true;
         global.RVAR[43] = false;
         global.RVAR[44] = false;
+        global.RVAR[94] = true;
         reset_tag = "boss[11]=0(BibFnakkersAlt)";
     }
     else if (rname == "rm_45_398") { global.boss[12] = false; global.RVAR[38] = -1050; reset_tag = "boss[12]=0(ChurchFnak)"; }
@@ -643,7 +815,7 @@ function scrCoopNeedsBossTestBootstrap(arg0, arg1)
     }
     if (rname == "rm_42_402")
     {
-        return (!global.boss[14] || global.boss[13] || global.boss[11] || global.RVAR[43] || global.RVAR[44]);
+        return (!global.boss[14] || global.boss[13] || global.boss[11] || global.RVAR[43] || global.RVAR[44] || !global.RVAR[94]);
     }
     if (rname == "rm_38_402")
     {

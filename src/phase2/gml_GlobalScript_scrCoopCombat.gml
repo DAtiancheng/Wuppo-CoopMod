@@ -1253,6 +1253,28 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
                 Hp[1] = _rsum_fnak;
             }
         }
+        else if (object_index == objSlabFnakkerBoss && variable_instance_exists(id, "slabber") && _eff_m > 1.01)
+        {
+            var _rsum_slab = 0;
+            for (var _rsi = 0; _rsi <= 1; _rsi += 1)
+            {
+                if (slabber[_rsi] != -1 && instance_exists(slabber[_rsi]))
+                {
+                    if (!variable_instance_exists(slabber[_rsi], "coop_hp_scaled") || !slabber[_rsi].coop_hp_scaled)
+                    {
+                        slabber[_rsi].Hp[2] = max(1, round(slabber[_rsi].Hp[2] * _eff_m));
+                        slabber[_rsi].Hp[1] = max(1, round(slabber[_rsi].Hp[1] * _eff_m));
+                        slabber[_rsi].coop_hp_scaled = true;
+                    }
+                    _rsum_slab += slabber[_rsi].Hp[1];
+                }
+            }
+            if (_rsum_slab > 0)
+            {
+                Hp[2] = _rsum_slab;
+                Hp[1] = _rsum_slab;
+            }
+        }
         coop_base_hp2 = max(1, round(Hp[2] / _eff_m));
         coop_applied_mult = _eff_m;
         return raw_hp_extra;

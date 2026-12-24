@@ -548,12 +548,16 @@ if (!gmlMgrOther4.Contains("RGB_r2") || !gmlMgrOther4.Contains("-0.2") || !gmlCo
 string gmlDrumStep = DecompileSingle("gml_Object_objFnakkerDrumcirkelController_Step_0");
 string gmlSlabCreate = DecompileSingle("gml_Object_objSlabFnakkerBoss_Create_0");
 string gmlSlabStep = DecompileSingle("gml_Object_objSlabFnakkerBoss_Step_0");
+string gmlChefIntroStep2 = DecompileSingle("gml_Object_objChefnaquerIntroController_Step_2");
+string gmlCrowdOther4 = DecompileSingle("gml_Object_objDSManageFnakkerCrowd_Other_4");
+string gmlFnakAlarm0 = DecompileSingle("gml_Object_objFnakker1_Alarm_0");
+int slabBossObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objSlabFnakkerBoss"));
 if (!gmlCoopDebug.Contains("event_perform(ev_other, ev_room_start)") || !gmlDrumStep.Contains("Hp[1] < fnak[t].Hp[2]") || !gmlBossDrvSimple.Contains("objDSFnakkerDrumcirkelChecker"))
     throw new Exception("Regression: rm_45_398 ChurchFnak missing explicit ev_room_start bootstrap, drum-hit aggro trigger, or Checker fallback spawn!");
-if (!gmlCoopDebug.Contains("global.RVAR[46] = 1") || !gmlCoopDebug.Contains("global.RVAR[47] = 1") || !gmlCoopDebug.Contains("global.RVAR[49] = 1") || !gmlBossDrvSimple.Contains("scrCoopCleanupChefnaquerIntroForCombat") || !gmlBossDrvSimple.Contains("DJBLOCK") || !gmlCoopBossReg.Contains("coop_mode == 0"))
-    throw new Exception("Regression: rm_43_394 Chefnaquer missing basket RVAR[46/47/49]=1 prerequisites, late-join IntroController cleanup, or relaxed co-op prereq!");
-if (!gmlSlabCreate.Contains("coop_force_spawning_boss") || !gmlSlabCreate.Contains("instance_find(") || !gmlSlabStep.Contains("scrCoopSendBossHpSyncNow") || !gmlCoopDebug.Contains("scrCoopTeleportToPeer") || !gmlCoopDebug.Contains("scrCoopNeedsBossTestBootstrap"))
-    throw new Exception("Regression: rm_42_402 objSlabFnakkerBoss_Create_0 missing coop_force_spawning_boss exemption / slabber reuse, or F8 peer-teleport auto-bootstrap!");
+if (!gmlCoopDebug.Contains("global.RVAR[46] = 1") || !gmlCoopDebug.Contains("global.RVAR[47] = 1") || !gmlCoopDebug.Contains("global.RVAR[49] = 1") || !gmlCoopDebug.Contains("STAGE = 20") || !gmlChefIntroStep2.Contains("objBobo.y < 280") || !gmlChefIntroStep2.Contains("0.05") || !gmlChefIntroStep2.Contains("coop_stage11_ticks") || !gmlBossDrvSimple.Contains("scrCoopCleanupChefnaquerIntroForCombat") || !gmlBossDrvSimple.Contains("DJBLOCK") || !gmlCoopBossReg.Contains("coop_mode == 0"))
+    throw new Exception("Regression: rm_43_394 Chefnaquer missing STAGE=20 warp setup, Step_2 height/wspeed/120f-timeout guards, basket RVAR[46/47/49]=1, or late-join IntroController cleanup!");
+if (!gmlSlabCreate.Contains("coop_force_spawning_boss") || !gmlSlabCreate.Contains("instance_find(") || !gmlSlabCreate.Contains("_slab_scale") || !gmlSlabStep.Contains("scrCoopSendBossHpSyncNow") || (!gmlCrowdOther4.Contains("objSlabFnakkerBoss") && !gmlCrowdOther4.Contains($"({slabBossObjId})")) || (!gmlFnakAlarm0.Contains("objSlabFnakkerBoss") && !gmlFnakAlarm0.Contains($"({slabBossObjId})")) || !gmlCoopDebug.Contains("RVAR[94]") || !gmlCoopDebug.Contains("scrCoopTeleportToPeer") || !gmlCoopDebug.Contains("scrCoopNeedsBossTestBootstrap"))
+    throw new Exception("Regression: rm_42_402 objSlabFnakkerBoss missing crowd-cleanup/fnakhat exemption, _slab_scale individual HP scaling, RVAR[94], or F8 peer-teleport auto-bootstrap!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
