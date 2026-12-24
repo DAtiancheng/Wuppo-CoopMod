@@ -793,12 +793,23 @@ function scrCoopEnsureBossHPForInstance(arg0, arg1, arg2, arg3)
                 HPdisplay = instance_find(objBossHP, 0);
                 HPdisplay.HpMax = _want_hp2;
                 HPdisplay.HpCur = _want_hp1;
+                if (room == rm_45_398 && object_index == objAllFnakkersAreAMiniBossController)
+                {
+                    HPdisplay.LightChanges = false;
+                }
             }
             global.coop_force_spawning_boss = _saved_fspawn;
             scrCoopLog("[BOSS_HP_ENSURE] Created objBossHP via " + src_tag + " for " + scrCoopDescribeObject(object_index) + " hp=" + string(_want_hp1) + "/" + string(_want_hp2));
         }
         if (instance_exists(objBossHP))
         {
+            if (room == rm_45_398 && object_index == objAllFnakkersAreAMiniBossController)
+            {
+                with (objBossHP)
+                {
+                    LightChanges = false;
+                }
+            }
             scrBossHPupdate();
         }
     }

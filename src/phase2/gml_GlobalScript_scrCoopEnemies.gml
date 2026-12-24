@@ -8,6 +8,42 @@ function scrCoopIsRm18_9CombatActive()
     return (instance_exists(objBossHP) || (instance_exists(objSpierBlione) && objSpierBlione.angry));
 }
 
+function scrCoopPickFnakkerTarget()
+{
+    var best_reach = noone;
+    var best_reach_d = 999999;
+    var best_any = noone;
+    var best_any_d = 999999;
+    var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
+    var pcnt = plist[0];
+
+    for (var _pi = 1; _pi <= pcnt; _pi += 1)
+    {
+        var p_inst = plist[_pi];
+        var dp = point_distance(x, y, p_inst.x, p_inst.y);
+        if (dp < best_any_d)
+        {
+            best_any_d = dp;
+            best_any = p_inst;
+        }
+        if (abs(p_inst.y - y) <= 96 && dp < best_reach_d)
+        {
+            best_reach_d = dp;
+            best_reach = p_inst;
+        }
+    }
+
+    if (best_reach != noone && instance_exists(best_reach))
+    {
+        return best_reach;
+    }
+    if (best_any != noone && instance_exists(best_any))
+    {
+        return best_any;
+    }
+    return noone;
+}
+
 function scrCoopPickBlioneTarget()
 {
     var best_reach = noone;

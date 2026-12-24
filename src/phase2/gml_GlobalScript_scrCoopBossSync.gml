@@ -2232,9 +2232,30 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         var _fist = instance_create(px, py, objTLWFfist);
         if (instance_exists(_fist))
         {
-            _fist.targx = vx;
-            _fist.targy = vy;
-            _fist.coop_fixed_targ = true;
+            var _t_pid = round(grav);
+            var _bound_tgt = noone;
+            if (_t_pid == global.coop_local_pid && instance_exists(objBobo))
+            {
+                _bound_tgt = objBobo.id;
+            }
+            else if (_t_pid >= 1 && _t_pid <= 4 && instance_exists(objCoopManager) && objCoopManager.slot_avatar[_t_pid] != noone && objCoopManager.slot_avatar[_t_pid] > 0 && instance_exists(objCoopManager.slot_avatar[_t_pid]))
+            {
+                _bound_tgt = objCoopManager.slot_avatar[_t_pid];
+            }
+            if (_bound_tgt != noone && instance_exists(_bound_tgt))
+            {
+                _fist.coop_target_inst = _bound_tgt;
+                _fist.targx = _bound_tgt.x;
+                _fist.targy = _bound_tgt.y;
+                _fist.coop_fixed_targ = false;
+            }
+            else
+            {
+                _fist.coop_target_inst = noone;
+                _fist.targx = vx;
+                _fist.targy = vy;
+                _fist.coop_fixed_targ = true;
+            }
         }
         return 1;
     }

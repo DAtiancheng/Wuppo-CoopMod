@@ -34,6 +34,11 @@ if (instance_exists(objLightNshader))
     }
 }
 
+if (room != rm_9_13 && room != rm_8_205)
+{
+    scrCoopClearDarkRoomDebugGlow();
+}
+
 if (room == rm_9_13 || room == rm_8_205)
 {
     if (global.CurrentWorld == 98 || global.CurrentWorld == 99)

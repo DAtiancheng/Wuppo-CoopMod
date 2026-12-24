@@ -1814,9 +1814,8 @@ function scrCoopDrawDarknessSupportLights()
         return 0;
     }
 
-    var _glow_hue = 127 + lengthdir_x(127, current_time * 0.03);
-    var _glow_col = make_colour_hsv(_glow_hue, 55, 255);
     var _glow_rot = 0.01 * current_time;
+    var _is_true_dark_room = (room == rm_9_13 || room == rm_8_205 || room == rm_24_402 || room == rm_m1_13 || room == rm_m1_14 || room == rm_8_13 || room == rm_8_14 || (!instance_exists(objLightMask) && variable_instance_exists(id, "darknessALPHA") && darknessALPHA > 0.75));
 
     var _rlist = scrCoopCollectRoomLivingPlayers(false, false, false);
     var _rcnt = _rlist[0];
@@ -1824,24 +1823,21 @@ function scrCoopDrawDarknessSupportLights()
     {
         with (_rlist[_ri])
         {
-            var _has_food_glow = (raw_col1 != 16777215 && colour_get_saturation(raw_col1) > 25);
             if (curItem == 13)
             {
                 var _hdir = (dir < 0) ? -1 : 1;
                 var _hang = ang[1] + ang[2] + ang[4];
-                var _hscale = _has_food_glow ? 1.75 : 1.15;
                 scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, 0.95);
-                scrDrawLightExt(sprLight5, 0, x, y, _hscale, _hscale, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.85);
+                scrDrawLightExt(sprLight5, 0, x, y, 1.15, 1.15, _glow_rot, 16777215, 0.85);
             }
-            else if (_has_food_glow || curItem == 169 || curItem == 105 || curItem == 83 || curItem == 5 || curItem == 27)
+            else if (_is_true_dark_room && (curItem == 169 || curItem == 105 || curItem == 83 || curItem == 5 || curItem == 27))
             {
-                scrDrawLightExt(sprLight5, 0, x, y, 1.75, 1.75, _glow_rot, _has_food_glow ? _glow_col : 16777215, 0.95);
+                scrDrawLightExt(sprLight5, 0, x, y, 1.75, 1.75, _glow_rot, 16777215, 0.95);
             }
         }
     }
 
     var _swallowed = (room == rm_9_13 && ((instance_exists(objBlafknoft) && objBlafknoft.SPITOUTBOBO) || (instance_exists(objBlafknoftSharkATK) && instance_exists(objBobo) && !objBobo.visible)));
-    var _is_true_dark_room = (room == rm_9_13 || room == rm_8_205 || room == rm_24_402 || room == rm_m1_13 || room == rm_m1_14 || room == rm_8_13 || room == rm_8_14 || (!instance_exists(objLightMask) && variable_instance_exists(id, "darknessALPHA") && darknessALPHA > 0.8));
     var _downed_spec = (_is_true_dark_room && ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0)));
     if (_swallowed || _downed_spec)
     {

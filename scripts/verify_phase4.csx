@@ -565,8 +565,18 @@ int fnakSlab1ObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objFnakSl
 int fnakSlab2ObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objFnakSlab2"));
 if (!gmlMiniFnakCreate.Contains("rm_42_402") || !gmlMiniFnakCreate.Contains("global.boss[11]") || (!gmlMiniFnakOther4.Contains("objFnakSlab1") && !gmlMiniFnakOther4.Contains($"{fnakSlab1ObjId}")) || (!gmlMiniFnakOther4.Contains("objFnakSlab2") && !gmlMiniFnakOther4.Contains($"{fnakSlab2ObjId}")) || (!gmlCoopDebug.Contains("CANCEL_ME = true") && !gmlCoopDebug.Contains("CANCEL_ME = 1")))
     throw new Exception("Regression: objMiniFnak_Create_0 / Other_4 missing rm_42_402 BibFnakkers self-cancel or objFnakSlab1/2 destroy exemption!");
-if (!gmlCoopAdapters.Contains("_is_true_dark_room") || !gmlCoopAdapters.Contains("rm_24_402") || (!gmlCoopAdapters.Contains("objLightMask") && !gmlCoopAdapters.Contains("darknessALPHA > 0.8")))
-    throw new Exception("Regression: scrCoopDrawDarknessSupportLights missing true-dark-room / objLightMask scope restriction for downed spectate light!");
+if (!gmlCoopAdapters.Contains("_is_true_dark_room") || !gmlCoopAdapters.Contains("rm_24_402") || !gmlCoopAdapters.Contains("darknessALPHA > 0.75") || gmlCoopAdapters.Contains("colour_get_saturation"))
+    throw new Exception("Regression: scrCoopDrawDarknessSupportLights missing true-dark-room / darknessALPHA > 0.75 scope restriction or still contains skin-color saturation light guessing!");
+
+string gmlFnakAI_v = DecompileSingle("gml_GlobalScript_scrFnakkerAI");
+string gmlTlwfFistStep_v = DecompileSingle("gml_Object_objTLWFfist_Step_0");
+string gmlBossInit_v = DecompileSingle("gml_GlobalScript_scrBossInitialize");
+if (!gmlCoopEnemies.Contains("scrCoopPickFnakkerTarget") || !gmlFnakAI_v.Contains("scrCoopPickFnakkerTarget") || !gmlFnakAI_v.Contains("_fnak_has_vis_tgt") || !gmlFnakAlarm0.Contains("scrCoopPickFnakkerTarget") || !gmlFnakAlarm0.Contains("_fnak_ax"))
+    throw new Exception("Regression: scrFnakkerAI / objFnakker1_Alarm_0 missing scrCoopPickFnakkerTarget downed-authority living-target switch!");
+if (!gmlTlwfStep.Contains("coop_punish_tgt") || !gmlTlwfStep.Contains("coop_punish_pid") || !gmlTlwfStep.Contains("_punish_pid") || !gmlTlwfFistStep_v.Contains("coop_target_inst") || !gmlCoopBossSync.Contains("slot_avatar[_t_pid]") || !gmlCoopBossSync.Contains("coop_target_inst"))
+    throw new Exception("Regression: objTLWF / objTLWFfist / scrCoopHandleBossProjPacket missing locked punish target PID & live coop_target_inst tracking!");
+if (!gmlCoopDebug.Contains("coop_pre_debug_glow_col1") || !gmlCoopDebug.Contains("scrCoopClearDarkRoomDebugGlow") || !gmlMgrOther4.Contains("scrCoopClearDarkRoomDebugGlow") || !gmlBossInit_v.Contains("rm_45_398") || (!gmlBossInit_v.Contains("LightChanges = false") && !gmlBossInit_v.Contains("LightChanges = 0")) || !gmlCoopBossReg.Contains("rm_45_398") || (!gmlCoopBossReg.Contains("LightChanges = false") && !gmlCoopBossReg.Contains("LightChanges = 0")))
+    throw new Exception("Regression: Dark-room debug glow restoration (coop_pre_debug_glow_col1 / scrCoopClearDarkRoomDebugGlow) or rm_45_398 Church LightChanges=false suppression missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");

@@ -300,17 +300,52 @@ function scrCoopEnsureDarkRoomDebugGlow()
     }
     if (!has_glow)
     {
+        if (!variable_instance_exists(objBobo, "coop_pre_debug_glow_col1") || objBobo.coop_pre_debug_glow_col1 < 0)
+        {
+            objBobo.coop_pre_debug_glow_col1 = objBobo.col[1];
+        }
         var fe = instance_create(objBobo.x, objBobo.y, objDSfoodeffectMain);
         if (instance_exists(fe))
         {
             fe.BOBO = objBobo.id;
             fe.ITEM = 105;
             fe.ALARM = 28800;
+            fe.coop_debug_injected_glow = true;
         }
     }
     if (instance_exists(objCoopManager))
     {
         objCoopManager.debug_dark_glow_active = true;
+    }
+    return 1;
+}
+
+function scrCoopClearDarkRoomDebugGlow()
+{
+    var _had_dbg = (instance_exists(objCoopManager) && variable_instance_exists(objCoopManager, "debug_dark_glow_active") && objCoopManager.debug_dark_glow_active)
+        || (instance_exists(objBobo) && variable_instance_exists(objBobo, "coop_pre_debug_glow_col1") && objBobo.coop_pre_debug_glow_col1 >= 0);
+    if (!_had_dbg)
+    {
+        return 0;
+    }
+    if (instance_exists(objDSfoodeffectMain))
+    {
+        with (objDSfoodeffectMain)
+        {
+            if ((variable_instance_exists(id, "coop_debug_injected_glow") && coop_debug_injected_glow) || (instance_exists(objBobo) && BOBO == objBobo.id && ITEM == 105))
+            {
+                instance_destroy();
+            }
+        }
+    }
+    if (instance_exists(objBobo) && variable_instance_exists(objBobo, "coop_pre_debug_glow_col1") && objBobo.coop_pre_debug_glow_col1 >= 0)
+    {
+        objBobo.col[1] = objBobo.coop_pre_debug_glow_col1;
+        objBobo.coop_pre_debug_glow_col1 = -1;
+    }
+    if (instance_exists(objCoopManager))
+    {
+        objCoopManager.debug_dark_glow_active = false;
     }
     return 1;
 }
@@ -324,6 +359,10 @@ function scrCoopApplyPostBossWarpSetup()
     var wx = objCoopManager.debug_pending_warp_x;
     var wy = objCoopManager.debug_pending_warp_y;
     objCoopManager.debug_pending_warp_rm = -1;
+    if (room != rm_9_13 && room != rm_8_205)
+    {
+        scrCoopClearDarkRoomDebugGlow();
+    }
 
     if (instance_exists(objBobo))
     {
@@ -758,6 +797,10 @@ function scrCoopDebugWarpBossRoom(arg0)
             var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
         }
     }
+    if (rname != "rm_9_13" && rname != "rm_8_205")
+    {
+        scrCoopClearDarkRoomDebugGlow();
+    }
     objCoopManager.debug_dark_glow_active = (rname == "rm_9_13" || rname == "rm_8_205");
 
     var rtag = scrCoopResetRoomBossFlag(target_rm);
@@ -1049,6 +1092,10 @@ function scrCoopTeleportToPeer(arg0)
     if (rname == "rm_9_13")
     {
         global.raylight_alpha = 0;
+    }
+    if (rname != "rm_9_13" && rname != "rm_8_205")
+    {
+        scrCoopClearDarkRoomDebugGlow();
     }
     objCoopManager.debug_dark_glow_active = (rname == "rm_9_13" || rname == "rm_8_205");
 

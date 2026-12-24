@@ -664,9 +664,14 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         group.QueuePrepend(fnakStep, "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
     }
     group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrFnakkerAI",
+        "    if (!instance_exists(TARGET))\n    {\n        TARGET = -1;\n        violent = false;\n        RandomMovement = true;\n    }\n    if ((violent == true || move == 7) && objBobo.visible)",
+        "    if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && (violent || move == 7 || instance_exists(objSlabFnakkerBoss) || instance_exists(objAllFnakkersAreAMiniBossController)))\n    {\n        var _coop_ft = scrCoopPickFnakkerTarget();\n        if (_coop_ft != noone && instance_exists(_coop_ft))\n        {\n            TARGET = _coop_ft;\n        }\n    }\n    if (!instance_exists(TARGET))\n    {\n        TARGET = -1;\n        violent = false;\n        RandomMovement = true;\n    }\n    var _fnak_has_vis_tgt = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? (instance_exists(TARGET) && ((TARGET.object_index == objBobo) ? (TARGET.visible && TARGET.DEAD == 0 && (!variable_global_exists(\"coop_downed\") || !global.coop_downed)) : (!TARGET.DEAD))) : (instance_exists(objBobo) && objBobo.visible);\n    if ((violent == true || move == 7) && _fnak_has_vis_tgt)"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objFnakker1_Alarm_0",
-        "    if (objBobo.DEAD == true || bobsafitem)\n    {\n        violent = false;\n    }",
-        "    if (!instance_exists(objSlabFnakkerBoss) && !instance_exists(objAllFnakkersAreAMiniBossController) && (objBobo.DEAD == true || bobsafitem))\n    {\n        violent = false;\n    }"
+        "    if (objBobo.DEAD == true || bobsafitem)\n    {\n        violent = false;\n    }\n    else if (!collision_line(x, y, objBobo.x, objBobo.y, parSolid, false, true) && !collision_line(x, y, objBobo.x, objBobo.y, objFnakkerSafe, false, true) && sign(objBobo.x - x) == dir && violent == false)\n    {\n        violent = true;\n    }\n    else if (collision_point(objBobo.x, objBobo.y, objFnakkerSafe, false, true) && !instance_number(objDSfnakkersStayViolent))\n    {\n        violent = false;\n    }",
+        "    var _fnak_atgt = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? scrCoopPickFnakkerTarget() : (instance_exists(objBobo) ? objBobo.id : noone);\n    if (_fnak_atgt != noone && instance_exists(_fnak_atgt) && variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && (violent || instance_exists(objSlabFnakkerBoss) || instance_exists(objAllFnakkersAreAMiniBossController)))\n    {\n        TARGET = _fnak_atgt;\n    }\n    var _fnak_no_alive = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? (_fnak_atgt == noone || !instance_exists(_fnak_atgt)) : (!instance_exists(objBobo) || objBobo.DEAD == true);\n    var _fnak_ax = (_fnak_atgt != noone && instance_exists(_fnak_atgt)) ? _fnak_atgt.x : (instance_exists(objBobo) ? objBobo.x : x);\n    var _fnak_ay = (_fnak_atgt != noone && instance_exists(_fnak_atgt)) ? _fnak_atgt.y : (instance_exists(objBobo) ? objBobo.y : y);\n    if (!instance_exists(objSlabFnakkerBoss) && !instance_exists(objAllFnakkersAreAMiniBossController) && (_fnak_no_alive || (instance_exists(objBobo) && _fnak_atgt == objBobo.id && bobsafitem)))\n    {\n        violent = false;\n    }\n    else if (!_fnak_no_alive && !collision_line(x, y, _fnak_ax, _fnak_ay, parSolid, false, true) && !collision_line(x, y, _fnak_ax, _fnak_ay, objFnakkerSafe, false, true) && sign(_fnak_ax - x) == dir && violent == false)\n    {\n        violent = true;\n        if (_fnak_atgt != noone && instance_exists(_fnak_atgt))\n        {\n            TARGET = _fnak_atgt;\n        }\n    }\n    else if (!_fnak_no_alive && collision_point(_fnak_ax, _fnak_ay, objFnakkerSafe, false, true) && !instance_number(objDSfnakkersStayViolent) && !instance_exists(objSlabFnakkerBoss) && !instance_exists(objAllFnakkersAreAMiniBossController))\n    {\n        violent = false;\n    }"
     );
     group.QueuePrepend(
         "gml_Object_objFnakker1_Alarm_0",
@@ -862,7 +867,7 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBossInitialize",
         "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }",
-        "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }\n    scrBossHPupdate();\n    if (object_index != objFishyboss)\n    {\n        scrCoopOnLocalBossTriggered();\n    }"
+        "if (global.bossmode_active)\n    {\n        scrBossRunStartBoss();\n    }\n    if (room == rm_45_398 && object_index == objAllFnakkersAreAMiniBossController && instance_exists(HPdisplay))\n    {\n        HPdisplay.LightChanges = false;\n    }\n    scrBossHPupdate();\n    if (object_index != objFishyboss)\n    {\n        scrCoopOnLocalBossTriggered();\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBossInitialize",
@@ -1162,7 +1167,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWFfist_Step_0",
         "targx = objBobo.x;\n    targy = objBobo.y;",
-        "if (!variable_instance_exists(id, \"coop_fixed_targ\") || !coop_fixed_targ)\n    {\n        targx = scrCoopAnyLivingTargetX(x);\n        targy = scrCoopAnyLivingTargetY(y);\n    }"
+        "if (variable_instance_exists(id, \"coop_target_inst\") && instance_exists(coop_target_inst))\n    {\n        targx = coop_target_inst.x;\n        targy = coop_target_inst.y;\n    }\n    else if (!variable_instance_exists(id, \"coop_fixed_targ\") || !coop_fixed_targ)\n    {\n        targx = scrCoopAnyLivingTargetX(x);\n        targy = scrCoopAnyLivingTargetY(y);\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
@@ -1176,8 +1181,8 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
-        "if (hand == 1 && CheckAlarm(2) == -1 && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))\n                {\n                    if (objBobo.x > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (objBobo.x < (x - 10))\n                    {\n                        dir = -1;\n                    }",
-        "if (hand == 1 && CheckAlarm(2) == -1 && _tl_moving)\n                {\n                    if (_tl_tx > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (_tl_tx < (x - 10))\n                    {\n                        dir = -1;\n                    }"
+        "if (hand == 1 && CheckAlarm(2) == -1 && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))\n                {\n                    if (objBobo.x > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (objBobo.x < (x - 10))\n                    {\n                        dir = -1;\n                    }\n                    alarmSet(2, 100);\n                    move = 4;\n                    ani = 0;",
+        "if (hand == 1 && CheckAlarm(2) == -1 && _tl_moving)\n                {\n                    if (_tl_tx > (x + 10))\n                    {\n                        dir = 1;\n                    }\n                    else if (_tl_tx < (x - 10))\n                    {\n                        dir = -1;\n                    }\n                    coop_punish_tgt = _tl_tgt;\n                    coop_punish_pid = 0;\n                    if (instance_exists(_tl_tgt))\n                    {\n                        if (_tl_tgt.object_index == objBobo) { coop_punish_pid = variable_global_exists(\"coop_local_pid\") ? global.coop_local_pid : 1; }\n                        else if (variable_instance_exists(_tl_tgt, \"remote_pid\")) { coop_punish_pid = _tl_tgt.remote_pid; }\n                    }\n                    alarmSet(2, 100);\n                    move = 4;\n                    ani = 0;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
@@ -1186,8 +1191,8 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
-        "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))",
-        "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && _tl_moving)"
+        "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && (abs(objBobo.wspeed) > 0.5 || (objBobo.move <= 2 && abs(objBobo.fhsp) >= 1)))\n            {\n                alarmSet(2, 100);\n                move = 4;\n                ani = 0;",
+        "if ((hand == 1 && move == 0 && CheckAlarm(2) == -1) && _tl_moving)\n            {\n                coop_punish_tgt = _tl_tgt;\n                coop_punish_pid = 0;\n                if (instance_exists(_tl_tgt))\n                {\n                    if (_tl_tgt.object_index == objBobo) { coop_punish_pid = variable_global_exists(\"coop_local_pid\") ? global.coop_local_pid : 1; }\n                    else if (variable_instance_exists(_tl_tgt, \"remote_pid\")) { coop_punish_pid = _tl_tgt.remote_pid; }\n                }\n                alarmSet(2, 100);\n                move = 4;\n                ani = 0;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
@@ -1197,7 +1202,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
         "move = 5;\n        instance_create(x, y, objTLWFfist);\n        ani = 0;",
-        "move = 5;\n        instance_create(x, y, objTLWFfist);\n        scrCoopSendBossProj(objTLWFfist, x, y, _tl_tx, _tl_ty, 1);\n        ani = 0;"
+        "move = 5;\n        var _punish_inst = (variable_instance_exists(id, \"coop_punish_tgt\") && instance_exists(coop_punish_tgt)) ? coop_punish_tgt : _tl_tgt;\n        var _punish_tx = instance_exists(_punish_inst) ? _punish_inst.x : _tl_tx;\n        var _punish_ty = instance_exists(_punish_inst) ? _punish_inst.y : _tl_ty;\n        var _punish_pid = (variable_instance_exists(id, \"coop_punish_pid\") && coop_punish_pid >= 1 && coop_punish_pid <= 4) ? coop_punish_pid : 0;\n        if (_punish_pid == 0 && instance_exists(_punish_inst))\n        {\n            if (_punish_inst.object_index == objBobo) { _punish_pid = variable_global_exists(\"coop_local_pid\") ? global.coop_local_pid : 1; }\n            else if (variable_instance_exists(_punish_inst, \"remote_pid\")) { _punish_pid = _punish_inst.remote_pid; }\n        }\n        var _fist_local = instance_create(x, y, objTLWFfist);\n        if (instance_exists(_fist_local))\n        {\n            _fist_local.coop_target_inst = _punish_inst;\n            _fist_local.coop_fixed_targ = false;\n            _fist_local.targx = _punish_tx;\n            _fist_local.targy = _punish_ty;\n        }\n        scrCoopSendBossProj(objTLWFfist, x, y, _punish_tx, _punish_ty, _punish_pid);\n        ani = 0;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objTLWF_Step_0",
