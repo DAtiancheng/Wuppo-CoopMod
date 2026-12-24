@@ -1194,6 +1194,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "move = 5;\n        instance_create(x, y, objTLWFfist);\n        ani = 0;",
         "move = 5;\n        instance_create(x, y, objTLWFfist);\n        scrCoopSendBossProj(objTLWFfist, x, y, _tl_tx, _tl_ty, 1);\n        ani = 0;"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objTLWF_Step_0",
+        "                else\n                {\n                    AI_swiping = 0;\n                }\n                if (dir)\n                {\n                    himgR = 1;\n                }\n                else\n                {\n                    himgL = 1;\n                }\n                light = 1;\n                hand = 1;",
+        "                else\n                {\n                    AI_swiping = 0;\n                }\n                if (GO_SWIPE || AI_swiping > 0)\n                {\n                    if (dir)\n                    {\n                        himgR = 1;\n                    }\n                    else\n                    {\n                        himgL = 1;\n                    }\n                    light = 1;\n                    hand = 1;\n                }"
+    );
 
     // --- Chefnaquer (rm_43_394) ---
     group.QueueTrimmedLinesFindReplace(

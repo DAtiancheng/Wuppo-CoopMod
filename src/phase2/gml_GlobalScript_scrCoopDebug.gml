@@ -373,6 +373,30 @@ function scrCoopApplyPostBossWarpSetup()
             scrCoopEnsureDarkRoomDebugGlow();
         }
     }
+    if (instance_exists(objLightNshader))
+    {
+        with (objLightNshader)
+        {
+            RGB_r = 0;
+            RGB_g = 0;
+            RGB_b = 0;
+            if (room == rm_9_13)
+            {
+                RGB_r2 = -0.2;
+                RGB_g2 = -0.1;
+                RGB_b2 = 0.1;
+            }
+            else
+            {
+                RGB_r2 = 0;
+                RGB_g2 = 0;
+                RGB_b2 = 0;
+            }
+            var_shader_curve = 0;
+            var_shader_contrast = (room == rm_9_13) ? 0.4 : 0;
+            var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
+        }
+    }
     if (room == rm_45_398 && !global.boss[12] && !instance_exists(objFnakkerDrumcirkelController))
     {
         global.RVAR[38] = -1050;

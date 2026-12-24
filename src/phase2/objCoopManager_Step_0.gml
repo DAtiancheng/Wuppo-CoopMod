@@ -1,3 +1,7 @@
+if ((!variable_global_exists("coop_applying_remote_dmg") || !global.coop_applying_remote_dmg) && instance_exists(obj_coop_atk_dummy))
+{
+    scrCoopParkAtkDummy();
+}
 if (scrCoopIsMenuHidingDialogue())
 {
     dialogue_block_cd = 3;

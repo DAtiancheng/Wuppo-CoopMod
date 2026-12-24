@@ -537,6 +537,14 @@ string gmlQuickslotStep = DecompileSingle("gml_Object_objQuickslotWindow_Step_0"
 if (!gmlInvItemsStep.Contains("coop_mode == 0") || !gmlInvItemsDestroy.Contains("coop_mode == 0") || !gmlInvItemsDestroy.Contains("game_speed <= 0") || !gmlQuickslotStep.Contains("coop_mode == 0") || !gmlQuickslotStep.Contains("0.11"))
     throw new Exception("Regression: objINVitems / objQuickslotWindow missing co-op bypass for Boss-fight game_speed time-stop / 0.1x slow-mo!");
 
+string gmlTlwfStep = DecompileSingle("gml_Object_objTLWF_Step_0");
+if (!gmlCoopCombat.Contains("scrCoopParkAtkDummy") || !gmlCoopCombat.Contains("instance_deactivate_object(") || !gmlCoopCombat.Contains("instance_activate_object(") || !gmlBossKernel.Contains("scrCoopParkAtkDummy") || !gmlMgrStep0.Contains("scrCoopParkAtkDummy"))
+    throw new Exception("Regression: scrCoopParkAtkDummy / instance_deactivate_object(obj_coop_atk_dummy) idle parking guard missing!");
+if (!gmlTlwfStep.Contains("GO_SWIPE || AI_swiping > 0") && !gmlTlwfStep.Contains("GO_SWIPE || (AI_swiping > 0)"))
+    throw new Exception("Regression: gml_Object_objTLWF_Step_0 missing (GO_SWIPE || AI_swiping > 0) guard around light = 1 / hand = 1!");
+if (!gmlMgrOther4.Contains("RGB_r2") || !gmlMgrOther4.Contains("-0.2") || !gmlCoopDebug.Contains("var_shader_curve = 0") || !gmlCoopDebug.Contains("RGB_r2"))
+    throw new Exception("Regression: objCoopManager_Other_4 / scrCoopApplyPostBossWarpSetup missing cross-room objLightNshader RGB_r2 / shader exposure reset!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

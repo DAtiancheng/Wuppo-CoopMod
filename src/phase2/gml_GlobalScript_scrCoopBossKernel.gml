@@ -1748,11 +1748,7 @@ function scrCoopBossKernelHandleRemoteDamage(arg0, arg1, arg2, arg3, arg4, arg5,
                         }
                         scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
                     }
-                    if (instance_exists(dummy))
-                    {
-                        dummy.x = -99999;
-                        dummy.y = -99999;
-                    }
+                    scrCoopParkAtkDummy();
                     if (instance_exists(hit_inst))
                     {
                         if (instance_exists(objBossHP))
@@ -1792,16 +1788,16 @@ function scrCoopBossKernelHandleRemoteDamage(arg0, arg1, arg2, arg3, arg4, arg5,
                             }
                         }
                     }
-                    if (instance_exists(dummy))
-                    {
-                        dummy.x = -99999;
-                        dummy.y = -99999;
-                    }
+                    scrCoopParkAtkDummy();
                 }
             }
         }
     }
     global.coop_applying_remote_dmg = prev_rem;
+    if (!prev_rem && instance_exists(obj_coop_atk_dummy))
+    {
+        scrCoopParkAtkDummy();
+    }
     return 1;
 }
 

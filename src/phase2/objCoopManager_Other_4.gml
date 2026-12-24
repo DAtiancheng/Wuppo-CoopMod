@@ -12,6 +12,28 @@ global.coop_silent_boss_cleanup = false;
 global.coop_handling_remote_bosskill = false;
 scrCoopBossKernelOnRoomStart();
 
+if (instance_exists(objLightNshader))
+{
+    with (objLightNshader)
+    {
+        RGB_r = 0;
+        RGB_g = 0;
+        RGB_b = 0;
+        if (room == rm_9_13)
+        {
+            RGB_r2 = -0.2;
+            RGB_g2 = -0.1;
+            RGB_b2 = 0.1;
+        }
+        else
+        {
+            RGB_r2 = 0;
+            RGB_g2 = 0;
+            RGB_b2 = 0;
+        }
+    }
+}
+
 if (room == rm_9_13 || room == rm_8_205)
 {
     if (global.CurrentWorld == 98 || global.CurrentWorld == 99)

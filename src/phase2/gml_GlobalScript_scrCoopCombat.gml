@@ -254,8 +254,23 @@ function scrCoopGetBossHpMultiplier()
     return 1.0 + (0.5 * (pcount - 1));
 }
 
+function scrCoopParkAtkDummy()
+{
+    if (instance_exists(obj_coop_atk_dummy))
+    {
+        with (obj_coop_atk_dummy)
+        {
+            x = -99999;
+            y = -99999;
+        }
+        instance_deactivate_object(obj_coop_atk_dummy);
+    }
+    return 1;
+}
+
 function scrCoopEnsureAtkDummy()
 {
+    instance_activate_object(obj_coop_atk_dummy);
     with (objCoopManager)
     {
         if (atk_dummy != noone && atk_dummy > 0 && instance_exists(atk_dummy))
@@ -263,6 +278,14 @@ function scrCoopEnsureAtkDummy()
             atk_dummy.coop_is_remote = true;
             atk_dummy.coop_is_dummy = true;
             return atk_dummy;
+        }
+        if (instance_exists(obj_coop_atk_dummy))
+        {
+            var ex_dm = instance_find(obj_coop_atk_dummy, 0);
+            ex_dm.coop_is_remote = true;
+            ex_dm.coop_is_dummy = true;
+            atk_dummy = ex_dm;
+            return ex_dm;
         }
         var dm = instance_create_depth(-99999, -99999, 0, obj_coop_atk_dummy);
         dm.coop_is_remote = true;
@@ -855,11 +878,6 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
         best_inst.coop_rx_hit_win_cnt += 1;
     }
 
-    var dummy = scrCoopEnsureAtkDummy();
-    if (dummy == noone || !instance_exists(dummy))
-    {
-        return 0;
-    }
     if (best_inst.object_index == objBankkrentBossController && (!variable_instance_exists(best_inst, "Hp") || best_inst.STAGE < 1) && post_hp2 > 0)
     {
         scrCoopWakeUpBankkrentPhase1(max(1, post_hp1 + dmg_val), post_hp2);
@@ -870,6 +888,12 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     }
     if (!variable_instance_exists(best_inst, "Hp"))
     {
+        return 0;
+    }
+    var dummy = scrCoopEnsureAtkDummy();
+    if (dummy == noone || !instance_exists(dummy))
+    {
+        scrCoopParkAtkDummy();
         return 0;
     }
     var _pre_hit_hp1 = best_inst.Hp[1];
@@ -892,11 +916,7 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
         }
         scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
     }
-    if (instance_exists(dummy))
-    {
-        dummy.x = -99999;
-        dummy.y = -99999;
-    }
+    scrCoopParkAtkDummy();
     if (_is_sewer_vermin && instance_exists(objVerminCreator) && scrCoopAmIBossAuthority(rm_id))
     {
         var _post_vhp1 = instance_exists(best_inst) ? max(0, best_inst.Hp[1]) : 0;
