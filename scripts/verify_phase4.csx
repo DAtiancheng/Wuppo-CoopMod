@@ -559,6 +559,15 @@ if (!gmlCoopDebug.Contains("global.RVAR[46] = 1") || !gmlCoopDebug.Contains("glo
 if (!gmlSlabCreate.Contains("coop_force_spawning_boss") || !gmlSlabCreate.Contains("instance_find(") || !gmlSlabCreate.Contains("_slab_scale") || !gmlSlabStep.Contains("scrCoopSendBossHpSyncNow") || (!gmlCrowdOther4.Contains("objSlabFnakkerBoss") && !gmlCrowdOther4.Contains($"({slabBossObjId})")) || (!gmlFnakAlarm0.Contains("objSlabFnakkerBoss") && !gmlFnakAlarm0.Contains($"({slabBossObjId})")) || !gmlCoopDebug.Contains("RVAR[94]") || !gmlCoopDebug.Contains("scrCoopTeleportToPeer") || !gmlCoopDebug.Contains("scrCoopNeedsBossTestBootstrap"))
     throw new Exception("Regression: rm_42_402 objSlabFnakkerBoss missing crowd-cleanup/fnakhat exemption, _slab_scale individual HP scaling, RVAR[94], or F8 peer-teleport auto-bootstrap!");
 
+string gmlMiniFnakCreate = DecompileSingle("gml_Object_objMiniFnak_Create_0");
+string gmlMiniFnakOther4 = DecompileSingle("gml_Object_objMiniFnak_Other_4");
+int fnakSlab1ObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objFnakSlab1"));
+int fnakSlab2ObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objFnakSlab2"));
+if (!gmlMiniFnakCreate.Contains("rm_42_402") || !gmlMiniFnakCreate.Contains("global.boss[11]") || (!gmlMiniFnakOther4.Contains("objFnakSlab1") && !gmlMiniFnakOther4.Contains($"{fnakSlab1ObjId}")) || (!gmlMiniFnakOther4.Contains("objFnakSlab2") && !gmlMiniFnakOther4.Contains($"{fnakSlab2ObjId}")) || (!gmlCoopDebug.Contains("CANCEL_ME = true") && !gmlCoopDebug.Contains("CANCEL_ME = 1")))
+    throw new Exception("Regression: objMiniFnak_Create_0 / Other_4 missing rm_42_402 BibFnakkers self-cancel or objFnakSlab1/2 destroy exemption!");
+if (!gmlCoopAdapters.Contains("_is_true_dark_room") || !gmlCoopAdapters.Contains("rm_24_402") || (!gmlCoopAdapters.Contains("objLightMask") && !gmlCoopAdapters.Contains("darknessALPHA > 0.8")))
+    throw new Exception("Regression: scrCoopDrawDarknessSupportLights missing true-dark-room / objLightMask scope restriction for downed spectate light!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

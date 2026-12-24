@@ -463,6 +463,14 @@ function scrCoopApplyPostBossWarpSetup()
     if (room == rm_42_402 && !global.boss[11])
     {
         global.RVAR[94] = true;
+        if (instance_exists(objMiniFnak))
+        {
+            with (objMiniFnak)
+            {
+                CANCEL_ME = true;
+                instance_destroy();
+            }
+        }
         if (instance_exists(objDSfnakkerDeathSequence))
         {
             with (objDSfnakkerDeathSequence)

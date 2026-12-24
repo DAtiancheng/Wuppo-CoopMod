@@ -1631,6 +1631,18 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
 
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMiniFnak_Create_0",
+        "if ((scrCheckWehaQ(65) > 0 && room != rm_1002_8) || global.bossmode_active)\n{\n    CANCEL_ME = true;\n    instance_destroy();\n    exit;\n}",
+        "if ((scrCheckWehaQ(65) > 0 && room != rm_1002_8) || global.bossmode_active || ((room == rm_42_402 || room == rm_38_402) && global.boss[14] && !global.boss[11]))\n{\n    CANCEL_ME = true;\n    instance_destroy();\n    exit;\n}"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMiniFnak_Other_4",
+        "    with (objFnakker1)\n    {\n        scrFnakPreDestroy();\n    }",
+        "    with (objFnakker1)\n    {\n        if (object_index != objFnakSlab1 && object_index != objFnakSlab2 && !instance_exists(objAllFnakkersAreAMiniBossController))\n        {\n            scrFnakPreDestroy();\n        }\n    }"
+    );
+
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDSManageFnakkerCrowd_Other_4",
         "    else if (room == rm_42_402)",
         "    else if (room == rm_42_402 && !instance_exists(objSlabFnakkerBoss) && global.boss[11])"
