@@ -152,12 +152,100 @@ function scrCoopPushFullRoomStateNow()
     }
     return 1;
 }
+function scrCoopBroadcastHostEnvLighting(arg0, arg1)
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode != 1 || !instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var _htime = clamp(round(arg0), 0, 720);
+    var _eflags = round(arg1) & 7;
+    with (objCoopManager)
+    {
+        buffer_seek(tx_buf, buffer_seek_start, 0);
+        buffer_write(tx_buf, buffer_u16, 22352);
+        buffer_write(tx_buf, buffer_u8, 32);
+        buffer_write(tx_buf, buffer_u8, 250);
+        buffer_write(tx_buf, buffer_s16, _htime);
+        buffer_write(tx_buf, buffer_u8, _eflags);
+        scrCoopSendTxBufToRoomPeers(-1, false);
+    }
+    return 1;
+}
+
 function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
 {
     var buf = arg0;
     var bsize = arg1;
     var req_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
+
+    if (req_pid == 250)
+    {
+        if (global.coop_mode == 2 && bsize >= 7)
+        {
+            var host_time = clamp(rm_id, 0, 720);
+            var env_flags = buffer_read(buf, buffer_u8);
+            var _h_rain = ((env_flags & 1) != 0);
+            var _h_rk = ((env_flags & 2) != 0);
+            var _h_ls = ((env_flags & 4) != 0);
+            var _first_env = (!instance_exists(objCoopManager) || !variable_instance_exists(objCoopManager, "last_env_sync_rm") || objCoopManager.last_env_sync_rm != room);
+            if (instance_exists(objCoopManager))
+            {
+                objCoopManager.last_env_sync_rm = room;
+            }
+            var _lock_local_boss_sky = (instance_exists(objBossHP) && (room == rm_19_12 || room == rm_39_402) && instance_exists(objCoopManager) && objCoopManager.slot_room[1] != room);
+            if (!_lock_local_boss_sky && (_first_env || !variable_global_exists("Time") || abs(angle_difference(global.Time * 0.5, host_time * 0.5)) > 4))
+            {
+                global.Time = host_time;
+                scrLightDayNightChanges();
+                if (instance_exists(objBackgroundMudstream))
+                {
+                    with (objBackgroundMudstream)
+                    {
+                        alarmSet(0, 1);
+                    }
+                }
+            }
+            global.it_is_raining = _h_rain;
+            global.lightsavings = _h_ls;
+            var _rk_flipped = (!variable_global_exists("RKlight") || (global.RKlight != _h_rk));
+            global.RKlight = _h_rk;
+            if (_rk_flipped)
+            {
+                if (instance_exists(objRKgasthuisLight))
+                {
+                    with (objRKgasthuisLight)
+                    {
+                        alpha = global.RKlight;
+                    }
+                }
+                if ((global.CurrentWorld == 9 || global.CurrentWorld == 10) && instance_exists(objLightNshader))
+                {
+                    with (objLightNshader)
+                    {
+                        if (global.room_y >= 403)
+                        {
+                            darknessCOLOR = (global.RKlight == false) ? 0 : 5324572;
+                            var_shader_contrast = (global.RKlight == false) ? 1 : 0.25;
+                        }
+                    }
+                }
+                if (global.CurrentWorld == 10 && instance_exists(objLightMask))
+                {
+                    with (objLightMask)
+                    {
+                        image_alpha = global.RKlight ? 1 : 0;
+                        if (variable_instance_exists(id, "lightmask2") && lightmask2 != -1 && instance_exists(lightmask2))
+                        {
+                            lightmask2.image_alpha = global.RKlight ? 0 : 1;
+                        }
+                    }
+                }
+            }
+        }
+        return 1;
+    }
 
     if (req_pid <= 0 || req_pid > 4 || req_pid == global.coop_local_pid || rm_id < 0)
     {
@@ -166,6 +254,14 @@ function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
     if (instance_exists(objCoopManager) && objCoopManager.slot_active[req_pid])
     {
         objCoopManager.slot_room[req_pid] = rm_id;
+    }
+    if (global.coop_mode == 1)
+    {
+        var _ht_now = variable_global_exists("Time") ? clamp(round(global.Time), 0, 720) : 0;
+        var _ef_now = ((variable_global_exists("it_is_raining") && global.it_is_raining) ? 1 : 0)
+            | ((variable_global_exists("RKlight") && global.RKlight) ? 2 : 0)
+            | ((variable_global_exists("lightsavings") && global.lightsavings) ? 4 : 0);
+        scrCoopBroadcastHostEnvLighting(_ht_now, _ef_now);
     }
 
     var r_auth = scrCoopGetRoomAuthorityPid(rm_id);
@@ -827,6 +923,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
 
         if (b_obj == objBlendbjick)
         {
+            var _prev_blik = (variable_instance_exists(id, "BLIKSEM") && BLIKSEM);
             VISIBLE = (form_flags & 1) ? true : false;
             visible = VISIBLE;
             BLIKSEM = (form_flags & 2) ? true : false;
@@ -841,6 +938,21 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             ani = r_bp6;
             HSP = 0;
             VSP = 0;
+            if (variable_instance_exists(id, "MASK") && instance_exists(MASK))
+            {
+                MASK.BLIKSEM = BLIKSEM;
+                MASK.FLOAT = FLOAT;
+            }
+            if (!_prev_blik && BLIKSEM)
+            {
+                instance_create(x, y, objDSshakescreen);
+                scrSound(8);
+            }
+            if (!DYING && !instance_exists(objBlendbjickDeath) && global.Time != 240)
+            {
+                global.Time = 240;
+                scrLightDayNightChanges();
+            }
             if (VISIBLE && instance_exists(objMiniBlendbjick))
             {
                 with (objMiniBlendbjick)
@@ -1131,6 +1243,13 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             {
                 instance_create(x, y, objKnevisUltraSuck);
             }
+            else if (!kn_ultra && instance_exists(objKnevisUltraSuck))
+            {
+                with (objKnevisUltraSuck)
+                {
+                    instance_destroy();
+                }
+            }
         }
         else if (_is_bankkrent_ctrl)
         {
@@ -1214,6 +1333,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                 }
                 coop_auth_light_hp = r_bp1;
                 LightHP = r_bp1;
+                LightHP_percentage = LightHP / max(1, LightHP_max);
                 var _new_phase = max(0, round(r_bp5));
                 if (_new_phase != phase)
                 {
@@ -1376,6 +1496,59 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
                         }
                         _oid_s3 += 1;
                         _ang_s3 += _angp_s3;
+                    }
+                }
+            }
+            else if (b_obj == objBankkrentDefinitivePhase1Controller)
+            {
+                var _p1_state = round(r_bp1);
+                var _p1_prog = r_bp2;
+                if ((form_flags & 1) != 0 && !INITIALYZED)
+                {
+                    INITIALYZED = true;
+                }
+                if (_p1_state >= 4 && state < 4)
+                {
+                    state = _p1_state;
+                    prog = _p1_prog;
+                }
+                else if (_p1_state == 3 && state == 3 && _p1_prog > (prog + 15))
+                {
+                    prog = _p1_prog;
+                }
+                if ((state >= 4 || (state == 3 && prog >= 70) || (_p1_state == 3 && _p1_prog >= 70)) && (!variable_instance_exists(id, "coop_p1_sky_cleared") || !coop_p1_sky_cleared))
+                {
+                    coop_p1_sky_cleared = true;
+                    global.Time = 0;
+                    global.skytimeNight = 0;
+                    scrLightDayNightChanges();
+                    if (layer_exists("BG_10"))
+                    {
+                        layer_set_visible(layer_get_id("BG_10"), false);
+                    }
+                    with (objBlockJT)
+                    {
+                        if (object_index == objBlockJT && y < (ystart + 500))
+                        {
+                            y = ystart + 1000;
+                        }
+                    }
+                    with (objBackgroundMudstream)
+                    {
+                        alarmSet(0, 1);
+                        __background_set_colour(merge_colour(colday, colnight, global.skytimeNight));
+                        layer_background_xscale(mud_bg1, 0.85);
+                        layer_background_yscale(mud_bg1, 0.85);
+                        layer_background_xscale(mud_bg2, 0.85);
+                        layer_background_yscale(mud_bg2, 0.85);
+                        var _p1_m1 = layer_get_id("mudbg1");
+                        var _p1_m2 = layer_get_id("mudbg2");
+                        if (_p1_m1 != -1) { layer_vspeed(_p1_m1, 3); }
+                        if (_p1_m2 != -1) { layer_vspeed(_p1_m2, 2); }
+                    }
+                    with (objBezierRopeWFlags)
+                    {
+                        visible = false;
                     }
                 }
             }

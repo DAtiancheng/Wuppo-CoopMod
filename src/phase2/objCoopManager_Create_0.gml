@@ -85,6 +85,10 @@ debug_pending_warp_rm = -1;
 debug_pending_warp_x = 0;
 debug_pending_warp_y = 0;
 debug_dark_glow_active = false;
+env_sync_tick = 0;
+last_tx_env_time = -999;
+last_tx_env_flags = -1;
+last_env_sync_rm = -99;
 
 for (var i = 1; i <= 4; i += 1)
 {

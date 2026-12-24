@@ -12,52 +12,19 @@ global.coop_silent_boss_cleanup = false;
 global.coop_handling_remote_bosskill = false;
 scrCoopBossKernelOnRoomStart();
 
-if (instance_exists(objLightNshader))
-{
-    with (objLightNshader)
-    {
-        RGB_r = 0;
-        RGB_g = 0;
-        RGB_b = 0;
-        if (room == rm_9_13)
-        {
-            RGB_r2 = -0.2;
-            RGB_g2 = -0.1;
-            RGB_b2 = 0.1;
-        }
-        else
-        {
-            RGB_r2 = 0;
-            RGB_g2 = 0;
-            RGB_b2 = 0;
-        }
-    }
-}
-
 if (room != rm_9_13 && room != rm_8_205)
 {
     scrCoopClearDarkRoomDebugGlow();
 }
 
-if (room == rm_9_13 || room == rm_8_205)
+if (room != rm_startgame && !scrCoopIsInTitleScreen())
 {
-    if (global.CurrentWorld == 98 || global.CurrentWorld == 99)
+    if (room == rm_9_13 && (global.CurrentWorld == 98 || global.CurrentWorld == 99))
     {
         global.CurrentWorld = 3;
-        if (room == rm_9_13)
-        {
-            global.raylight_alpha = 0;
-        }
-        if (instance_exists(objLightNshader))
-        {
-            with (objLightNshader)
-            {
-                var_shader_contrast = (room == rm_9_13) ? 0.4 : 0;
-                var_shader_curve = 0;
-                var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
-            }
-        }
     }
+    scrCoopInferRoomWorldFallback(room, global.room_x, global.room_y);
+    scrCoopRefreshRoomLightingBaseline();
 }
 
 if (!instance_exists(objDSreturntocheckpoint) && instance_exists(objBobo) && objBobo.DEAD == 0)

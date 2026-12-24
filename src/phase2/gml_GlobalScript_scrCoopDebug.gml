@@ -350,6 +350,186 @@ function scrCoopClearDarkRoomDebugGlow()
     return 1;
 }
 
+function scrCoopInferRoomWorldFallback(arg0, arg1, arg2)
+{
+    var rm_id = arg0;
+    var rx = arg1;
+    var ry = arg2;
+    var rname = (rm_id >= 0 && room_exists(rm_id)) ? room_get_name(rm_id) : "";
+    var _explicit_cw = -1;
+
+    if (rname == "rm_9_13" || rname == "rm_8_13")
+    {
+        _explicit_cw = 3;
+    }
+    else if (rname == "rm_m1_14")
+    {
+        _explicit_cw = 1.7;
+    }
+    else if (rname == "rm_14_7" || rname == "rm_14_8" || rname == "rm_23_13" || rname == "rm_24_13" || rname == "rm_24_14")
+    {
+        _explicit_cw = 2;
+    }
+    else if (rname == "rm_11_6")
+    {
+        _explicit_cw = 1;
+    }
+    else if (rname == "rm_26_396" || rname == "rm_26_397" || rname == "rm_27_397" || rname == "rm_28_397" || rname == "rm_29_397" || rname == "rm_25_397")
+    {
+        _explicit_cw = 8;
+    }
+    else if (rname == "rm_38_403")
+    {
+        _explicit_cw = (variable_global_exists("CurrentWorld") && (global.CurrentWorld == 9 || global.CurrentWorld == 10)) ? global.CurrentWorld : 9;
+    }
+    else if (rname == "rm_998_12" || rname == "rm_999_12" || rname == "rm_10_12")
+    {
+        _explicit_cw = 1.5;
+    }
+    else if (rname == "rm_white" || rname == "rm_dream")
+    {
+        _explicit_cw = 0;
+    }
+    else if (rx >= 1000 && ry <= 11)
+    {
+        _explicit_cw = 98;
+    }
+
+    global.CurrentWorld = (_explicit_cw >= 0) ? _explicit_cw : 1.5;
+    scrGetCurrentWorld();
+    if (_explicit_cw >= 0 && global.CurrentWorld != _explicit_cw)
+    {
+        global.CurrentWorld = _explicit_cw;
+        global.WorldOutside = scrWorldOutside();
+    }
+    return global.CurrentWorld;
+}
+
+function scrCoopRefreshRoomLightingBaseline()
+{
+    if (room == rm_9_13)
+    {
+        global.raylight_alpha = 0;
+    }
+    if (!instance_exists(objLightNshader))
+    {
+        return 0;
+    }
+    var _cw = global.CurrentWorld;
+    var _rx = global.room_x;
+    var _ry = global.room_y;
+    with (objLightNshader)
+    {
+        RGB_r = 0;
+        RGB_g = 0;
+        RGB_b = 0;
+        RGB_r2 = (room == rm_9_13) ? -0.2 : 0;
+        RGB_g2 = (room == rm_9_13) ? -0.1 : 0;
+        RGB_b2 = (room == rm_9_13) ? 0.1 : 0;
+        var_shader_contrast = 0.25;
+        var_shader_curve = 0;
+        var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
+
+        if (room == rm_white || room == rm_dream)
+        {
+            var_active_shader = 2;
+        }
+        else if (room == rm_111_111)
+        {
+            var_active_shader = 5;
+            var_shader_curve = 1;
+            var_shader_contrast = 0.5;
+        }
+        else if (room == rm_9_13)
+        {
+            var_active_shader = 2;
+            var_shader_contrast = 0.4;
+        }
+        else
+        {
+            switch (_cw)
+            {
+                case 7:
+                    var_active_shader = 1;
+                    var_shader_contrast = 0;
+                    break;
+                case 7.5:
+                    var_active_shader = 2;
+                    var_shader_contrast = 0.25;
+                    break;
+                case 8:
+                    var_active_shader = 2;
+                    var_shader_contrast = 0.15;
+                    break;
+                case 9:
+                case 10:
+                    var_shader_contrast = (_ry >= 403 && global.RKlight == false) ? 1 : 0.25;
+                    var_active_shader = (_cw == 10) ? 2 : 4;
+                    break;
+                case 98:
+                    var_active_shader = 6;
+                    var_shader_contrast = 1;
+                    break;
+                case 99:
+                    var_active_shader = 5;
+                    var_shader_curve = 1;
+                    var_shader_contrast = 0.5;
+                    break;
+                case 1.7:
+                    var_active_shader = 6;
+                    break;
+                case 1.8:
+                    var_active_shader = 6;
+                    var_shader_contrast = global.skytimeNight * 0.25;
+                    break;
+                case 3:
+                    var_active_shader = 2;
+                    var_shader_contrast = (_rx > 12 && _rx <= 18) ? 0.65 : 0;
+                    break;
+                case 5:
+                    var_active_shader = (room == rm_7_250) ? 4 : 1;
+                    break;
+                default:
+                    var_active_shader = 1;
+                    break;
+            }
+        }
+
+        lightmaskALPHA = 0.65;
+        darknessCOLOR = 0;
+        if (room == rm_18_404)
+        {
+            darknessCOLOR = 0;
+        }
+        else if ((_cw == 9 || _cw == 10) && _ry >= 403)
+        {
+            darknessCOLOR = (global.RKlight == false) ? 0 : 5324572;
+        }
+        else if (instance_number(objTrainController))
+        {
+            darknessCOLOR = 5314096;
+        }
+        else if (instance_number(objLightMaskBlafknoft))
+        {
+            darknessCOLOR = 2639429;
+        }
+        else if (room == rm_6_12)
+        {
+            darknessCOLOR = 5314096;
+        }
+        else if (_ry == 13)
+        {
+            darknessCOLOR = 0;
+        }
+        if (_cw == 3)
+        {
+            darknessCOLOR = (_rx < 13) ? 5314096 : 0;
+        }
+        scrLightNshaderAnualEventChanges();
+    }
+    return 1;
+}
+
 function scrCoopApplyPostBossWarpSetup()
 {
     if (!instance_exists(objCoopManager))
@@ -412,30 +592,8 @@ function scrCoopApplyPostBossWarpSetup()
             scrCoopEnsureDarkRoomDebugGlow();
         }
     }
-    if (instance_exists(objLightNshader))
-    {
-        with (objLightNshader)
-        {
-            RGB_r = 0;
-            RGB_g = 0;
-            RGB_b = 0;
-            if (room == rm_9_13)
-            {
-                RGB_r2 = -0.2;
-                RGB_g2 = -0.1;
-                RGB_b2 = 0.1;
-            }
-            else
-            {
-                RGB_r2 = 0;
-                RGB_g2 = 0;
-                RGB_b2 = 0;
-            }
-            var_shader_curve = 0;
-            var_shader_contrast = (room == rm_9_13) ? 0.4 : 0;
-            var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
-        }
-    }
+    scrCoopInferRoomWorldFallback(room, global.room_x, global.room_y);
+    scrCoopRefreshRoomLightingBaseline();
     if (room == rm_45_398 && !global.boss[12])
     {
         global.RVAR[38] = -1050;
@@ -771,32 +929,12 @@ function scrCoopDebugWarpBossRoom(arg0)
     global.room_y_previous = ry;
     global.room_x = rx;
     global.room_y = ry;
-    if (rname == "rm_9_13" || rname == "rm_8_205")
-    {
-        global.CurrentWorld = 3;
-    }
-    else if (rname == "rm_1002_8")
-    {
-        global.CurrentWorld = 98;
-    }
-    else
-    {
-        global.CurrentWorld = 1.5;
-    }
-    scrGetCurrentWorld();
+    scrCoopInferRoomWorldFallback(target_rm, rx, ry);
     if (rname == "rm_9_13")
     {
         global.raylight_alpha = 0;
     }
-    if (instance_exists(objLightNshader))
-    {
-        with (objLightNshader)
-        {
-            var_shader_contrast = 0;
-            var_shader_curve = 0;
-            var_shader_brightness = 1 + ((global.OPTIONS_BRIGHTNESS - 4) * 0.2);
-        }
-    }
+    scrCoopRefreshRoomLightingBaseline();
     if (rname != "rm_9_13" && rname != "rm_8_205")
     {
         scrCoopClearDarkRoomDebugGlow();
@@ -1076,23 +1214,12 @@ function scrCoopTeleportToPeer(arg0)
     global.room_y_previous = ry;
     global.room_x = rx;
     global.room_y = ry;
-    if (rname == "rm_9_13" || rname == "rm_8_205")
-    {
-        global.CurrentWorld = 3;
-    }
-    else if (rname == "rm_1002_8")
-    {
-        global.CurrentWorld = 98;
-    }
-    else
-    {
-        global.CurrentWorld = 1.5;
-    }
-    scrGetCurrentWorld();
+    scrCoopInferRoomWorldFallback(target_rm, rx, ry);
     if (rname == "rm_9_13")
     {
         global.raylight_alpha = 0;
     }
+    scrCoopRefreshRoomLightingBaseline();
     if (rname != "rm_9_13" && rname != "rm_8_205")
     {
         scrCoopClearDarkRoomDebugGlow();
@@ -1706,6 +1833,8 @@ function scrCoopUpdateDebugHotkeys()
             global.room_x_previous = cur_parsed[1];
             global.room_y_previous = cur_parsed[2];
         }
+        scrCoopInferRoomWorldFallback(room, global.room_x, global.room_y);
+        scrCoopRefreshRoomLightingBaseline();
         if (shift_held)
         {
             var rtag2 = scrCoopResetRoomBossFlag(room);

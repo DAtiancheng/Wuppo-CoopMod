@@ -204,6 +204,22 @@ if (global.coop_mode != 0)
         scrCoopUpdateDynamicBossScaling();
     }
 
+    if (global.coop_mode == 1 && !scrCoopIsInTitleScreen())
+    {
+        env_sync_tick += 1;
+        var _cur_etime = variable_global_exists("Time") ? clamp(round(global.Time), 0, 720) : 0;
+        var _cur_eflags = ((variable_global_exists("it_is_raining") && global.it_is_raining) ? 1 : 0)
+            | ((variable_global_exists("RKlight") && global.RKlight) ? 2 : 0)
+            | ((variable_global_exists("lightsavings") && global.lightsavings) ? 4 : 0);
+        if (env_sync_tick >= 60 || _cur_eflags != last_tx_env_flags || last_tx_env_time < 0 || abs(angle_difference(_cur_etime * 0.5, last_tx_env_time * 0.5)) > 8)
+        {
+            env_sync_tick = 0;
+            last_tx_env_time = _cur_etime;
+            last_tx_env_flags = _cur_eflags;
+            scrCoopBroadcastHostEnvLighting(_cur_etime, _cur_eflags);
+        }
+    }
+
     ping_tick += 1;
     if (ping_tick >= 90)
     {

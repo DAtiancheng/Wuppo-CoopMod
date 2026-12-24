@@ -414,7 +414,7 @@ string gmlMgrOther4 = DecompileSingle("gml_Object_objCoopManager_Other_4");
 string gmlLightStep2 = DecompileSingle("gml_Object_objLightNshader_Step_2");
 string gmlCoopDeathRevive = DecompileSingle("gml_GlobalScript_scrCoopBossDeathRevive");
 string gmlCoopAdapters = DecompileSingle("gml_GlobalScript_scrCoopBossAdapters");
-if (!gmlCoopDebug.Contains("global.CurrentWorld = 3") || gmlCoopDebug.Contains("var_shader_brightness = 0") || !gmlMgrOther4.Contains("global.CurrentWorld == 98") || !gmlCoopBossReg.Contains("global.CurrentWorld == 98"))
+if ((!gmlCoopDebug.Contains("global.CurrentWorld = 3") && !gmlCoopDebug.Contains("_explicit_cw = 3")) || gmlCoopDebug.Contains("var_shader_brightness = 0") || !gmlMgrOther4.Contains("global.CurrentWorld == 98") || !gmlCoopBossReg.Contains("global.CurrentWorld == 98"))
     throw new Exception("Regression: rm_9_13 CurrentWorld=98 warp pollution reset or neutral var_shader_brightness guard missing!");
 if (!gmlCoopDebug.Contains("scrCoopEnsureDarkRoomDebugGlow") || !gmlCoopDeathRevive.Contains("saved_glow_item") || !gmlLightStep2.Contains("scrCoopDrawDarknessSupportLights") || !gmlCoopAdapters.Contains("scrCoopDrawDarknessSupportLights") || (!gmlCoopAdapters.Contains("sprHelmetLight") && !gmlCoopAdapters.Contains("scrDrawLightExt(940,")) || !gmlCoopAdapters.Contains("SPITOUTBOBO"))
     throw new Exception("Regression: dark-room F10/revive glow preservation, swallowed/downed fallback light, or remote Miner Hat/glow illumination missing!");
@@ -542,8 +542,8 @@ if (!gmlCoopCombat.Contains("scrCoopParkAtkDummy") || !gmlCoopCombat.Contains("i
     throw new Exception("Regression: scrCoopParkAtkDummy / instance_deactivate_object(obj_coop_atk_dummy) idle parking guard missing!");
 if (!gmlTlwfStep.Contains("GO_SWIPE || AI_swiping > 0") && !gmlTlwfStep.Contains("GO_SWIPE || (AI_swiping > 0)"))
     throw new Exception("Regression: gml_Object_objTLWF_Step_0 missing (GO_SWIPE || AI_swiping > 0) guard around light = 1 / hand = 1!");
-if (!gmlMgrOther4.Contains("RGB_r2") || !gmlMgrOther4.Contains("-0.2") || !gmlCoopDebug.Contains("var_shader_curve = 0") || !gmlCoopDebug.Contains("RGB_r2"))
-    throw new Exception("Regression: objCoopManager_Other_4 / scrCoopApplyPostBossWarpSetup missing cross-room objLightNshader RGB_r2 / shader exposure reset!");
+if (!gmlMgrOther4.Contains("scrCoopRefreshRoomLightingBaseline") || !gmlCoopDebug.Contains("-0.2") || !gmlCoopDebug.Contains("var_shader_curve = 0") || !gmlCoopDebug.Contains("RGB_r2"))
+    throw new Exception("Regression: objCoopManager_Other_4 / scrCoopRefreshRoomLightingBaseline missing cross-room objLightNshader RGB_r2 / shader exposure reset!");
 
 string gmlDrumStep = DecompileSingle("gml_Object_objFnakkerDrumcirkelController_Step_0");
 string gmlSlabCreate = DecompileSingle("gml_Object_objSlabFnakkerBoss_Create_0");
@@ -577,6 +577,15 @@ if (!gmlTlwfStep.Contains("coop_punish_tgt") || !gmlTlwfStep.Contains("coop_puni
     throw new Exception("Regression: objTLWF / objTLWFfist / scrCoopHandleBossProjPacket missing locked punish target PID & live coop_target_inst tracking!");
 if (!gmlCoopDebug.Contains("coop_pre_debug_glow_col1") || !gmlCoopDebug.Contains("scrCoopClearDarkRoomDebugGlow") || !gmlMgrOther4.Contains("scrCoopClearDarkRoomDebugGlow") || !gmlBossInit_v.Contains("rm_45_398") || (!gmlBossInit_v.Contains("LightChanges = false") && !gmlBossInit_v.Contains("LightChanges = 0")) || !gmlCoopBossReg.Contains("rm_45_398") || (!gmlCoopBossReg.Contains("LightChanges = false") && !gmlCoopBossReg.Contains("LightChanges = 0")))
     throw new Exception("Regression: Dark-room debug glow restoration (coop_pre_debug_glow_col1 / scrCoopClearDarkRoomDebugGlow) or rm_45_398 Church LightChanges=false suppression missing!");
+
+if (!gmlCoopDebug.Contains("scrCoopRefreshRoomLightingBaseline") || !gmlMgrOther4.Contains("scrCoopRefreshRoomLightingBaseline") || gmlCoopDebug.Contains("? 0.4 : 0") || gmlMgrOther4.Contains("? 0.4 : 0"))
+    throw new Exception("Regression: scrCoopRefreshRoomLightingBaseline missing or blanket var_shader_contrast zeroing (? 0.4 : 0) still present!");
+if (!gmlCoopDebug.Contains("scrCoopInferRoomWorldFallback") || !gmlCoopDebug.Contains("rm_m1_14") || !gmlCoopDebug.Contains("rm_26_396") || !gmlCoopDebug.Contains("rm_24_13") || !gmlMgrOther4.Contains("scrCoopInferRoomWorldFallback"))
+    throw new Exception("Regression: scrCoopInferRoomWorldFallback missing fallthrough room world inference or Other_4 integration!");
+if (!gmlCoopBossSync.Contains("scrCoopBroadcastHostEnvLighting") || !gmlCoopBossSync.Contains("angle_difference") || !gmlCoopBossSync.Contains("it_is_raining") || !gmlCoopBossSync.Contains("RKlight") || !gmlCoopBossSync.Contains("lightsavings") || !gmlMgrStep0.Contains("scrCoopBroadcastHostEnvLighting"))
+    throw new Exception("Regression: Host environment lighting sync (Time / it_is_raining / RKlight / lightsavings) missing!");
+if (!gmlCoopBossSync.Contains("coop_p1_sky_cleared") || !gmlCoopBossSync.Contains("LightHP_percentage = LightHP / max(1, LightHP_max)") || !gmlCoopBossSync.Contains("MASK.BLIKSEM = BLIKSEM") || !gmlCoopBossSync.Contains("!kn_ultra && instance_exists("))
+    throw new Exception("Regression: Boss puppet lighting sync (Bankkrent P1 coop_p1_sky_cleared, Bankkrent P2 LightHP_percentage, Blendbjick BLIKSEM/FLOAT, or Knevis UltraSuck cleanup) missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
