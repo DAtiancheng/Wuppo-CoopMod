@@ -78,6 +78,7 @@ string[] checkCodes = {
     "gml_GlobalScript_scrGotTalkMouth",
     "gml_GlobalScript_scrTalkMouthImg",
     "gml_GlobalScript_scrDialogueAllDraw2",
+    "gml_Object_objDialogueAll_Alarm_1",
     "gml_Object_objDialogueAll_Alarm_2",
     "gml_Object_objDialogueAll_Step_0",
     "gml_Object_objDialogueChoice_Step_0",
@@ -105,6 +106,7 @@ string[] checkCodes = {
     "gml_Object_objBlendbjick_Create_0",
     "gml_Object_objBlendbjick_Step_0",
     "gml_Object_objBlendbjick_Alarm_0",
+    "gml_Object_objBlendbjick_Destroy_0",
     "gml_Object_objBlendbjickMask_Step_1",
     "gml_Object_objBlendbjickMask_Step_2",
     "gml_Object_objMiniBlendbjick_Create_0",
@@ -130,6 +132,7 @@ string[] checkCodes = {
     "gml_Object_objSpierBlione_Alarm_1",
     "gml_Object_objSpierBlione_Alarm_2",
     "gml_Object_objSpierBlione_Alarm_11",
+    "gml_Object_objSpierBlioneHuis1_Step_0",
     "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
     "gml_Object_objSpierBlioneThrowStick_Create_0",
     "gml_Object_objDustboss_Create_0",
@@ -459,7 +462,7 @@ string gmlChefCtrlStep = DecompileSingle("gml_Object_objChefnaquerController_Ste
 
 if (!gmlCoopCore.Contains("scrCoopSendTxBufToRoomPeers") || !gmlCoopCore.Contains("scrCoopCollectRoomLivingPlayers") || !gmlCoopAdapters.Contains("scrCoopCollectRoomLivingPlayers") || !gmlCoopEnemies.Contains("scrCoopCollectRoomLivingPlayers") || !gmlCoopCombat.Contains("scrCoopSendTxBufToRoomPeers") || !gmlCoopBossSync.Contains("scrCoopSendTxBufToRoomPeers"))
     throw new Exception("Regression: DRY helpers scrCoopSendTxBufToRoomPeers / scrCoopCollectRoomLivingPlayers missing or not wired!");
-if (!gmlBossDrvMedium.Contains("scrCoopTriggerRemoteSpierBlioneMercy") || !gmlBossDrvMedium.Contains("scrCoopTickSpierBlionePostFight") || !gmlSpierStep.Contains("scrCoopTickSpierBlionePostFight") || !gmlEnemyDie.Contains("coop_spier_postfight") || !gmlBossDrvMedium.Contains("coop_destroy_after_talk"))
+if (!gmlBossDrvMedium.Contains("scrCoopTriggerRemoteSpierBlioneMercy") || !gmlBossDrvMedium.Contains("scrCoopTickSpierBlionePostFight") || !gmlSpierStep.Contains("scrCoopTickSpierBlionePostFight") || !gmlEnemyDie.Contains("scrCoopOnLocalSpierBlioneMercy") || !gmlBossDrvMedium.Contains("coop_destroy_after_talk"))
     throw new Exception("Regression: SpierBlione post-fight mercy dialogue / destroy-after-talk door guard missing!");
 if (!gmlBossDrvSimple.Contains("scrForceBoboFnakHat") || !gmlBossDrvSimple.Contains("coop_remote_vrienden_done"))
     throw new Exception("Regression: FnakkerVriendenCreator V2 pkt=39 dialogue protection / scrForceBoboFnakHat missing!");
@@ -597,6 +600,20 @@ if (idxFnakCase11 < 0 || !gmlBossDrvSimple.Substring(idxFnakCase11).Contains("pk
     throw new Exception("Regression: scrCoopBossDrv_FnakkerMiniBoss case 11 (op=11) missing rm_44_395 late-join / F11 STAGE < 4 intro fast-forward cleanup!");
 if (!gmlCoopBossSync.Contains("coop_p1_sky_cleared") || !gmlCoopBossSync.Contains("LightHP_percentage = LightHP / max(1, LightHP_max)") || !gmlBossDrvMedium.Contains("MASK.BLIKSEM = BLIKSEM") || !gmlCoopBossSync.Contains("!kn_ultra && instance_exists("))
     throw new Exception("Regression: Boss puppet lighting sync (Bankkrent P1 coop_p1_sky_cleared, Bankkrent P2 LightHP_percentage, Blendbjick BLIKSEM/FLOAT, or Knevis UltraSuck cleanup) missing!");
+
+string gmlBlendDestroy_v = DecompileSingle("gml_Object_objBlendbjick_Destroy_0");
+string gmlDlgAlarm1_v = DecompileSingle("gml_Object_objDialogueAll_Alarm_1");
+string gmlDlgStep0_v = DecompileSingle("gml_Object_objDialogueAll_Step_0");
+string gmlSpierHuisStep_v = DecompileSingle("gml_Object_objSpierBlioneHuis1_Step_0");
+int spierHuisObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objSpierBlioneHuis1"));
+if (!gmlBossDrvMedium.Contains("scrCoopOnBlendbjickDestroyed") || !gmlBlendDestroy_v.Contains("scrCoopOnBlendbjickDestroyed") || !gmlBossDrvMedium.Contains("coop_bb_dying_synced") || !gmlBossDrvMedium.Contains("coop_bb_dying_ticks >= 150") || !gmlBossDrvMedium.Contains("f3_instakill_bb"))
+    throw new Exception("Regression: Blendbjick (bkind=2) missing F3 scrCoopTriggerBlendbjickDeath, AUTH_STEP dying TCP snapshot, 24px/150f puppet fallback, or Destroy_0 fallback pkt=39 hook!");
+if (!gmlBossDrvMedium.Contains("scrCoopGuardDialogueFollowupTarget") || !gmlDlgAlarm1_v.Contains("scrCoopGuardDialogueFollowupTarget") || !gmlDlgStep0_v.Contains("collision_rectangle") || !gmlDlgStep0_v.Contains("instance_exists(whostalking) && collision_rectangle") || !gmlBossDrvMedium.Contains("scrCoopCancelDialogueForInstance"))
+    throw new Exception("Regression: objDialogueAll_Alarm_1 / Step_0 missing scrCoopGuardDialogueFollowupTarget or destroyed-whostalking crash guard!");
+if ((!gmlCoopBossReg.Contains("objSpierBlioneHuis1") && !gmlCoopBossReg.Contains($"({spierHuisObjId})")) || gmlCoopBossReg.Contains("INTRO <= 1"))
+    throw new Exception("Regression: scrCoopBossRegistry rm_18_9 co-op prereq bypass (objSpierBlioneHuis1) missing or false idle INTRO<=1 cutscene block still present!");
+if (!gmlBossDrvMedium.Contains("scrCoopEnsureSpierBlioneOutOfHouse") || !gmlBossDrvMedium.Contains("pending_spierblione") || !gmlBossDrvMedium.Contains("scrCoopOnLocalSpierBlioneMercy") || !gmlBossDrvMedium.Contains("coop_spier_mercy_tx") || !gmlBossDrvMedium.Contains("scrCoopOnLocalSpierBlioneFledHome") || !gmlSpierHuisStep_v.Contains("scrCoopOnLocalSpierBlioneFledHome") || gmlDefSpierStep.Contains("objBobo.x"))
+    throw new Exception("Regression: SpierBlione (bkind=7) missing out-of-house spawn, pending_boss catch-up, mercy TX flag, fled-home pkt=39 hook, or Definitive controller still has raw objBobo.x!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");

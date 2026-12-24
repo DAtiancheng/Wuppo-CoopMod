@@ -262,6 +262,10 @@ void ApplyCoreHooks(CodeImportGroup group)
         "if (whostalking >= 0 && instance_exists(whostalking))"
     );
     group.QueuePrepend(
+        "gml_Object_objDialogueAll_Alarm_1",
+        "if (scrCoopGuardDialogueFollowupTarget()) { exit; }\n"
+    );
+    group.QueuePrepend(
         "gml_Object_objDialogueAll_Alarm_2",
         "if (whostalking < 0 || !instance_exists(whostalking) || !is_message()) { visible = false; exit; }\n"
     );
@@ -274,6 +278,11 @@ void ApplyCoreHooks(CodeImportGroup group)
         "gml_Object_objDialogueAll_Step_0",
         "if (instance_exists(whostalking))",
         "if (whostalking >= 0 && instance_exists(whostalking))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDialogueAll_Step_0",
+        "if (collision_rectangle(bbox_left, bbox_top, bbox_right, bbox_bottom, whostalking, 0, 1))",
+        "if (whostalking >= 0 && instance_exists(whostalking) && collision_rectangle(bbox_left, bbox_top, bbox_right, bbox_bottom, whostalking, 0, 1))"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDialogueAll_Step_0",
@@ -534,7 +543,7 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrEnemyDie",
         "INTRO = 2;\n            alarmSet(11, 10);",
-        "INTRO = 2;\n            coop_spier_postfight = 1;\n            alarmSet(11, 10);\n            if ((!variable_global_exists(\"coop_handling_remote_bosskill\") || !global.coop_handling_remote_bosskill) && variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n            {\n                scrCoopSendBossHpSyncNow(id);\n            }"
+        "INTRO = 2;\n            alarmSet(11, 10);\n            scrCoopOnLocalSpierBlioneMercy();"
     );
 
     // Gumgumgun & Shockgun projectiles (objBoboGumball & child objBoboShockball)
@@ -1075,6 +1084,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);",
         "scrEnemyGetHit(id, ot.id, mult, other.x, other.y, ot.dmg);\n            if (VISIBLE && instance_exists(ot) && object_is_ancestor(ot.object_index, parBoboAtkProjectile))\n            {\n                with (ot)\n                {\n                    plop = 1;\n                    instance_destroy();\n                }\n            }"
     );
+    group.QueueAppend("gml_Object_objBlendbjick_Destroy_0", "\nscrCoopOnBlendbjickDestroyed();\n");
 
     // --- KingCone (rm_13_12) ---
     group.QueueTrimmedLinesFindReplace(
@@ -1273,6 +1283,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objSpierBlione_Alarm_1",
         "if (objSpierBlioneHuis1.x > x)",
         "if (instance_exists(objSpierBlioneHuis1) && objSpierBlioneHuis1.x > x)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlioneHuis1_Step_0",
+        "with (objSpierBlione)\n            {\n                instance_destroy();\n            }",
+        "scrCoopOnLocalSpierBlioneFledHome();\n            with (objSpierBlione)\n            {\n                instance_destroy();\n            }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_2",
