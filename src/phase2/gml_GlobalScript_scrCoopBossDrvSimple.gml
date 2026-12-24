@@ -2290,6 +2290,57 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
             return 4;
 
         case 11:
+            if (global.coop_kboss_io_hp1 > 0 && room == rm_44_395)
+            {
+                if (instance_exists(objFnakkerVriendenCreator) && objFnakkerVriendenCreator.STAGE >= 6)
+                {
+                    return noone;
+                }
+                if (instance_exists(objFnakPelvin1))
+                {
+                    with (objFnakPelvin1) { alarm[1] = -1; }
+                }
+                if (instance_exists(objFnakkerVriendenCreator))
+                {
+                    with (objFnakkerVriendenCreator)
+                    {
+                        if (STAGE < 4)
+                        {
+                            scrCancelAllDialoguesAndChoices();
+                            if (PARALYZE != -1 && instance_exists(PARALYZE))
+                            {
+                                with (PARALYZE) { instance_destroy(); }
+                                PARALYZE = -1;
+                            }
+                            if (!instance_exists(objInventory) && instance_exists(parMenu))
+                            {
+                                with (parMenu) { instance_destroy(); }
+                            }
+                            if (instance_exists(objFnakdoorUp))
+                            {
+                                with (objFnakdoorUp)
+                                {
+                                    M = 1;
+                                    scalespd = 0;
+                                }
+                            }
+                            STAGE = 4;
+                            alarmSet(1, 1);
+                        }
+                    }
+                }
+                if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+                {
+                    objBobo.PARALYZED = 0;
+                }
+                with (parFnak)
+                {
+                    if (object_index != objFnakSlab1 && object_index != objFnakSlab2)
+                    {
+                        violent = true;
+                    }
+                }
+            }
             if (!instance_exists(objAllFnakkersAreAMiniBossController) && global.coop_kboss_io_hp1 > 0)
             {
                 if (room == rm_45_398 && instance_exists(objFnakkerDrumcirkelController))

@@ -521,7 +521,7 @@ function scrCoopRefreshRoomLightingBaseline()
         {
             darknessCOLOR = 0;
         }
-        if (_cw == 3)
+        if (_cw == 3 && room != rm_9_13 && !instance_number(objLightMaskBlafknoft))
         {
             darknessCOLOR = (_rx < 13) ? 5314096 : 0;
         }
@@ -1420,21 +1420,6 @@ function scrCoopExecuteLocalInstantKill()
         }
     }
 
-    // 1. KingCone (rm_13_12)
-    if (instance_exists(objKingCone))
-    {
-        var _kc = instance_find(objKingCone, 0);
-        scrCoopEnsureBossHPForInstance(_kc, _kc.Hp[1], _kc.Hp[2], "f3_instakill_kc");
-        with (_kc)
-        {
-            scrCoopSpitOutKingConeBobo(false);
-            Hp[1] = 0;
-            HEAT = max(HEAT, 1);
-            event_perform(ev_alarm, 0);
-        }
-        return "objKingCone(甜筒怪)";
-    }
-
     // 2. Blafknoft (rm_9_13)
     if (instance_exists(objBlafknoft))
     {
@@ -1470,45 +1455,6 @@ function scrCoopExecuteLocalInstantKill()
             }
         }
         return "objBlafknoft(巨岩怪)";
-    }
-
-    // 4. SpierBlione (rm_18_9)
-    if (room == rm_18_9 && instance_exists(objSpierBlione))
-    {
-        with (objSpierBlione)
-        {
-            if (object_index == objSpierBlione)
-            {
-                angry = 1;
-                Hp[1] = 0;
-                scrEnemyDie();
-            }
-        }
-        scrCoopSendBossSnapshotNow(true, 0);
-        return "objSpierBlione(花狮王)";
-    }
-
-    // 5. Blendbjick (rm_19_12)
-    if (instance_exists(objBlendbjick))
-    {
-        if (instance_exists(objMiniBlendbjick))
-        {
-            with (objMiniBlendbjick) { instance_destroy(); }
-        }
-        with (objBlendbjick)
-        {
-            VISIBLE = true;
-            visible = true;
-            FLOAT = 0;
-            M = 0;
-            Hp[1] = 0;
-            if (!instance_exists(objBossHP))
-            {
-                scrCoopEnsureBossHPForInstance(id, 0, max(1, Hp[2]), "f3_instakill_bb");
-            }
-            instance_destroy();
-        }
-        return "objBlendbjick(巨灵板)";
     }
 
     // 8. Murk + MurkMask (rm_8_205)

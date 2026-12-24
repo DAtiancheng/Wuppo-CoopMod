@@ -72,26 +72,6 @@ function scrCoopSilentClearBossForWipe()
         with (objLightMaskBlafknoft) { instance_destroy(); }
     }
     global.game_speed = 1;
-    if (instance_exists(objBlendbjickDeath))
-    {
-        with (objBlendbjickDeath)
-        {
-            MONEY = 0;
-            instance_destroy();
-        }
-    }
-    if (instance_exists(objBlendbjick))
-    {
-        with (objBlendbjick) { instance_destroy(); }
-    }
-    if (instance_exists(objMiniBlendbjick))
-    {
-        with (objMiniBlendbjick) { instance_destroy(); }
-    }
-    if (instance_exists(objKingCone))
-    {
-        with (objKingCone) { instance_destroy(); }
-    }
     if (instance_exists(objMurkMask))
     {
         with (objMurkMask) { instance_destroy(); }
@@ -103,29 +83,6 @@ function scrCoopSilentClearBossForWipe()
     if (instance_exists(objKnevis))
     {
         with (objKnevis) { instance_destroy(); }
-    }
-    if (room == rm_18_9 && instance_exists(objSpierBlione))
-    {
-        with (objSpierBlione)
-        {
-            if (object_index == objSpierBlione)
-            {
-                angry = 0;
-                move = 0;
-                wspeed = 0;
-                alarm[1] = -1;
-                alarm[2] = -1;
-                alarm[11] = -1;
-            }
-        }
-    }
-    if (instance_exists(objSpierBlioneThrowStick))
-    {
-        with (objSpierBlioneThrowStick) { instance_destroy(); }
-    }
-    if (instance_exists(objBlioneSlash))
-    {
-        with (objBlioneSlash) { instance_destroy(); }
     }
     if (instance_exists(objBankkrentDefinitiveController))
     {

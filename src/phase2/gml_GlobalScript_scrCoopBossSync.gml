@@ -374,65 +374,7 @@ function scrCoopSendBossSnapshotNow()
 
     with (boss_inst)
     {
-        if (bkind == 2)
-        {
-            if (!variable_instance_exists(id, "VISIBLE") || VISIBLE) { form_flags = form_flags | 1; }
-            if (variable_instance_exists(id, "BLIKSEM") && BLIKSEM) { form_flags = form_flags | 2; }
-            if (variable_instance_exists(id, "DYING") && DYING) { form_flags = form_flags | 4; }
-            bvx = variable_instance_exists(id, "HSP") ? HSP : 0;
-            bvy = variable_instance_exists(id, "VSP") ? VSP : 0;
-            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
-            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
-            bp1 = variable_instance_exists(id, "XSCALE") ? XSCALE : 1;
-            bp2 = variable_instance_exists(id, "YSCALE") ? YSCALE : 1;
-            bp3 = variable_instance_exists(id, "FLOAT") ? FLOAT : 1;
-            bp4 = variable_instance_exists(id, "M") ? M : 0;
-            bp5 = variable_instance_exists(id, "SHAKE") ? SHAKE : 0;
-            bp6 = variable_instance_exists(id, "ani") ? ani : 0;
-        }
-        else if (bkind == 4)
-        {
-            if (variable_instance_exists(id, "got_ultra") && got_ultra) { form_flags = form_flags | 1; }
-            b_sub_img = variable_instance_exists(id, "ind") ? ind : 0;
-            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
-            bp1 = variable_instance_exists(id, "size") ? size : 1;
-            bp2 = variable_instance_exists(id, "bodyA") ? bodyA : 0;
-            bp3 = variable_instance_exists(id, "bodyA2") ? bodyA2 : 0;
-            var _kface = variable_instance_exists(id, "face") ? face : 529;
-            var _kfind = variable_instance_exists(id, "face_ind") ? face_ind : 0;
-            var _kdoor = variable_instance_exists(id, "door_ind") ? door_ind : 0;
-            var _kheat = variable_instance_exists(id, "HEAT") ? HEAT : 0.5;
-            bp4 = _kface + (clamp(_kfind, 0, 9) * 0.1);
-            bp5 = clamp(round(_kdoor), 0, 99) + (clamp(round(_kheat * 10), 0, 999) * 100);
-            bp6 = variable_instance_exists(id, "armlA") ? armlA : 0;
-        }
-        else if (bkind == 7)
-        {
-            if (variable_instance_exists(id, "angry") && angry) { form_flags = form_flags | 1; }
-            if (variable_instance_exists(id, "free") && free) { form_flags = form_flags | 2; }
-            if (variable_instance_exists(id, "RUN") && RUN) { form_flags = form_flags | 4; }
-            if (variable_instance_exists(id, "got_stick") && got_stick) { form_flags = form_flags | 8; }
-            var _sb_ani_ovr = false;
-            if (instance_exists(objDefinitiveSpierBlioneBossBattle))
-            {
-                with (objDefinitiveSpierBlioneBossBattle)
-                {
-                    if (ani_override) { _sb_ani_ovr = true; }
-                }
-            }
-            if (_sb_ani_ovr) { form_flags = form_flags | 16; }
-            bvx = variable_instance_exists(id, "wspeed") ? wspeed : 0;
-            bvy = variable_instance_exists(id, "vsp") ? vsp : 0;
-            b_sub_img = variable_instance_exists(id, "img") ? img : 0;
-            b_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
-            bp1 = variable_instance_exists(id, "move") ? move : 0;
-            bp2 = variable_instance_exists(id, "head") ? head : 0;
-            bp3 = variable_instance_exists(id, "weapon") ? weapon : 0;
-            bp4 = variable_instance_exists(id, "FULL_ANGLE") ? FULL_ANGLE : 0;
-            bp5 = variable_instance_exists(id, "DJUMP_ANGLE") ? DJUMP_ANGLE : 0;
-            bp6 = variable_instance_exists(id, "ang_arm1") ? ang_arm1 : 0;
-        }
-        else if (bkind == 9)
+        if (bkind == 9)
         {
             var _bk_dead = (variable_instance_exists(id, "DEAD") && DEAD);
             if (variable_instance_exists(id, "INTRODUCTION") && INTRODUCTION) { form_flags = form_flags | 1; }
@@ -793,13 +735,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
     {
         if (!instance_exists(b_obj) && (r_hp1 > 0 || (b_obj == objBlafknoft && (form_flags & 4) == 0)))
         {
-            if (b_obj == objBlendbjick || b_obj == objKingCone)
-            {
-                global.coop_force_spawning_boss = true;
-                instance_create(rx, ry, b_obj);
-                global.coop_force_spawning_boss = false;
-            }
-            else if (b_obj == objBlafknoft)
+            if (b_obj == objBlafknoft)
             {
                 global.coop_force_spawning_boss = true;
                 instance_create(759, 912, objBlafknoft);
@@ -921,130 +857,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1)
             scrBossHPupdate();
         }
 
-        if (b_obj == objBlendbjick)
-        {
-            var _prev_blik = (variable_instance_exists(id, "BLIKSEM") && BLIKSEM);
-            VISIBLE = (form_flags & 1) ? true : false;
-            visible = VISIBLE;
-            BLIKSEM = (form_flags & 2) ? true : false;
-            DYING = (form_flags & 4) ? true : false;
-            img = round(r_sub_img);
-            dir = (r_dir < 0) ? -1 : 1;
-            XSCALE = r_bp1;
-            YSCALE = r_bp2;
-            FLOAT = r_bp3;
-            M = r_bp4;
-            SHAKE = r_bp5;
-            ani = r_bp6;
-            HSP = 0;
-            VSP = 0;
-            if (variable_instance_exists(id, "MASK") && instance_exists(MASK))
-            {
-                MASK.BLIKSEM = BLIKSEM;
-                MASK.FLOAT = FLOAT;
-            }
-            if (!_prev_blik && BLIKSEM)
-            {
-                instance_create(x, y, objDSshakescreen);
-                scrSound(8);
-            }
-            if (!DYING && !instance_exists(objBlendbjickDeath) && global.Time != 240)
-            {
-                global.Time = 240;
-                scrLightDayNightChanges();
-            }
-            if (VISIBLE && instance_exists(objMiniBlendbjick))
-            {
-                with (objMiniBlendbjick)
-                {
-                    instance_destroy();
-                }
-            }
-        }
-        else if (b_obj == objKingCone)
-        {
-            if (r_hp1 > 0)
-            {
-                scrCoopCleanupKingConeIntroAndDoor();
-            }
-            got_ultra = (form_flags & 1) ? true : false;
-            ind = round(r_sub_img);
-            dir = (r_dir < 0) ? -1 : 1;
-            size = r_bp1;
-            bodyA = r_bp2;
-            bodyA2 = r_bp3;
-            face = floor(r_bp4);
-            face_ind = round((r_bp4 - face) * 10);
-            var packed_kc = round(r_bp5);
-            door_ind = packed_kc mod 100;
-            HEAT = (packed_kc div 100) * 0.1;
-            armlA = r_bp6;
-            armrA = -r_bp6;
-            if (!variable_instance_exists(id, "fla")) { fla = sit * dir * 90; }
-            if (!variable_instance_exists(id, "fra")) { fra = sit * dir * 90; }
-            frx = x + lengthdir_x(-dir * 40, bodyA);
-            fry = y + lengthdir_y(-dir * 40, bodyA);
-            flx = x + lengthdir_x(-dir * -40, bodyA);
-            fly = y + lengthdir_y(-dir * -40, bodyA);
-            walk = false;
-            spd = 0;
-            if (r_hp1 <= 0 && prev_hp1 > 0)
-            {
-                var _kc_rem_x = x;
-                var _prev_rbk_kc = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
-                global.coop_handling_remote_bosskill = true;
-                TALK_AFTER = true;
-                Hp[1] = 0;
-                scrEnemyDie();
-                scrCoopFinalizeKingConeVictory(_kc_rem_x);
-                global.coop_handling_remote_bosskill = _prev_rbk_kc;
-            }
-        }
-        else if (b_obj == objSpierBlione)
-        {
-            if (r_hp1 <= 0)
-            {
-                scrCoopTriggerRemoteSpierBlioneMercy();
-            }
-            else if ((!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && (!variable_instance_exists(id, "INTRO") || INTRO < 2))
-            {
-                var sb_want_angry = (form_flags & 1) ? 1 : 0;
-                if (sb_want_angry && r_hp1 > 0 && !instance_exists(objBossHP) && !scrAmITalking())
-                {
-                    scrBossInitialize((r_hp2 > 0) ? r_hp2 : Hp[2]);
-                    Hp[1] = r_hp1;
-                    scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
-                    if (variable_instance_exists(id, "HPdisplay") && instance_exists(HPdisplay))
-                    {
-                        scrBossHPupdate();
-                    }
-                    if (scrCoopAmIRoomAuthority(rm_id))
-                    {
-                        scrCoopSendEnemySnapshotFullTcpNow();
-                    }
-                }
-                angry = sb_want_angry;
-                free = (form_flags & 2) ? 1 : 0;
-                RUN = (form_flags & 4) ? true : false;
-                got_stick = (form_flags & 8) ? true : false;
-                coop_sb_ani_ovr = ((form_flags & 16) != 0);
-                img = round(r_sub_img);
-                dir = (r_dir < 0) ? -1 : 1;
-                wspeed = rvx;
-                vsp = rvy;
-                move = r_bp1;
-                head = round(r_bp2);
-                weapon = round(r_bp3);
-                FULL_ANGLE = r_bp4;
-                DJUMP_ANGLE = r_bp5;
-                if (coop_sb_ani_ovr)
-                {
-                    ang_arm1 = r_bp6;
-                    ang_arm2 = (r_bp6 < -20) ? r_bp6 : (180 + (8 * vsp));
-                }
-            }
-        }
-        else if (b_obj == objBlafknoft)
+        if (b_obj == objBlafknoft)
         {
             var bk_intro = ((form_flags & 1) != 0);
             var bk_started = ((form_flags & 2) != 0);
@@ -1573,26 +1386,12 @@ function scrCoopPuppetStepBoss()
         return scrCoopBossKernelPuppetStep(_kb_pkind);
     }
     coop_was_puppet = true;
-    if (object_index == objKingCone)
-    {
-        if (!variable_instance_exists(id, "fla")) { fla = sit * dir * 90; }
-        if (!variable_instance_exists(id, "fra")) { fra = sit * dir * 90; }
-        if (!variable_instance_exists(id, "flx")) { flx = x + lengthdir_x(-dir * -40, bodyA); }
-        if (!variable_instance_exists(id, "fly")) { fly = y + lengthdir_y(-dir * -40, bodyA); }
-        if (!variable_instance_exists(id, "frx")) { frx = x + lengthdir_x(-dir * 40, bodyA); }
-        if (!variable_instance_exists(id, "fry")) { fry = y + lengthdir_y(-dir * 40, bodyA); }
-    }
     if (!variable_instance_exists(id, "coop_boss_has_net") || !coop_boss_has_net)
     {
         hspeed = 0;
         vspeed = 0;
         speed = 0;
-        if (object_index == objBlendbjick)
-        {
-            HSP = 0;
-            VSP = 0;
-        }
-        else if (object_index == objBlafknoft)
+        if (object_index == objBlafknoft)
         {
             d_hspeed = 0;
             d_vspeed = 0;
@@ -1642,51 +1441,7 @@ function scrCoopPuppetStepBoss()
         y = pred_y;
     }
 
-    if (object_index == objBlendbjick)
-    {
-        HSP = 0;
-        VSP = 0;
-        if (DYING && point_distance(x, y, 350, 200) < 14)
-        {
-            scrCoopTriggerBlendbjickDeath(350, 200);
-            return 1;
-        }
-    }
-    else if (object_index == objSpierBlione)
-    {
-        if (!variable_instance_exists(id, "coop_sb_ani_ovr") || !coop_sb_ani_ovr)
-        {
-            scrBlioneAnimations();
-        }
-    }
-    else if (object_index == objKingCone)
-    {
-        var _kspd = clamp(abs(coop_boss_net_vx) * 0.4, 0, 1);
-        if (_kspd > 0.08)
-        {
-            ani += (global.DELTA * 4 * _kspd);
-            fra = lengthdir_x(30 * _kspd, ani + 90);
-            fla = lengthdir_x(30 * _kspd, ani + 270);
-        }
-        else
-        {
-            ani += (global.DELTA * 2);
-            fra = lengthdir_x(3, ani + 270);
-            fla = lengthdir_x(3, ani + 90);
-        }
-        var _ksit = clamp((y - ystart) / 40, 0, 1);
-        sit = _ksit;
-        fra += (_ksit * dir * 90);
-        fla += (_ksit * dir * 90);
-        frx = x + lengthdir_x(-dir * 40, bodyA);
-        fry = y + lengthdir_y(-dir * 40, bodyA);
-        flx = x + lengthdir_x(-dir * -40, bodyA);
-        fly = y + lengthdir_y(-dir * -40, bodyA);
-        var _kxplus = -10 + irandom(20);
-        scrMiniFlameStepWider(x + (dir * 4), y - 16, _kxplus, -(0.4 * _kxplus));
-        scrCoopTickKingConeSwallow();
-    }
-    else if (object_index == objBlafknoft)
+    if (object_index == objBlafknoft)
     {
         d_hspeed = 0;
         d_vspeed = 0;
@@ -3119,11 +2874,6 @@ function scrCoopOnLocalBossTriggered()
     {
         if (objCoopManager.pending_boss_rm == my_rm && (current_time - objCoopManager.pending_boss_ms) < 30000)
         {
-            if (object_index == objSpierBlione && objCoopManager.pending_boss_hp1 <= 0)
-            {
-                scrCoopTriggerRemoteSpierBlioneMercy();
-                return 1;
-            }
             if (objCoopManager.pending_boss_hp1 > 0 && variable_instance_exists(id, "Hp") && (objCoopManager.pending_boss_obj == object_index || objCoopManager.pending_boss_obj == 0))
             {
                 if (objCoopManager.pending_boss_hp2 > 0)
@@ -3131,10 +2881,6 @@ function scrCoopOnLocalBossTriggered()
                     Hp[2] = objCoopManager.pending_boss_hp2;
                 }
                 Hp[1] = clamp(objCoopManager.pending_boss_hp1, 1, Hp[2]);
-                if (object_index == objSpierBlione)
-                {
-                    HPdisp = clamp(10 - round(10 * (Hp[1] / max(1, Hp[2]))), 0, 10);
-                }
                 if (objCoopManager.pending_boss_has_pos && bkind > 0 && object_index != objBlafknoft && object_index != objMurk)
                 {
                     x = objCoopManager.pending_boss_x;
@@ -3197,10 +2943,6 @@ function scrCoopOnLocalBossTriggered()
     if (bkind > 0 && scrCoopAmIBossAuthority(my_rm))
     {
         scrCoopSendBossSnapshotNow(true, 1);
-    }
-    if (object_index == objSpierBlione && scrCoopAmIRoomAuthority(my_rm))
-    {
-        scrCoopSendEnemySnapshotFullTcpNow();
     }
     return 1;
 }
@@ -3305,61 +3047,6 @@ function scrCoopHandleBossTriggerPacket(arg0, arg1)
                 var _bkp1_hp2 = (rhp2 > 0) ? rhp2 : _bkp1_inst.Hp[2];
                 scrCoopEnsureBossHPForInstance(_bkp1_inst, clamp(rhp1, 1, max(1, _bkp1_hp2)), _bkp1_hp2, "pkt35_bankkrent_def_p1");
             }
-        }
-        return 1;
-    }
-
-    if (b_obj == objKingCone && instance_exists(objKingCone))
-    {
-        if (is_message())
-        {
-            scrCancelAllDialoguesAndChoices();
-        }
-        scrCoopCleanupKingConeIntroAndDoor();
-        scrMusicEvent(710);
-        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
-        {
-            objBobo.PARALYZED = 0;
-        }
-        var _kc_inst = instance_find(objKingCone, 0);
-        scrCoopEnsureBossHPForInstance(_kc_inst, rhp1, rhp2, "pkt35_kingcone");
-        with (_kc_inst)
-        {
-            if (ATK < 0 && CheckAlarm(5) <= 0)
-            {
-                alarmSet(5, 30);
-            }
-        }
-        if (scrCoopAmIBossAuthority(rm_id))
-        {
-            scrCoopSendBossSnapshotNow(true, 1);
-        }
-        return 1;
-    }
-
-    if (b_obj == objSpierBlione && room == rm_18_9 && instance_exists(objSpierBlione))
-    {
-        var _sb_inst = instance_find(objSpierBlione, 0);
-        with (_sb_inst)
-        {
-            if (object_index == objSpierBlione)
-            {
-                angry = 1;
-            }
-        }
-        if (instance_exists(objBlione1))
-        {
-            with (objBlione1) { angry = true; }
-        }
-        scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
-        scrCoopEnsureBossHPForInstance(_sb_inst, rhp1, rhp2, "pkt35_spierblione");
-        if (scrCoopAmIBossAuthority(rm_id))
-        {
-            scrCoopSendBossSnapshotNow(true, 1);
-        }
-        if (scrCoopAmIRoomAuthority(rm_id))
-        {
-            scrCoopSendEnemySnapshotFullTcpNow();
         }
         return 1;
     }
@@ -3501,10 +3188,6 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
     {
         return 0;
     }
-    if (b_obj == objSpierBlione && variable_instance_exists(id, "coop_destroy_after_talk") && coop_destroy_after_talk)
-    {
-        return 0;
-    }
 
     var my_rm = scrCoopGetActualRoom();
     if (my_rm < 0)
@@ -3523,84 +3206,6 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
         buffer_write(tx_buf, buffer_u16, clamp(round(b_obj), 0, 65000));
         buffer_write(tx_buf, buffer_s16, clamp(round(bossid), -2, 500));
         scrCoopSendTxBufToRoomPeers(my_rm, false);
-    }
-    return 1;
-}
-function scrCoopTriggerBlendbjickDeath(arg0, arg1)
-{
-    var _bx = (arg0 > 0) ? clamp(arg0, 260, 440) : 350;
-    var _by = (arg1 > 0) ? clamp(arg1, 160, 260) : 200;
-    if (instance_exists(objBlendbjick))
-    {
-        if (point_distance(objBlendbjick.x, objBlendbjick.y, 350, 200) < 60)
-        {
-            _bx = objBlendbjick.x;
-            _by = objBlendbjick.y;
-        }
-        else
-        {
-            _bx = 350;
-            _by = 200;
-        }
-    }
-    if (instance_exists(objMiniBlendbjick))
-    {
-        with (objMiniBlendbjick)
-        {
-            instance_destroy();
-        }
-    }
-    if (instance_exists(objBlendbjickBliksem))
-    {
-        with (objBlendbjickBliksem)
-        {
-            instance_destroy();
-        }
-    }
-    var _created_now = false;
-    if (!instance_exists(objBlendbjickDeath))
-    {
-        instance_create(_bx, _by, objBlendbjickDeath);
-        _created_now = true;
-    }
-    if (instance_exists(objBlendbjick))
-    {
-        with (objBlendbjick)
-        {
-            visible = false;
-            VISIBLE = false;
-            instance_destroy();
-        }
-    }
-    if (_created_now && instance_exists(objBlendbjickDeath))
-    {
-        with (objBlendbjickDeath)
-        {
-            if (!visible)
-            {
-                alarmSet(1, 1);
-            }
-        }
-    }
-    else if (!instance_exists(objBlendbjickDeath) && room == rm_19_12)
-    {
-        if (instance_exists(objWarpMask))
-        {
-            with (objWarpMask)
-            {
-                visible = true;
-                M = 9.1;
-            }
-        }
-        global.Time = 0;
-        scrLightDayNightChanges();
-    }
-    if (instance_exists(objBossHP))
-    {
-        with (objBossHP)
-        {
-            vspeed = -10;
-        }
     }
     return 1;
 }
@@ -3636,7 +3241,7 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
     {
         return 0;
     }
-    if (b_obj != objSpierBlione && !scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
+    if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
         return 0;
     }
@@ -3648,31 +3253,13 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
         global.boss[bossid] = 1;
     }
 
-    if (b_obj == objBlendbjick)
-    {
-        scrCoopTriggerBlendbjickDeath(350, 200);
-    }
-    else if (b_obj == objBKrock || b_obj == objBlafknoft)
+    if (b_obj == objBKrock || b_obj == objBlafknoft)
     {
         if (instance_exists(objBlafknoft))
         {
             scrCoopTriggerBlafknoftImplodeLoot();
         }
         scrCoopFinalizeBlafknoftVictory(false);
-    }
-    else if (b_obj == objKingCone)
-    {
-        var _kc_rx2 = instance_exists(objKingCone) ? objKingCone.x : 368;
-        if (instance_exists(objKingCone))
-        {
-            with (objKingCone)
-            {
-                TALK_AFTER = true;
-                Hp[1] = 0;
-                scrEnemyDie();
-            }
-        }
-        scrCoopFinalizeKingConeVictory(_kc_rx2);
     }
     else if (b_obj == objMurkMask || b_obj == objMurk)
     {
@@ -3697,70 +3284,6 @@ function scrCoopHandleBossDefeatedPacket(arg0, arg1)
             with (objHeathCloud)
             {
                 quick_die = true;
-            }
-        }
-    }
-    else if (b_obj == objSpierBlione)
-    {
-        if (instance_exists(objBlione1))
-        {
-            with (objBlione1)
-            {
-                angry = false;
-                MOVE = 0;
-                move = 0;
-            }
-        }
-        if (instance_exists(objLeafplatform))
-        {
-            with (objLeafplatform)
-            {
-                if (!visible)
-                {
-                    alarmSet(0, 1);
-                    alarmSet(1, 35);
-                }
-            }
-        }
-        if (instance_exists(objSpierBlione))
-        {
-            if (!is_message())
-            {
-                if (instance_exists(objSpierBlioneHuis1))
-                {
-                    with (objSpierBlioneHuis1)
-                    {
-                        fleeback = 0;
-                        M = 0;
-                        UD = 0;
-                        alarm[0] = -1;
-                        alarm[1] = -1;
-                    }
-                }
-                with (objSpierBlione)
-                {
-                    instance_destroy();
-                }
-                if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
-                {
-                    objBobo.PARALYZED = false;
-                }
-            }
-            else
-            {
-                with (objSpierBlione)
-                {
-                    coop_spier_postfight = true;
-                    coop_destroy_after_talk = true;
-                    angry = false;
-                    MOVE = 0;
-                    move = 0;
-                    wspeed = 0;
-                }
-                if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
-                {
-                    objBobo.PARALYZED = false;
-                }
             }
         }
     }

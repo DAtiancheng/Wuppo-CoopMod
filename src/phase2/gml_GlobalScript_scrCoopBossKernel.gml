@@ -70,11 +70,14 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,rm_38_402,11, 0,    true,  false, false);
     scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   -1,       -1,       12, 0,    true,  false, false);
 
-    // Phase 1A + 1B 已启用 9 场简单与波次 Boss: {1, 3, 5, 6, 8, 14, 15, 16, 17}，其余 8 场复杂 Boss 保持 false
+    // Phase 1A + 1B + 2A 已启用 12 场 Boss: {1, 2, 3, 4, 5, 6, 7, 8, 14, 15, 16, 17}，其余 5 场复杂 Boss {9, 10, 11, 12, 13} 保持 false
     global.coop_bdrv_v2[1] = true;
+    global.coop_bdrv_v2[2] = true;
     global.coop_bdrv_v2[3] = true;
+    global.coop_bdrv_v2[4] = true;
     global.coop_bdrv_v2[5] = true;
     global.coop_bdrv_v2[6] = true;
+    global.coop_bdrv_v2[7] = true;
     global.coop_bdrv_v2[8] = true;
     global.coop_bdrv_v2[14] = true;
     global.coop_bdrv_v2[15] = true;
@@ -1834,17 +1837,23 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
     var inst = arg2;
     var extra = arg3;
 
-    // Phase 1A + 1B: 9 场简单与波次 Boss {1, 3, 5, 6, 8, 14, 15, 16, 17} 路由至 scrCoopBossDrvSimple
+    // Phase 1A + 1B + 2A: {1, 3, 5, 6, 8, 14, 15, 16, 17} -> scrCoopBossDrvSimple; {2, 4, 7} -> scrCoopBossDrvMedium
     switch (bkind)
     {
         case 1:
             return scrCoopBossDrv_Fishyboss(op, inst, extra);
+        case 2:
+            return scrCoopBossDrv_Blendbjick(op, inst, extra);
         case 3:
             return scrCoopBossDrv_Dustboss(op, inst, extra);
+        case 4:
+            return scrCoopBossDrv_KingCone(op, inst, extra);
         case 5:
             return scrCoopBossDrv_TLWF(op, inst, extra);
         case 6:
             return scrCoopBossDrv_Chefnaquer(op, inst, extra);
+        case 7:
+            return scrCoopBossDrv_SpierBlione(op, inst, extra);
         case 8:
             return scrCoopBossDrv_Harft(op, inst, extra);
         case 14:
