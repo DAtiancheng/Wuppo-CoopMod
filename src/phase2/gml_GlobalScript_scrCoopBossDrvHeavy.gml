@@ -359,7 +359,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             {
                 return noone;
             }
-            if (bk.INTRODUCTION || bk.STARTED || bk.DEAD || bk.M != 7.2 || bk.CheckAlarm(1) > 0 || instance_exists(objBossHP) || instance_exists(objBKrockdoor) || (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase >= 2))
+            if (bk.INTRODUCTION || bk.STARTED || bk.DEAD || bk.M != 7.2 || bk.alarm[1] > 0 || instance_exists(objBossHP) || instance_exists(objBKrockdoor) || (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase >= 2))
             {
                 return bk;
             }

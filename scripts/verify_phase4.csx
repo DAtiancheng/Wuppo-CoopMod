@@ -295,6 +295,10 @@ string gmlBossKernel = DecompileSingle("gml_GlobalScript_scrCoopBossKernel");
 string gmlBossDrvSimple = DecompileSingle("gml_GlobalScript_scrCoopBossDrvSimple");
 string gmlBossDrvMedium = DecompileSingle("gml_GlobalScript_scrCoopBossDrvMedium");
 string gmlBossDrvHeavy = DecompileSingle("gml_GlobalScript_scrCoopBossDrvHeavy");
+if (gmlBossDrvSimple.Contains(".CheckAlarm(") || gmlBossDrvSimple.Contains(".alarmSet(") ||
+    gmlBossDrvMedium.Contains(".CheckAlarm(") || gmlBossDrvMedium.Contains(".alarmSet(") ||
+    gmlBossDrvHeavy.Contains(".CheckAlarm(") || gmlBossDrvHeavy.Contains(".alarmSet("))
+    throw new Exception("Regression: Boss V2 driver scripts (Simple/Medium/Heavy) must NOT contain instance dot-calls '.CheckAlarm(' or '.alarmSet('!");
 if (!gmlBossDrvSimple.Contains("pkt35_fnak_gang") || !gmlBossDrvSimple.Contains("alarm[1] = -1") || !gmlBossDrvSimple.Contains("scrCoopForceClearNonSlabParFnaks") || !gmlBossDrvSimple.Contains("pkt22_fnak_gang"))
     throw new Exception("Regression: scrCoopBossDrvSimple missing pkt=35/pkt=22 gang wake, scrCoopForceClearNonSlabParFnaks, or Pelvin alarm[1] cleanup!");
 
