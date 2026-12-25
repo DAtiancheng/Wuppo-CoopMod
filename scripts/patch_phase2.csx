@@ -1942,7 +1942,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "scrEatItem();\n                FIGHT_heal_cooldown = 200;\n                scrCoopSendBossHpSyncNow(id);"
     );
 
-    // --- Final Boss Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8) ---
+    // --- Final Boss Bankkrent Phase 1 (rm_39_402, bkind=13) & Phase 2 (rm_1002_8, bkind=12) ---
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBankkrent2Warp",
         "var x_to = arg0;\n    var y_to = arg1;\n    if (Warp <= 0)",
@@ -1953,7 +1953,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
         "if (irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = objBobo.id;",
-        "if (!scrCoopShouldSuppressBankkrentP1Ai() && irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = objBobo.id;"
+        "if (!scrCoopShouldSuppressBankkrentP1Ai() && irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = scrCoopAnyLivingTargetInst();"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
@@ -1961,19 +1961,113 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "VAR2 += 1;\n                    scrBankkrentMove(MOV);\n                    scrCoopSendBossSnapshotNow(0, 0);"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne2_objBankkrentBossController_Step_3",
+        "var AtkId = id;\n                        if (other.BOSS_FASE == 1 || other.BOBOFIELD == other.BANKFIELD)",
+        "if (!scrCoopFilterBankkrentEyeAtk(id)) { continue; }\n                        var AtkId = id;\n                        if (other.BOSS_FASE == 1 || other.BOBOFIELD == other.BANKFIELD)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne2_objBankkrentBossController_Step_3",
+        "scrEnemyGetHit(id, AtkId);",
+        "scrEnemyGetHit(id, AtkId);\n                                if (scrCoopIsBossPuppet() && Hp[1] < 1) { Hp[1] = 1; }"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentBossController_Step_0",
         "if (Warp == 1)\n{\n    with (objBankkrent)",
         "if (Warp == 1 && scrCoopShouldSuppressBankkrentP1Ai())\n{\n    Warp = 0;\n}\nif (Warp == 1)\n{\n    with (objBankkrent)"
     );
+    group.QueuePrepend(
+        "gml_Object_objBankkrentBossController_Step_0",
+        "if (room == rm_39_402 && !instance_exists(objBankkrentDefinitivePhase1Controller)) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); } else { scrCoopOnBossAuthorityStep(); } }\n"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
         "var thitable = global.DELTA != 0 && Hp[1] > 0;\nwith (objBankkrent)",
-        "scrCoopSyncRemoteBankkrentBody();\nvar thitable = global.DELTA != 0 && Hp[1] > 0;\nwith (objBankkrent)"
+        "if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); } else { scrCoopOnBossAuthorityStep(); }\nscrCoopSyncRemoteBankkrentBody();\nvar thitable = global.DELTA != 0 && Hp[1] > 0;\nwith (objBankkrent)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+        "var AtkId = id;\n                with (other)",
+        "if (!scrCoopFilterBankkrentEyeAtk(id)) { continue; }\n                var AtkId = id;\n                with (other)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+        "if (!irandom(3))\n                    {\n                        if (other.x > x)\n                        {\n                            with (objBankkrent)\n                            {\n                                EyeHitRight = 2;",
+        "if (scrCoopIsBossPuppet() && Hp[1] < 1) { Hp[1] = 1; }\n                    if (!irandom(3))\n                    {\n                        if (other.x > x)\n                        {\n                            with (objBankkrent)\n                            {\n                                EyeHitRight = 2;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+        "repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }",
+        "scrCoopMarkBankkrentHealTierCrossed(id, last_hp1, Hp[1], Hp[2]);\n            repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (!ACTIVE)\n{\n    exit;\n}\nstep += global.DELTA;",
+        "if (!ACTIVE)\n{\n    exit;\n}\nif (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); } else { scrCoopOnBossAuthorityStep(); }\nvar _bk2_tx = scrCoopBossTgtX();\nvar _bk2_ty = scrCoopBossTgtY();\nstep += global.DELTA;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
         "if (final_cutscene_buildup > 0)\n        {\n            final_cutscene_buildup -= global.DELTA;\n        }",
         "if (final_cutscene_buildup > 0)\n        {\n            final_cutscene_buildup -= global.DELTA;\n            if (scrCoopIsBankkrent2Puppet() && final_cutscene_buildup < 2)\n            {\n                final_cutscene_buildup = 2;\n            }\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var tpd = point_direction(x, y, objBobo.x, objBobo.y);\n                                        launched = 1;",
+        "var tpd = point_direction(x, y, _bk2_tx, _bk2_ty);\n                                        launched = 1;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (x >= (objBobo.x - xoff) && x <= (objBobo.x + xoff) && (abs(bkhsp) < 0.5 || prog > 180) && (bbstomp_at > 0 || prog > 120))",
+        "if (x >= (_bk2_tx - xoff) && x <= (_bk2_tx + xoff) && (abs(bkhsp) < 0.5 || prog > 180) && (bbstomp_at > 0 || prog > 120))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (objBobo.x > (x + xoff))\n                            {\n                                hsp += (acc * global.DELTA);\n                            }\n                            else if (objBobo.x < (x - xoff))\n                            {\n                                hsp -= (acc * global.DELTA);\n                            }",
+        "if (_bk2_tx > (x + xoff))\n                            {\n                                hsp += (acc * global.DELTA);\n                            }\n                            else if (_bk2_tx < (x - xoff))\n                            {\n                                hsp -= (acc * global.DELTA);\n                            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (objBobo.x > (x + 5))\n                            {\n                                hsp += (tspd * global.DELTA);\n                            }\n                            else if (objBobo.x < (x - 5))\n                            {\n                                hsp -= (tspd * global.DELTA);\n                            }",
+        "if (_bk2_tx > (x + 5))\n                            {\n                                hsp += (tspd * global.DELTA);\n                            }\n                            else if (_bk2_tx < (x - 5))\n                            {\n                                hsp -= (tspd * global.DELTA);\n                            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var tbobdir = 0;\n                        if (objBobo.x > (x + 32))\n                        {\n                            tbobdir = 1;\n                        }\n                        else if (objBobo.x < (x - 32))\n                        {\n                            tbobdir = -1;\n                        }\n                        var tmore_spd = (hsp < 0 && x < 880 && tbobdir == 1) || (hsp > 0 && x > 1500 && tbobdir == -1);\n                        var tspd = 0.011 + (0.031 * tmore_spd);\n                        hsp += (global.DELTA * tspd * tbobdir);\n                        if (objBobo.y < (y - 64))\n                        {\n                            vsp = -1;\n                        }\n                        else if (objBobo.y > (y + 120))\n                        {\n                            vsp = 1;\n                        }",
+        "var tbobdir = 0;\n                        if (_bk2_tx > (x + 32))\n                        {\n                            tbobdir = 1;\n                        }\n                        else if (_bk2_tx < (x - 32))\n                        {\n                            tbobdir = -1;\n                        }\n                        var tmore_spd = (hsp < 0 && x < 880 && tbobdir == 1) || (hsp > 0 && x > 1500 && tbobdir == -1);\n                        var tspd = 0.011 + (0.031 * tmore_spd);\n                        hsp += (global.DELTA * tspd * tbobdir);\n                        if (_bk2_ty < (y - 64))\n                        {\n                            vsp = -1;\n                        }\n                        else if (_bk2_ty > (y + 120))\n                        {\n                            vsp = 1;\n                        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "scrSoundSpec(387);\n                            t.direction = point_direction(x, y, objBobo.x, objBobo.y);\n                            t.speed = 4 + random(2);",
+        "scrSoundSpec(387);\n                            t.direction = point_direction(x, y, _bk2_tx, _bk2_ty);\n                            t.speed = 4 + random(2);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (bomb_side == 0)\n                        {\n                            if (objBobo.x > 1234)\n                            {\n                                bomb_side = -1;\n                            }\n                            else\n                            {\n                                bomb_side = 1;\n                            }\n                        }",
+        "if (bomb_side == 0)\n                        {\n                            if (_bk2_tx > 1234)\n                            {\n                                bomb_side = -1;\n                            }\n                            else\n                            {\n                                bomb_side = 1;\n                            }\n                        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "scrShakeScreen(20);\n                        var tpd = point_direction(x, y, objBobo.x, objBobo.y);\n                        with (objBankkrent)",
+        "scrShakeScreen(20);\n                        var tpd = point_direction(x, y, _bk2_tx, _bk2_ty);\n                        with (objBankkrent)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "scrParticle(random_range(x - 64, x + 64), random_range(y - 64, y + 64), 48, 20);\n                            tpd = point_direction(x, y, objBobo.x, objBobo.y);\n                            repeat (3)",
+        "scrParticle(random_range(x - 64, x + 64), random_range(y - 64, y + 64), 48, 20);\n                            tpd = point_direction(x, y, _bk2_tx, _bk2_ty);\n                            repeat (3)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var tdist = 92;\n                        var txat = 730 + choose(0, 0.5 * tdist);",
+        "var tdist = 92;\n                        var _rf_wave = round(prog / max(1, tdelay));\n                        var txat = 730 + ((variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? ((_rf_wave mod 2) * 0.5 * tdist) : choose(0, 0.5 * tdist));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "with (instance_create_layer(txat, 600 + choose(0, -tdist), layer, objBKrockfall))",
+        "var _rf_yoff = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? (-(((tat + _rf_wave) mod 2) * tdist)) : choose(0, -tdist);\n                            with (instance_create_layer(txat, 600 + _rf_yoff, layer, objBKrockfall))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (prog >= tposition_switch)\n                    {\n                        if (triple_at > 4)",
+        "if (prog >= tposition_switch && !scrCoopIsBankkrent2Puppet())\n                    {\n                        if (triple_at > 4)"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
@@ -1992,8 +2086,23 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var AtkId = id;\n                with (other)",
+        "if (!scrCoopFilterBankkrentEyeAtk(id)) { continue; }\n                var AtkId = id;\n                with (other)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (!irandom(3))\n                    {\n                        if (other.x > x)\n                        {\n                            with (objBankkrent)\n                            {\n                                EyeHitRight = 2;",
+        "if (scrCoopIsBossPuppet() && Hp[1] < 1) { Hp[1] = 1; }\n                    if (!irandom(3))\n                    {\n                        if (other.x > x)\n                        {\n                            with (objBankkrent)\n                            {\n                                EyeHitRight = 2;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
         "Hp[1] = 1;\n                    with (objMinikrentBash)\n                    {\n                        instance_destroy();\n                    }\n                    with (parEnemyProjectile)\n                    {\n                        instance_destroy();\n                    }",
         "Hp[1] = 1;\n                    with (objMinikrentBash)\n                    {\n                        instance_destroy();\n                    }\n                    with (parEnemyProjectile)\n                    {\n                        instance_destroy();\n                    }\n                    scrCoopSendBossSnapshotNow(1, 0);\n                    scrCoopSendBossHpSyncNow(id);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }",
+        "scrCoopMarkBankkrentHealTierCrossed(id, last_hp1, Hp[1], Hp[2]);\n            repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }"
     );
 }
 

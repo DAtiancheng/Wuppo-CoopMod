@@ -25,6 +25,7 @@ function scrCoopBossRegisterMeta(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7,
     global.coop_bdrv_is_wave[k] = arg9;
     global.coop_bdrv_protect_intro[k] = arg10;
     global.coop_bdrv_hit_triggers_die[k] = arg11;
+    global.coop_bdrv_allow_hp_revive[k] = false;
     global.coop_bdrv_interp_rate[k] = 0.45;
     global.coop_bdrv_pred_lead[k] = 0.35;
     global.coop_bdrv_snap_dist[k] = 96;
@@ -46,6 +47,7 @@ function scrCoopBossKernelInit()
     global.coop_bdrv_is_wave[0] = false;
     global.coop_bdrv_protect_intro[0] = false;
     global.coop_bdrv_hit_triggers_die[0] = false;
+    global.coop_bdrv_allow_hp_revive[0] = false;
     global.coop_bdrv_interp_rate[0] = 0.45;
     global.coop_bdrv_pred_lead[0] = 0.35;
     global.coop_bdrv_snap_dist[0] = 96;
@@ -70,7 +72,7 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,rm_38_402,11, 0,    true,  false, false);
     scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   -1,       -1,       12, 0,    true,  false, false);
 
-    // Phase 1A + 1B + 2A + 2B 已启用 15 场 Boss: {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17}，其余 2 场终局 Boss {12, 13} 保持 false
+    // Phase 1A + 1B + 2A + 2B + 2C 已全量启用 17/17 场 Boss V2 微内核驱动
     global.coop_bdrv_v2[1] = true;
     global.coop_bdrv_v2[2] = true;
     global.coop_bdrv_v2[3] = true;
@@ -82,6 +84,8 @@ function scrCoopBossKernelInit()
     global.coop_bdrv_v2[9] = true;
     global.coop_bdrv_v2[10] = true;
     global.coop_bdrv_v2[11] = true;
+    global.coop_bdrv_v2[12] = true;
+    global.coop_bdrv_v2[13] = true;
     global.coop_bdrv_v2[14] = true;
     global.coop_bdrv_v2[15] = true;
     global.coop_bdrv_v2[16] = true;
@@ -89,6 +93,9 @@ function scrCoopBossKernelInit()
 
     global.coop_bdrv_snap_dist[9] = 160;
     global.coop_bdrv_snap_dist[11] = 240;
+    global.coop_bdrv_interp_rate[12] = 0;
+    global.coop_bdrv_interp_rate[13] = 0;
+    global.coop_bdrv_allow_hp_revive[12] = true;
 
     // 房间五段状态与粘性控怪权字段
     global.coop_kboss_room = -1;
@@ -244,6 +251,9 @@ function scrCoopBossResolveKindByObject(arg0, arg1)
 
             case objBankkrentDefinitiveController:
             case objBankkrentFase2RoomController:
+            case objDSendgameController:
+            case objBankkrentSpiritBomb:
+            case objMinikrentBash:
                 return 12;
 
             case objBankkrentDefinitivePhase1Controller:
@@ -253,6 +263,8 @@ function scrCoopBossResolveKindByObject(arg0, arg1)
                 return (rm_id == rm_1002_8 || rm_id == rm_1002_8_undefinitive) ? 12 : 13;
 
             case objBankkrent:
+            case objBankkrentHyperCrack:
+            case objBankkrentTetrisBlock:
                 return (rm_id == rm_39_402) ? 13 : 12;
 
             case objBramFight:
@@ -1222,6 +1234,10 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
     {
         scrCoopBossKernelSetPhase(rm_id, bkind, 3);
     }
+    else if (global.coop_bdrv_allow_hp_revive[bkind] && r_hp1 > 0 && global.coop_kboss_phase == 3)
+    {
+        scrCoopBossKernelSetPhase(rm_id, bkind, 2);
+    }
 
     var can_spawn = ((form_flags & 128) != 0) ? 1 : 0;
     var b_inst = scrCoopBossKernelFindKindInstance(bkind);
@@ -1592,7 +1608,10 @@ function scrCoopBossKernelHandleDefeatedPacket(arg0, arg1, arg2)
     {
         scrCoopBossKernelSetPhase(rm_id, bkind, 4);
         scrCoopBossKernelCleanupClearedHUD(rm_id);
-        scrMusicEvent(-1);
+        if (drv_phase != 5)
+        {
+            scrMusicEvent(-1);
+        }
         scrMinimapUpdate();
     }
     global.coop_handling_remote_bosskill = prev_rbk;
@@ -1707,6 +1726,10 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
     {
         scrCoopBossKernelSetPhase(rm_id, bkind, (auth_hp1 > 0) ? 2 : 3);
     }
+    else if (global.coop_bdrv_allow_hp_revive[bkind] && auth_hp1 > 0 && global.coop_kboss_phase == 3)
+    {
+        scrCoopBossKernelSetPhase(rm_id, bkind, 2);
+    }
 
     var main_inst = scrCoopBossKernelFindKindInstance(bkind);
     var hp_inst = scrCoopBossKernelFindHpCarrier(bkind, main_inst);
@@ -1730,7 +1753,7 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
             {
                 hp_inst.Hp[2] = auth_hp2;
             }
-            if (!(prev_hp1 <= 0 && auth_hp1 > prev_hp1))
+            if (global.coop_bdrv_allow_hp_revive[bkind] || !(prev_hp1 <= 0 && auth_hp1 > prev_hp1))
             {
                 hp_inst.Hp[1] = (auth_hp1 <= -900) ? -1000 : max(0, auth_hp1);
             }
@@ -1951,7 +1974,7 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
     var inst = arg2;
     var extra = arg3;
 
-    // Phase 1A + 1B + 2A + 2B: {1,3,5,6,8,14,15,16,17}->Simple; {2,4,7}->Medium; {9,10,11}->Heavy
+    // Phase 1A + 1B + 2A + 2B + 2C: {1,3,5,6,8,14,15,16,17}->Simple; {2,4,7}->Medium; {9,10,11,12,13}->Heavy
     switch (bkind)
     {
         case 1:
@@ -1976,6 +1999,10 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
             return scrCoopBossDrv_Murk(op, inst, extra);
         case 11:
             return scrCoopBossDrv_Knevis(op, inst, extra);
+        case 12:
+            return scrCoopBossDrv_BankkrentP2(op, inst, extra);
+        case 13:
+            return scrCoopBossDrv_BankkrentP1(op, inst, extra);
         case 14:
             return scrCoopBossDrv_BramFight(op, inst, extra);
         case 15:

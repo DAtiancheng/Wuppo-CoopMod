@@ -1420,24 +1420,7 @@ function scrCoopExecuteLocalInstantKill()
         }
     }
 
-    // 15. Bankkrent Phase 1 (rm_39_402) & Phase 2 (rm_1002_8)
-    if (instance_exists(objBankkrentDefinitivePhase1Controller))
-    {
-        scrCoopFinalizeBankkrentPhase1();
-        return "BankkrentPhase1(班克伦特P1)";
-    }
-    if (instance_exists(objBankkrentDefinitiveController))
-    {
-        scrCoopFinalizeBankkrentPhase2();
-        return "BankkrentPhase2(班克伦特P2)";
-    }
-    if (instance_exists(objBankkrentBossController))
-    {
-        scrCoopFinalizeBankkrentPhase1();
-        return "objBankkrentBossController";
-    }
-
-    // 17. 普通房间清怪兜底：秒杀当前房间内所有可战斗普通敌怪
+    // 普通房间清怪兜底：秒杀当前房间内所有可战斗普通敌怪
     var killed_mobs = 0;
     if (instance_exists(parEnemy))
     {

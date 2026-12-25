@@ -878,14 +878,6 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
         best_inst.coop_rx_hit_win_cnt += 1;
     }
 
-    if (best_inst.object_index == objBankkrentBossController && (!variable_instance_exists(best_inst, "Hp") || best_inst.STAGE < 1) && post_hp2 > 0)
-    {
-        scrCoopWakeUpBankkrentPhase1(max(1, post_hp1 + dmg_val), post_hp2);
-    }
-    else if (best_inst.object_index == objBankkrentDefinitiveController && !best_inst.ACTIVE && !best_inst.final_cutscene && post_hp2 > 0)
-    {
-        scrCoopWakeUpBankkrentPhase2(max(1, post_hp1 + dmg_val), post_hp2);
-    }
     if (!variable_instance_exists(best_inst, "Hp"))
     {
         return 0;
@@ -945,135 +937,11 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
             }
         }
     }
-    if (instance_exists(best_inst))
+    if (boss_flag && instance_exists(best_inst) && instance_exists(objBossHP) && best_inst.object_index != objMiniBlendbjick)
     {
         with (best_inst)
         {
-            if (object_index == objBankkrentDefinitivePhase1Controller || object_index == objBankkrentDefinitiveController)
-            {
-                if (instance_exists(objBankkrent))
-                {
-                    if (!irandom(3))
-                    {
-                        if (hx > (objBankkrent.x - 25))
-                        {
-                            with (objBankkrent)
-                            {
-                                EyeHitRight = 2;
-                                scrParticle(LEFT_EYE_X + (SCALE * 14), LEFT_EYE_Y + (SCALE * 4), 61, 5);
-                                scrWaterUps(1, 14529691);
-                            }
-                        }
-                        else
-                        {
-                            with (objBankkrent)
-                            {
-                                EyeHitLeft = 2;
-                                scrParticle(RIGHT_EYE_X - (SCALE * 17), RIGHT_EYE_Y + (SCALE * 8), 61, 5);
-                                scrWaterUps(1, 14529691);
-                            }
-                        }
-                    }
-                    with (objBankkrent)
-                    {
-                        var _tranwi = random(0.25);
-                        if (FlashRed < _tranwi)
-                        {
-                            FlashRed = _tranwi;
-                        }
-                    }
-                }
-                if (instance_exists(objBossHP))
-                {
-                    scrBossHPupdate();
-                }
-                if (object_index == objBankkrentDefinitivePhase1Controller)
-                {
-                    if (Hp[1] <= 0)
-                    {
-                        if (scrCoopAmIBossAuthority(rm_id))
-                        {
-                            global.coop_applying_remote_dmg = false;
-                            scrCoopFinalizeBankkrentPhase1();
-                            return 1;
-                        }
-                        else
-                        {
-                            Hp[1] = 0;
-                            if (instance_exists(objBossHP)) { scrBossHPupdate(); }
-                        }
-                    }
-                    else if ((_pre_hit_hp1 > (0.8 * Hp[2]) && Hp[1] <= (0.8 * Hp[2])) || (_pre_hit_hp1 > (0.6 * Hp[2]) && Hp[1] <= (0.6 * Hp[2])) || (_pre_hit_hp1 > (0.4 * Hp[2]) && Hp[1] <= (0.4 * Hp[2])) || (_pre_hit_hp1 > (0.2 * Hp[2]) && Hp[1] <= (0.2 * Hp[2])))
-                    {
-                        repeat (HEAL_bonus_bar)
-                        {
-                            instance_create(x, y, objHp1);
-                        }
-                        scrSoundSpec(378);
-                        scrWaterUps(20, 8388736);
-                        scrShakeScreen(15);
-                        if (instance_exists(objBankkrent))
-                        {
-                            with (objBankkrent)
-                            {
-                                FlashWhite = 2;
-                                FlashRed = 2;
-                                AniBlink = 3;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    if (Hp[1] <= 0)
-                    {
-                        if (scrCoopAmIBossAuthority(rm_id))
-                        {
-                            if (state != 10 && state != 11 && state != 12)
-                            {
-                                prog = 0;
-                                progstate = 13;
-                                state = 12;
-                                Hp[1] = 1;
-                                with (objMinikrentBash) { instance_destroy(); }
-                                with (parEnemyProjectile) { instance_destroy(); }
-                                if (instance_exists(objBossHP)) { scrBossHPupdate(); }
-                                scrCoopSendBossSnapshotNow(true, 0);
-                                scrCoopSendBossHpSyncNow(id);
-                            }
-                        }
-                        else
-                        {
-                            Hp[1] = 1;
-                            if (instance_exists(objBossHP)) { scrBossHPupdate(); }
-                        }
-                    }
-                    else if ((_pre_hit_hp1 > (0.8 * Hp[2]) && Hp[1] <= (0.8 * Hp[2])) || (_pre_hit_hp1 > (0.6 * Hp[2]) && Hp[1] <= (0.6 * Hp[2])) || (_pre_hit_hp1 > (0.4 * Hp[2]) && Hp[1] <= (0.4 * Hp[2])) || (_pre_hit_hp1 > (0.2 * Hp[2]) && Hp[1] <= (0.2 * Hp[2])))
-                    {
-                        repeat (HEAL_bonus_bar)
-                        {
-                            instance_create(x, y, objHp1);
-                        }
-                        scrSoundSpec(378);
-                        scrWaterUps(20, 8388736);
-                        scrShakeScreen(15);
-                        knockback_animation = 50;
-                        if (instance_exists(objBankkrent))
-                        {
-                            with (objBankkrent)
-                            {
-                                FlashWhite = 2;
-                                FlashRed = 2;
-                                AniBlink = 3;
-                            }
-                        }
-                    }
-                }
-            }
-            else if (boss_flag && instance_exists(objBossHP) && object_index != objMiniBlendbjick)
-            {
-                scrBossHPupdate();
-            }
+            scrBossHPupdate();
         }
     }
     global.coop_applying_remote_dmg = false;
@@ -1543,115 +1411,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
     {
         return scrCoopBossKernelHandleHpSync(_kb_hkind, sender_pid, rm_id, b_obj, auth_hp1, auth_hp2);
     }
-
-    if (sender_pid == global.coop_local_pid)
-    {
-        return 0;
-    }
-    if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
-    {
-        return 0;
-    }
-    if (b_obj <= 0 || !object_exists(b_obj))
-    {
-        return 0;
-    }
-    if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
-    {
-        scrCoopLogThrottled("hp_prereq_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: PREREQ_NOT_MET b_obj=" + scrCoopDescribeObject(b_obj));
-        return 0;
-    }
-    if (instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4 && auth_hp1 > 0)
-    {
-        if (!objCoopManager.slot_in_boss[sender_pid])
-        {
-            scrCoopNoteSlotEnteredBoss(sender_pid, rm_id);
-        }
-        objCoopManager.slot_in_boss[sender_pid] = true;
-    }
-    if (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene() && b_obj != objFishyboss)
-    {
-        scrCoopCachePendingBossState(rm_id, b_obj, auth_hp1, auth_hp2, 0, 0, false);
-        scrCoopLogThrottled("hp_cut_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: IN_DIALOGUE_OR_CUTSCENE b_obj=" + scrCoopDescribeObject(b_obj));
-        return 0;
-    }
-    if (scrCoopGetBossAuthorityPid(rm_id) != sender_pid)
-    {
-        scrCoopLogThrottled("hp_auth_" + string(rm_id), "[BOSS_SYNC_DROP] pkt=22(BossHpSync) blocked: AUTHORITY_MISMATCH sender=" + string(sender_pid) + " auth=" + string(scrCoopGetBossAuthorityPid(rm_id)));
-        return 0;
-    }
-
-    if (b_obj == objBankkrentBossController && instance_exists(objBankkrentBossController) && auth_hp1 > 0)
-    {
-        var _bkc_chk = instance_find(objBankkrentBossController, 0);
-        if (!variable_instance_exists(_bkc_chk, "Hp") || _bkc_chk.STAGE < 1)
-        {
-            scrCoopWakeUpBankkrentPhase1(auth_hp1, auth_hp2);
-        }
-    }
-    else if (b_obj == objBankkrentDefinitiveController && instance_exists(objBankkrentDefinitiveController) && auth_hp1 > 0)
-    {
-        var _bk2_chk = instance_find(objBankkrentDefinitiveController, 0);
-        if (!_bk2_chk.ACTIVE && !_bk2_chk.INIT && !_bk2_chk.final_cutscene)
-        {
-            scrCoopWakeUpBankkrentPhase2(auth_hp1, auth_hp2);
-        }
-    }
-
-    with (b_obj)
-    {
-        if (object_index == b_obj && variable_instance_exists(id, "Hp"))
-        {
-            if ((variable_instance_exists(id, "coop_boss_loot_done") && coop_boss_loot_done) || Hp[1] <= -900)
-            {
-                Hp[1] = -1000;
-                break;
-            }
-            if (object_index == objBankkrentDefinitiveController && INIT && !ACTIVE)
-            {
-                if (auth_hp2 > 0) { Hp[2] = auth_hp2; }
-                Hp[1] = max(1, auth_hp1);
-                break;
-            }
-            if (Hp[1] <= 0 && auth_hp1 > Hp[1] && object_index != objBankkrentDefinitiveController)
-            {
-                break;
-            }
-            var prev_hp2 = Hp[2];
-            if (auth_hp2 > 0)
-            {
-                Hp[2] = auth_hp2;
-            }
-            var prev_hp1 = Hp[1];
-            if (!instance_exists(objBossHP) && auth_hp1 > 0 && object_index != objMiniBlendbjick)
-            {
-                scrCoopEnsureBossHPForInstance(id, auth_hp1, auth_hp2, "pkt22_late_join");
-            }
-            var hp_changed = (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
-            if (hp_changed)
-            {
-                Hp[1] = auth_hp1;
-                if (instance_exists(objBossHP) && object_index != objMiniBlendbjick)
-                {
-                    scrBossHPupdate();
-                }
-                if (Hp[1] <= 0 && prev_hp1 > 0)
-                {
-                    var _prev_rbk_p22 = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
-                    global.coop_handling_remote_bosskill = true;
-                    if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController)
-                    {
-                        global.coop_applying_remote_dmg = true;
-                        scrEnemyDie();
-                        global.coop_applying_remote_dmg = false;
-                    }
-                    global.coop_handling_remote_bosskill = _prev_rbk_p22;
-                }
-            }
-            break;
-        }
-    }
-    return 1;
+    return 0;
 }
 
 function scrCoopSendPlayerHurt(arg0, arg1)

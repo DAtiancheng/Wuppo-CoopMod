@@ -36,34 +36,6 @@ function scrCoopSilentClearBossForWipe()
         with (objBClookerV2) { instance_destroy(); }
     }
     global.game_speed = 1;
-    if (instance_exists(objBankkrentDefinitiveController))
-    {
-        with (objBankkrentDefinitiveController)
-        {
-            INIT = false;
-            ACTIVE = false;
-        }
-    }
-    if (instance_exists(objBankkrentDefinitivePhase1Controller))
-    {
-        with (objBankkrentDefinitivePhase1Controller) { instance_destroy(); }
-    }
-    if (instance_exists(objMinikrentBash))
-    {
-        with (objMinikrentBash) { instance_destroy(); }
-    }
-    if (instance_exists(objBankkrentSpiritBomb))
-    {
-        with (objBankkrentSpiritBomb) { instance_destroy(); }
-    }
-    if (instance_exists(objBankkrentFredrick))
-    {
-        with (objBankkrentFredrick) { instance_destroy(); }
-    }
-    if (instance_exists(objBankkrentBullet))
-    {
-        with (objBankkrentBullet) { instance_destroy(); }
-    }
     global.coop_silent_boss_cleanup = false;
 }
 function scrCoopHasSurvivingTeammate()
