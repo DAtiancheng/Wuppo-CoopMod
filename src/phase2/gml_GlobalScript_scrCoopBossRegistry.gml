@@ -98,13 +98,8 @@ function scrCoopGetBossWarpEntry(arg0)
 
 function scrCoopIsRemoteDestroyableBossObj(arg0)
 {
-    switch (arg0)
-    {
-        case objKnevis:
-            return true;
-        default:
-            return false;
-    }
+    var _unused_obj = arg0;
+    return false;
 }
 
 function scrCoopBossGetSyncKind(arg0)
@@ -119,18 +114,6 @@ function scrCoopBossGetSyncKind(arg0)
     {
         switch (object_index)
         {
-            case objBlafknoft:
-                bkind = 9;
-                break;
-
-            case objMurk:
-                bkind = 10;
-                break;
-
-            case objKnevis:
-                bkind = 11;
-                break;
-
             case objBankkrentDefinitiveController:
                 if (variable_instance_exists(id, "ACTIVE") && ACTIVE && (!variable_instance_exists(id, "final_cutscene") || !final_cutscene))
                 {
@@ -179,6 +162,10 @@ function scrCoopIsLocalInDialogueOrCutscene()
         return true;
     }
     if (instance_exists(objDSrotateFallingBoboIntro))
+    {
+        return true;
+    }
+    if (room == rm_9_13 && !instance_exists(objBossHP) && instance_exists(objDSboboMoveToX))
     {
         return true;
     }
@@ -269,9 +256,6 @@ function scrCoopIsBossPuppet()
 
 function scrCoopFindActiveSyncBoss()
 {
-    if (instance_exists(objBlafknoft)) { return instance_find(objBlafknoft, 0); }
-    if (instance_exists(objMurk)) { return instance_find(objMurk, 0); }
-    if (instance_exists(objKnevis)) { return instance_find(objKnevis, 0); }
     if (instance_exists(objBankkrentDefinitiveController))
     {
         var bkd2 = instance_find(objBankkrentDefinitiveController, 0);
@@ -572,26 +556,6 @@ function scrCoopIsRoomBossDeadOrGone()
         }
         return (scrCoopFindAnyLiveBoss() == noone);
     }
-    if (instance_exists(objBlafknoft))
-    {
-        var bk_chk = instance_find(objBlafknoft, 0);
-        if (instance_exists(bk_chk))
-        {
-            if (bk_chk.DEAD)
-            {
-                if (!variable_instance_exists(bk_chk, "coop_dead_ticks"))
-                {
-                    bk_chk.coop_dead_ticks = 0;
-                }
-                bk_chk.coop_dead_ticks += 1;
-                if ((bk_chk.readyforEND && !instance_exists(objBKrock)) || bk_chk.coop_dead_ticks >= 3600)
-                {
-                    return true;
-                }
-                return false;
-            }
-        }
-    }
     var lb = scrCoopFindAnyLiveBoss();
     if (lb != noone && instance_exists(lb))
     {
@@ -607,31 +571,6 @@ function scrCoopCleanupDefeatedBossRemnants()
     if (scrCoopBossIsKindV2(_kb_ckind))
     {
         return scrCoopBossKernelCleanupClearedHUD(_kb_crm);
-    }
-    if (instance_exists(objBlafknoft))
-    {
-        var _bk_was_dead = false;
-        with (objBlafknoft)
-        {
-            if (DEAD)
-            {
-                _bk_was_dead = true;
-            }
-        }
-        if (_bk_was_dead)
-        {
-            var _need_bkill = (!global.boss[4] && scrCoopAmIBossAuthority(scrCoopGetActualRoom()));
-            if (!_need_bkill)
-            {
-                global.coop_handling_remote_bosskill = true;
-            }
-            scrCoopFinalizeBlafknoftVictory(_need_bkill);
-            global.coop_handling_remote_bosskill = false;
-        }
-    }
-    if (instance_exists(objBossCameraV2) && !instance_exists(objBlafknoft) && room == rm_9_13)
-    {
-        scrBossCameraEnd();
     }
     if (instance_exists(objBossHP))
     {
@@ -740,28 +679,4 @@ function scrCoopEnsureBossHPForInstance(arg0, arg1, arg2, arg3)
         }
     }
     return 1;
-}
-
-function scrCoopEnsureBlafknoftBossHP(arg0, arg1)
-{
-    var cur_hp1 = arg0;
-    var max_hp2 = arg1;
-    if (room == rm_9_13 && (global.CurrentWorld == 98 || global.CurrentWorld == 99))
-    {
-        global.CurrentWorld = 3;
-    }
-    if (!instance_exists(objBKrock))
-    {
-        return 0;
-    }
-    var _ens_ok = 0;
-    with (objBKrock)
-    {
-        _ens_ok = scrCoopEnsureBossHPForInstance(id, cur_hp1, max_hp2, "blafknoft_sync");
-    }
-    if (!instance_exists(objBossCameraV2) && instance_exists(objCamera) && instance_exists(objBlafknoft) && !objBlafknoft.DEAD)
-    {
-        scrBossCameraCreate();
-    }
-    return _ens_ok;
 }

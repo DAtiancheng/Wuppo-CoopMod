@@ -70,7 +70,7 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,rm_38_402,11, 0,    true,  false, false);
     scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   -1,       -1,       12, 0,    true,  false, false);
 
-    // Phase 1A + 1B + 2A 已启用 12 场 Boss: {1, 2, 3, 4, 5, 6, 7, 8, 14, 15, 16, 17}，其余 5 场复杂 Boss {9, 10, 11, 12, 13} 保持 false
+    // Phase 1A + 1B + 2A + 2B 已启用 15 场 Boss: {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17}，其余 2 场终局 Boss {12, 13} 保持 false
     global.coop_bdrv_v2[1] = true;
     global.coop_bdrv_v2[2] = true;
     global.coop_bdrv_v2[3] = true;
@@ -79,6 +79,9 @@ function scrCoopBossKernelInit()
     global.coop_bdrv_v2[6] = true;
     global.coop_bdrv_v2[7] = true;
     global.coop_bdrv_v2[8] = true;
+    global.coop_bdrv_v2[9] = true;
+    global.coop_bdrv_v2[10] = true;
+    global.coop_bdrv_v2[11] = true;
     global.coop_bdrv_v2[14] = true;
     global.coop_bdrv_v2[15] = true;
     global.coop_bdrv_v2[16] = true;
@@ -1264,6 +1267,11 @@ function scrCoopBossKernelOnLocalTriggered(arg0, arg1)
         return 0;
     }
 
+    var exp_main = global.coop_bdrv_main_obj[bkind];
+    if (exp_main >= 0 && inst != noone && instance_exists(inst) && inst.object_index != exp_main)
+    {
+        inst = noone;
+    }
     var main_inst = (inst != noone && instance_exists(inst)) ? inst : scrCoopBossKernelFindKindInstance(bkind);
     var hp_inst = scrCoopBossKernelFindHpCarrier(bkind, main_inst);
 
@@ -1915,7 +1923,7 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
     var inst = arg2;
     var extra = arg3;
 
-    // Phase 1A + 1B + 2A: {1, 3, 5, 6, 8, 14, 15, 16, 17} -> scrCoopBossDrvSimple; {2, 4, 7} -> scrCoopBossDrvMedium
+    // Phase 1A + 1B + 2A + 2B: {1,3,5,6,8,14,15,16,17}->Simple; {2,4,7}->Medium; {9,10,11}->Heavy
     switch (bkind)
     {
         case 1:
@@ -1934,6 +1942,12 @@ function scrCoopBossDrvDispatch(arg0, arg1, arg2, arg3)
             return scrCoopBossDrv_SpierBlione(op, inst, extra);
         case 8:
             return scrCoopBossDrv_Harft(op, inst, extra);
+        case 9:
+            return scrCoopBossDrv_Blafknoft(op, inst, extra);
+        case 10:
+            return scrCoopBossDrv_Murk(op, inst, extra);
+        case 11:
+            return scrCoopBossDrv_Knevis(op, inst, extra);
         case 14:
             return scrCoopBossDrv_BramFight(op, inst, extra);
         case 15:

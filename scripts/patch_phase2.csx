@@ -25,6 +25,7 @@ string[] coopGlobalScripts = new[]
     "gml_GlobalScript_scrCoopBossKernel",
     "gml_GlobalScript_scrCoopBossDrvSimple",
     "gml_GlobalScript_scrCoopBossDrvMedium",
+    "gml_GlobalScript_scrCoopBossDrvHeavy",
     "gml_GlobalScript_scrCoopBossSync",
     "gml_GlobalScript_scrCoopBossDeathRevive",
     "gml_GlobalScript_scrCoopBossAdapters"
@@ -1707,7 +1708,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBKhpDown",
         "alarmSet(1, 88);",
-        "alarmSet(1, 88);\n                    scrCoopSendBossSnapshotNow(true, 0);"
+        "alarmSet(1, 88);\n                    scrCoopOnBlafknoftRockCracked();"
     );
     group.QueuePrepend(
         "gml_Object_objBKrock_Collision_parBoboAtk",
@@ -1779,6 +1780,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "escape -= 1;\n                        if (escape <= 0)\n                        {\n                            break;\n                        }\n                    }",
         "escape -= 1;\n                        if (escape <= 0)\n                        {\n                            break;\n                        }\n                    }\n                    cb.d_hspeed = lengthdir_x(cb.d_speed, cb.d_direction);\n                    cb.d_vspeed = lengthdir_y(cb.d_speed, cb.d_direction);\n                    scrCoopSendBossProj(objKnevisWaste, cb.x, cb.y, cb.d_speed, cb.d_direction, cb.SCALE);"
     );
+    group.QueuePrepend("gml_Object_objKnevisCreator_Collision_objBobo", "if (scrCoopShouldBlockKnevisCreator()) { exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objKnevisSuckin_Step_0",
         "if (objKnevis.STAGE == 1)",
@@ -1787,7 +1789,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objKnevisSuckin_Collision_objBoboGumball",
         "var baldmg = other.dmg;",
-        "var baldmg = (other.dmg > 0) ? other.dmg : choose(1, 2, 3);"
+        "if (scrCoopOnKnevisSwallowGumball(other)) { exit; }\n        var baldmg = other.dmg;"
     );
 
     // --- Fnakker Friends / Church MiniBoss Wave Controller (rm_44_395 / rm_45_398) ---

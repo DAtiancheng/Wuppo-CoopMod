@@ -949,36 +949,7 @@ function scrCoopApplyRemoteEnemyDamage(arg0, arg1, arg2, arg3, arg4, arg5, arg6,
     {
         with (best_inst)
         {
-            if (object_index == objBKrock)
-            {
-                instance_create(hx, hy, objBKrockBreak);
-                var _bk_is_pup = false;
-                if (instance_exists(objBlafknoft))
-                {
-                    with (objBlafknoft)
-                    {
-                        _bk_is_pup = scrCoopIsBossPuppet();
-                    }
-                }
-                if (_bk_is_pup)
-                {
-                    if (Hp[1] < 0 && (!instance_exists(objBlafknoft) || !objBlafknoft.readyforEND))
-                    {
-                        Hp[1] = 0;
-                    }
-                    image_index = clamp(round((1 - (Hp[1] / max(1, Hp[2]))) * 4), 0, 4);
-                    AngShake2 = 2;
-                }
-                else
-                {
-                    scrBKhpDown();
-                }
-                if (instance_exists(objBossHP))
-                {
-                    scrBossHPupdate();
-                }
-            }
-            else if (object_index == objBankkrentDefinitivePhase1Controller || object_index == objBankkrentDefinitiveController)
+            if (object_index == objBankkrentDefinitivePhase1Controller || object_index == objBankkrentDefinitiveController)
             {
                 if (instance_exists(objBankkrent))
                 {
@@ -1610,11 +1581,7 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
         return 0;
     }
 
-    if (b_obj == objMurkMask && !instance_exists(objMurkMask) && instance_exists(objMurk) && auth_hp1 > 0)
-    {
-        scrCoopWakeUpMurkBoss(auth_hp1, auth_hp2);
-    }
-    else if (b_obj == objBankkrentBossController && instance_exists(objBankkrentBossController) && auth_hp1 > 0)
+    if (b_obj == objBankkrentBossController && instance_exists(objBankkrentBossController) && auth_hp1 > 0)
     {
         var _bkc_chk = instance_find(objBankkrentBossController, 0);
         if (!variable_instance_exists(_bkc_chk, "Hp") || _bkc_chk.STAGE < 1)
@@ -1660,11 +1627,6 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
             {
                 scrCoopEnsureBossHPForInstance(id, auth_hp1, auth_hp2, "pkt22_late_join");
             }
-            if (object_index == objSpierBlione && auth_hp1 <= 0)
-            {
-                scrCoopTriggerRemoteSpierBlioneMercy();
-                break;
-            }
             var hp_changed = (abs(Hp[1] - auth_hp1) >= 2 || (auth_hp1 <= 0 && prev_hp1 > 0));
             if (hp_changed)
             {
@@ -1677,33 +1639,11 @@ function scrCoopApplyBossHpSync(arg0, arg1, arg2, arg3, arg4)
                 {
                     var _prev_rbk_p22 = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
                     global.coop_handling_remote_bosskill = true;
-                    if (object_index == objBKrock)
+                    if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController)
                     {
-                        var _bkhp_pup = false;
-                        if (instance_exists(objBlafknoft))
-                        {
-                            with (objBlafknoft) { _bkhp_pup = scrCoopIsBossPuppet(); }
-                        }
-                        if (!_bkhp_pup)
-                        {
-                            scrBKhpDown();
-                        }
-                    }
-                    else if (object_index != objBankkrentDefinitiveController && object_index != objBankkrentDefinitivePhase1Controller && object_index != objBankkrentBossController)
-                    {
-                        var _p22_kcx = x;
-                        var _p22_is_kc = (object_index == objKingCone);
-                        if (_p22_is_kc)
-                        {
-                            TALK_AFTER = true;
-                        }
                         global.coop_applying_remote_dmg = true;
                         scrEnemyDie();
                         global.coop_applying_remote_dmg = false;
-                        if (_p22_is_kc)
-                        {
-                            scrCoopFinalizeKingConeVictory(_p22_kcx);
-                        }
                     }
                     global.coop_handling_remote_bosskill = _prev_rbk_p22;
                 }

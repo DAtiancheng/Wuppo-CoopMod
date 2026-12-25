@@ -35,55 +35,7 @@ function scrCoopSilentClearBossForWipe()
     {
         with (objBClookerV2) { instance_destroy(); }
     }
-    if (instance_exists(objDSblafknoftImplode))
-    {
-        with (objDSblafknoftImplode) { instance_destroy(); }
-    }
-    if (instance_exists(objBlafknoftSharkATK))
-    {
-        with (objBlafknoftSharkATK) { instance_destroy(); }
-    }
-    if (instance_exists(objBKbigRock))
-    {
-        with (objBKbigRock) { instance_destroy(); }
-    }
-    if (instance_exists(objBlafknoftWave))
-    {
-        with (objBlafknoftWave) { instance_destroy(); }
-    }
-    if (instance_exists(objBKrockfall))
-    {
-        with (objBKrockfall) { instance_destroy(); }
-    }
-    if (instance_exists(objBKrock))
-    {
-        with (objBKrock) { instance_destroy(); }
-    }
-    if (instance_exists(objBlafknoft))
-    {
-        with (objBlafknoft) { instance_destroy(); }
-    }
-    if (instance_exists(objBKpath))
-    {
-        with (objBKpath) { instance_destroy(); }
-    }
-    if (instance_exists(objLightMaskBlafknoft))
-    {
-        with (objLightMaskBlafknoft) { instance_destroy(); }
-    }
     global.game_speed = 1;
-    if (instance_exists(objMurkMask))
-    {
-        with (objMurkMask) { instance_destroy(); }
-    }
-    if (instance_exists(objMurk))
-    {
-        with (objMurk) { LIVE = false; M = -1; alarmSet(5, -1); }
-    }
-    if (instance_exists(objKnevis))
-    {
-        with (objKnevis) { instance_destroy(); }
-    }
     if (instance_exists(objBankkrentDefinitiveController))
     {
         with (objBankkrentDefinitiveController)
