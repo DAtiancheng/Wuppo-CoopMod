@@ -2038,7 +2038,15 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
     {
         scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
     }
-    if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id)
+    if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
+    {
+        return 0;
+    }
+    if (rm_id != rm_15_12 && rm_id != rm_22_12 && rm_id != rm_dream && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return 0;
+    }
+    if (rm_id == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace()))
     {
         return 0;
     }

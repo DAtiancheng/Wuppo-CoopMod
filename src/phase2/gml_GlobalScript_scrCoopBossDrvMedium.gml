@@ -1559,14 +1559,77 @@ function scrCoopTriggerRemoteSpierBlioneMercy()
     return 1;
 }
 
+function scrCoopOnSpierBlioneHuisSpawnGuard(arg0)
+{
+    var _g_inst = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || _g_inst == noone || !instance_exists(_g_inst))
+    {
+        return 0;
+    }
+    _g_inst.angry = true;
+    if (instance_exists(objCoopManager))
+    {
+        var _cur_neid = variable_instance_exists(objCoopManager, "room_next_eid") ? objCoopManager.room_next_eid : 100;
+        var _neid = max(100, _cur_neid + 1);
+        objCoopManager.room_next_eid = _neid;
+        scrCoopInitEnemySyncFields(_g_inst, _neid);
+    }
+    scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
+    return 1;
+}
+
+function scrCoopIsSpierBlionePostTalkBusy()
+{
+    if (is_message() || instance_exists(objDialogueChoice))
+    {
+        return true;
+    }
+    if (instance_exists(objDialogueAll) && ((variable_instance_exists(objDialogueAll, "followupconvo") && objDialogueAll.followupconvo && objDialogueAll.alarm[1] > 0) || objDialogueAll.alarm[2] > 0 || objDialogueAll.alarm[3] > 0))
+    {
+        return true;
+    }
+    var _sb_inst = noone;
+    if (object_index == objSpierBlione)
+    {
+        _sb_inst = id;
+    }
+    else if (instance_exists(objSpierBlione))
+    {
+        var _cand_sb = instance_find(objSpierBlione, 0);
+        if (instance_exists(_cand_sb) && _cand_sb.object_index == objSpierBlione)
+        {
+            _sb_inst = _cand_sb;
+        }
+    }
+    if (_sb_inst != noone && instance_exists(_sb_inst))
+    {
+        var _inst_busy = false;
+        with (_sb_inst)
+        {
+            if (scrAmITalking() || CheckAlarm(1) >= 0 || CheckAlarm(11) >= 0)
+            {
+                _inst_busy = true;
+            }
+            else if (room == rm_18_9 && (!variable_instance_exists(id, "fix_stuckendsceneboss_check") || !fix_stuckendsceneboss_check) && ((variable_instance_exists(id, "bobo_is_paying") && bobo_is_paying) || (instance_exists(objBobo) && objBobo.curItem == 200 && variable_global_exists("RVAR") && global.RVAR[3] == 1) || (variable_global_exists("RVAR") && global.RVAR[3] == 1 && instance_number(objThrowItem) > 0)))
+            {
+                _inst_busy = true;
+            }
+        }
+        if (_inst_busy)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 function scrCoopTickSpierBlionePostFight()
 {
     if (object_index != objSpierBlione || room != rm_18_9)
     {
         return false;
     }
-    var _in_followup = (instance_exists(objDialogueAll) && variable_instance_exists(objDialogueAll, "followupconvo") && objDialogueAll.followupconvo && objDialogueAll.alarm[1] > 0 && (objDialogueAll.whostalking == id || objDialogueAll.whostalking == objSpierBlione || objDialogueAll.nextwhostalking == id || objDialogueAll.nextwhostalking == objSpierBlione));
-    if ((!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && (!variable_instance_exists(id, "INTRO") || INTRO < 2) && !instance_exists(objBossHP) && !is_message() && !scrAmITalking() && !_in_followup && CheckAlarm(1) <= 0)
+    if ((!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && (!variable_instance_exists(id, "INTRO") || INTRO < 2) && !instance_exists(objBossHP) && !scrCoopIsLocalInDialogueOrCutscene() && !is_message() && !instance_exists(objDialogueChoice) && !scrAmITalking() && CheckAlarm(1) < 0)
     {
         if (instance_exists(objCoopManager) && objCoopManager.pending_boss_rm == room && (objCoopManager.pending_boss_obj == objSpierBlione || objCoopManager.pending_boss_obj == objSpierBlioneCreator) && (current_time - objCoopManager.pending_boss_ms) < 180000)
         {
@@ -1597,22 +1660,28 @@ function scrCoopTickSpierBlionePostFight()
         angry = false;
         scrCoopPacifySpierBlioneGuards();
     }
-    if (!variable_instance_exists(id, "coop_destroy_after_talk") || !coop_destroy_after_talk)
+    var _has_destroy_after = (variable_instance_exists(id, "coop_destroy_after_talk") && coop_destroy_after_talk);
+    var _has_flee_walk = (variable_instance_exists(id, "fix_stuckendsceneboss_check") && fix_stuckendsceneboss_check > 0);
+    if (!_has_destroy_after && !_has_flee_walk)
     {
         return false;
     }
     angry = false;
-    if (is_message() || _in_followup || CheckAlarm(1) > 0 || CheckAlarm(11) > 0)
+    if (scrCoopIsSpierBlionePostTalkBusy())
     {
         return false;
     }
-    if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
     {
         objBobo.PARALYZED = false;
     }
+    if (variable_instance_exists(id, "fix_stuckendcutsceneboss") && fix_stuckendcutsceneboss && _has_flee_walk)
+    {
+        fix_stuckendsceneboss_check += 1;
+    }
     if (instance_exists(objSpierBlioneHuis1))
     {
-        if (!variable_instance_exists(id, "fix_stuckendsceneboss_check") || !fix_stuckendsceneboss_check)
+        if (!_has_flee_walk)
         {
             move = 1.2;
             MOVE = (objSpierBlioneHuis1.x > x) ? 1 : -1;
@@ -1626,7 +1695,23 @@ function scrCoopTickSpierBlionePostFight()
             }
             return false;
         }
-        if (fix_stuckendsceneboss_check <= 180)
+        else
+        {
+            if (move != 1.2)
+            {
+                move = 1.2;
+            }
+            MOVE = (objSpierBlioneHuis1.x > x) ? 1 : -1;
+            with (objSpierBlioneHuis1)
+            {
+                if (fleeback == 0 && CheckAlarm(5) < 0)
+                {
+                    fleeback = 1;
+                }
+            }
+        }
+        var _near_huis = (point_distance(x, y, 410, 400) < 28);
+        if (fix_stuckendsceneboss_check <= 180 || (!_near_huis && fix_stuckendsceneboss_check <= 240))
         {
             return false;
         }
@@ -1635,7 +1720,14 @@ function scrCoopTickSpierBlionePostFight()
             fleeback = 0;
             M = 0;
             UD = 0;
+            alarm[0] = -1;
+            alarm[1] = -1;
+            alarm[5] = -1;
         }
+    }
+    if (!_has_destroy_after)
+    {
+        scrCoopOnLocalSpierBlioneFledHome();
     }
     global.RVAR[3] = 0;
     global.RVAR[4] = 1;
@@ -1676,7 +1768,7 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                 {
                     _sb_dormant = true;
                 }
-                else if (((!variable_instance_exists(id, "angry") || angry != 1) && !instance_exists(objBossHP)) || scrAmITalking())
+                else if (!instance_exists(objBossHP) && ((!variable_instance_exists(id, "angry") || angry != 1) || scrAmITalking()))
                 {
                     _sb_dormant = true;
                 }
@@ -1948,7 +2040,7 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
             return 1;
 
         case 9:
-            global.RVAR[3] = 0;
+            global.boss[2] = 1;
             global.RVAR[4] = 1;
             if (instance_exists(objSpierBlioneCreator))
             {
@@ -1967,11 +2059,23 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                 }
             }
             scrCoopCachePendingBossState(global.coop_kboss_io_rm, objSpierBlione, 0, 0, 0, 0, false);
+            var _sb_rx_busy = false;
             if (instance_exists(objSpierBlione))
             {
-                var _sb_in_dlg = is_message() || (instance_exists(objDialogueAll) && variable_instance_exists(objDialogueAll, "followupconvo") && objDialogueAll.followupconvo && objDialogueAll.alarm[1] > 0);
-                if (!_sb_in_dlg)
+                with (objSpierBlione)
                 {
+                    if (object_index == objSpierBlione)
+                    {
+                        if ((!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && (!variable_instance_exists(id, "INTRO") || INTRO < 2))
+                        {
+                            scrCoopTriggerRemoteSpierBlioneMercy();
+                        }
+                    }
+                }
+                _sb_rx_busy = scrCoopIsSpierBlionePostTalkBusy();
+                if (!_sb_rx_busy)
+                {
+                    global.RVAR[3] = 0;
                     if (instance_exists(objSpierBlioneHuis1))
                     {
                         with (objSpierBlioneHuis1)
@@ -2002,13 +2106,16 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                             coop_destroy_after_talk = true;
                             angry = false;
                             MOVE = 0;
-                            move = 0;
                             wspeed = 0;
                         }
                     }
                 }
             }
-            if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
+            else
+            {
+                global.RVAR[3] = 0;
+            }
+            if (!_sb_rx_busy && instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
             {
                 objBobo.PARALYZED = false;
             }

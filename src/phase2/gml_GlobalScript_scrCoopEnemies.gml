@@ -884,7 +884,7 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
     {
         return 0;
     }
-    if (rm_id == rm_18_9 && (!scrCoopIsRm18_9CombatActive() || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
+    if (rm_id == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace() || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
     {
         return 0;
     }
@@ -1435,7 +1435,7 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
     {
         return 0;
     }
-    if (rm_id == rm_18_9 && (!scrCoopIsRm18_9CombatActive() || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
+    if (rm_id == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace() || !scrCoopIsLocalBossPrereqMet(rm_18_9, objSpierBlione)))
     {
         return 0;
     }

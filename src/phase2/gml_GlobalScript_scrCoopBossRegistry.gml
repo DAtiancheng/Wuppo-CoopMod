@@ -170,7 +170,11 @@ function scrCoopIsLocalInDialogueOrCutscene()
     {
         return true;
     }
-    if (instance_exists(objDialogueAll) && variable_instance_exists(objDialogueAll, "followupconvo") && objDialogueAll.followupconvo && objDialogueAll.alarm[1] > 0 && objDialogueAll.whostalking >= 0 && instance_exists(objDialogueAll.whostalking))
+    if (instance_exists(objDialogueChoice))
+    {
+        return true;
+    }
+    if (instance_exists(objDialogueAll) && ((variable_instance_exists(objDialogueAll, "followupconvo") && objDialogueAll.followupconvo && objDialogueAll.alarm[1] > 0) || objDialogueAll.alarm[2] > 0))
     {
         return true;
     }
@@ -186,26 +190,37 @@ function scrCoopIsLocalInDialogueOrCutscene()
             return true;
         }
     }
-    if (room != rm_9_13 && instance_exists(objSpierBlione))
+    if (room != rm_9_13)
     {
-        var sb_chk = instance_find(objSpierBlione, 0);
-        if (instance_exists(sb_chk) && sb_chk.object_index == objSpierBlione)
+        if (room == rm_18_9 && !instance_exists(objBossHP) && instance_exists(objSpierBlioneHuis1) && (objSpierBlioneHuis1.alarm[0] > 0 || objSpierBlioneHuis1.alarm[1] > 0 || objSpierBlioneHuis1.alarm[2] > 0))
         {
-            var sb_busy = false;
-            with (sb_chk)
+            return true;
+        }
+        if (instance_exists(objSpierBlione))
+        {
+            var sb_chk = instance_find(objSpierBlione, 0);
+            if (instance_exists(sb_chk) && sb_chk.object_index == objSpierBlione)
             {
-                if (scrAmITalking())
+                var sb_busy = false;
+                with (sb_chk)
                 {
-                    sb_busy = true;
+                    if (scrAmITalking())
+                    {
+                        sb_busy = true;
+                    }
+                    else if (!instance_exists(objBossHP) && (!variable_instance_exists(id, "angry") || !angry) && ((!variable_instance_exists(id, "INTRO") || INTRO == 0) || CheckAlarm(1) >= 0))
+                    {
+                        sb_busy = true;
+                    }
+                    else if ((variable_instance_exists(id, "fix_stuckendsceneboss_check") && fix_stuckendsceneboss_check) || (variable_instance_exists(id, "fix_stuckendcutsceneboss") && fix_stuckendcutsceneboss) || (variable_instance_exists(id, "coop_spier_postfight") && coop_spier_postfight))
+                    {
+                        sb_busy = true;
+                    }
                 }
-                else if ((variable_instance_exists(id, "fix_stuckendsceneboss_check") && fix_stuckendsceneboss_check) || (variable_instance_exists(id, "fix_stuckendcutsceneboss") && fix_stuckendcutsceneboss) || (variable_instance_exists(id, "coop_spier_postfight") && coop_spier_postfight))
+                if (sb_busy)
                 {
-                    sb_busy = true;
+                    return true;
                 }
-            }
-            if (sb_busy)
-            {
-                return true;
             }
         }
     }

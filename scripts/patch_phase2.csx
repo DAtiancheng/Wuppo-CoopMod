@@ -934,7 +934,7 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
         group.QueuePrepend(bossStep, "if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
     }
     group.QueuePrepend("gml_Object_objHarft_Step_0", "if (!scrCoopIsBossPuppet()) { scrCoopScaleHarftHpTick(); }\nif (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; }\nscrCoopOnBossAuthorityStep();\n");
-    group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopTickSpierBlionePostFight()) { exit; } if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Step_0", "if (object_index == objSpierBlione) { if (scrCoopTickSpierBlionePostFight()) { exit; } if (scrCoopIsBossPuppet() || (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && room == rm_18_9 && instance_exists(objBossHP) && !scrCoopIsSpierBlionePostFightPeace() && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()))) { scrCoopPuppetStepBoss(); exit; } scrCoopOnBossAuthorityStep(); }\n");
     group.QueuePrepend("gml_Object_objTLWF_Step_0", "if (scrCoopIsBossPuppet() && ANGRY) { scrCoopPuppetStepBoss(); exit; }\nif (ANGRY) { scrCoopOnBossAuthorityStep(); }\n");
     group.QueueAppend("gml_Object_objHarft_Create_0", "\nscrCoopScaleHarftHpTick();\n");
     group.QueueTrimmedLinesFindReplace(
@@ -1293,6 +1293,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Step_0",
+        "if (objBobo.curItem != global.specialitem_id[1] && bobo_is_paying == 1 && instance_number(objThrowItem) == 0)",
+        "if (instance_exists(objBobo) && objBobo.curItem != global.specialitem_id[1] && bobo_is_paying == 1 && instance_number(objThrowItem) == 0)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
         "if (objBobo.curItem == 200)",
         "if (instance_exists(objBobo) && objBobo.curItem == 200)"
     );
@@ -1327,14 +1332,37 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "scrCoopOnLocalSpierBlioneFledHome();\n            with (objSpierBlione)\n            {\n                instance_destroy();\n            }"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlioneHuis1_Step_0",
+        "objBobo.PARALYZED = 0;",
+        "if (instance_exists(objBobo)) { objBobo.PARALYZED = 0; }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlioneHuis1_Step_0",
+        "if (fleeback == 0 && instance_number(objSpierBlione) && M == 0 && UD >= 0 && random(100) > 99)",
+        "if (fleeback == 0 && (!variable_global_exists(\"coop_mode\") || global.coop_mode == 0 || scrCoopAmIRoomAuthority(scrCoopGetActualRoom())) && instance_number(objSpierBlione) && M == 0 && UD >= 0 && random(100) > 99)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlioneHuis1_Step_0",
+        "i = instance_create(x + 32, y - 52, objBlione1);\n        i.depth = 8;\n        alarmSet(2, 22);",
+        "i = instance_create(x + 32, y - 52, objBlione1);\n        i.depth = 8;\n        scrCoopOnSpierBlioneHuisSpawnGuard(i);\n        alarmSet(2, 22);"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_2",
         "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
         "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendBossProj(objBlioneSlash, x, y, dir, 30 * dir, 0);"
     );
     group.QueuePrepend("gml_Object_objSpierBlione_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueuePrepend(
+        "gml_Object_objBlioneSlash_Collision_objBobo",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && ((room == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace())) || (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene()))) { exit; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objSpierBlioneThrowStick_Collision_parPlayer",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && ((room == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace())) || (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene()))) { exit; }\n"
+    );
+    group.QueuePrepend(
         "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
-        "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\nvar _dsb_mode = 0;\nwith (objSpierBlione)\n{\n    if ((variable_instance_exists(id, \"coop_spier_postfight\") && coop_spier_postfight) || (variable_instance_exists(id, \"INTRO\") && INTRO >= 2))\n    {\n        _dsb_mode = -1;\n    }\n    else if (scrCoopIsBossPuppet())\n    {\n        _dsb_mode = 1;\n    }\n}\nif (_dsb_mode < 0) { instance_destroy(); exit; }\nif (_dsb_mode > 0) { ani_override = false; exit; }\n"
+        "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\nvar _dsb_mode = 0;\nwith (objSpierBlione)\n{\n    if ((variable_instance_exists(id, \"coop_spier_postfight\") && coop_spier_postfight) || (variable_instance_exists(id, \"INTRO\") && INTRO >= 2))\n    {\n        _dsb_mode = -1;\n    }\n}\nif (_dsb_mode == 0 && variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && (!instance_exists(objBossHP) || !scrCoopAmIBossAuthority(scrCoopGetActualRoom())))\n{\n    _dsb_mode = -1;\n}\nif (_dsb_mode < 0) { ani_override = false; instance_destroy(); exit; }\n"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",

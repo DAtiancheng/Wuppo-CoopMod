@@ -54,10 +54,9 @@ function scrCoopGetBossAggroTarget()
     }
 
     var plist = scrCoopCollectRoomLivingPlayers(true, true, true);
-    var flist = scrCoopFilterActiveBossTargets(plist);
-    if (flist[0] > 0)
+    if (scrCoopIsLocalInActiveBossFight() || (room == rm_18_9 && scrCoopIsRm18_9CombatActive()))
     {
-        plist = flist;
+        plist = scrCoopFilterActiveBossTargets(plist);
     }
     var cnt = plist[0];
 

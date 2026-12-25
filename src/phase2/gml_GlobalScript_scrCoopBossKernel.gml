@@ -735,11 +735,15 @@ function scrCoopBossKernelAuthorityStep(arg0)
         return 0;
     }
     var bkind = arg0;
-    if (!instance_exists(objBossHP) && scrCoopBossKernelFindKindInstance(bkind) == noone)
+    if (scrCoopBossKernelFindKindInstance(bkind) == noone)
     {
         return 0;
     }
     var cur_rm = scrCoopGetActualRoom();
+    if (cur_rm < 0 || !scrCoopAmIBossAuthority(cur_rm))
+    {
+        return 0;
+    }
     if (global.coop_kboss_room != cur_rm || global.coop_kboss_kind != bkind || global.coop_kboss_phase < 2)
     {
         if (instance_exists(objBossHP) || global.coop_kboss_phase < 2)

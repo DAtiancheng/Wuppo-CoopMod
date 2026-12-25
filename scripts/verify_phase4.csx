@@ -135,6 +135,8 @@ string[] checkCodes = {
     "gml_Object_objSpierBlioneHuis1_Step_0",
     "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
     "gml_Object_objSpierBlioneThrowStick_Create_0",
+    "gml_Object_objBlioneSlash_Collision_objBobo",
+    "gml_Object_objSpierBlioneThrowStick_Collision_parPlayer",
     "gml_Object_objDustboss_Create_0",
     "gml_Object_objDUSTBALL_Collision_parBoboAtk",
     "gml_Object_objDustboss_Step_0",
@@ -637,6 +639,27 @@ if (!gmlBossKernel.Contains("3183") || !gmlSpierCreate_v.Contains("TARGET = -1")
     throw new Exception("Regression: objSpierBlione / objBlione1 missing TARGET=-1 init, alarm_mask=3183, JumpBR2/BL2 or Alarm_5 Puppet/TARGET safety guards!");
 if (!gmlBlioneAlarm2_v.Contains("scrCoopSendEnemyProj") || (!gmlCoopEnemies.Contains("obj_idx == objBlioneSlash") && !gmlCoopEnemies.Contains($"obj_idx == {blioneSlashObjId}")) || !gmlCoopEnemies.Contains("coop_last_net_bmv") || !gmlBossDrvMedium.Contains("coop_last_net_sbmv"))
     throw new Exception("Regression: objBlione1_Alarm_2 missing scrCoopSendEnemyProj(objBlioneSlash) or scrCoopEnemies missing objBlioneSlash handler / coop_last_net_bmv swing pose sync!");
+
+int idxBossProj = gmlCoopBossSync.IndexOf("function scrCoopHandleBossProjPacket");
+int idxBossProjEnd = idxBossProj >= 0 ? gmlCoopBossSync.IndexOf("function ", idxBossProj + 30) : -1;
+string fnBossProj = idxBossProj >= 0 ? (idxBossProjEnd > idxBossProj ? gmlCoopBossSync.Substring(idxBossProj, idxBossProjEnd - idxBossProj) : gmlCoopBossSync.Substring(idxBossProj)) : "";
+if (!fnBossProj.Contains("scrCoopIsLocalInDialogueOrCutscene") || !fnBossProj.Contains("scrCoopIsSpierBlionePostFightPeace"))
+    throw new Exception("Regression: scrCoopHandleBossProjPacket missing scrCoopIsLocalInDialogueOrCutscene or scrCoopIsSpierBlionePostFightPeace guard!");
+
+int idxAuthStep = gmlBossKernel.IndexOf("function scrCoopBossKernelAuthorityStep");
+int idxAuthStepEnd = idxAuthStep >= 0 ? gmlBossKernel.IndexOf("function ", idxAuthStep + 30) : -1;
+string fnAuthStep = idxAuthStep >= 0 ? (idxAuthStepEnd > idxAuthStep ? gmlBossKernel.Substring(idxAuthStep, idxAuthStepEnd - idxAuthStep) : gmlBossKernel.Substring(idxAuthStep)) : "";
+if (!fnAuthStep.Contains("scrCoopAmIBossAuthority"))
+    throw new Exception("Regression: scrCoopBossKernelAuthorityStep missing scrCoopAmIBossAuthority guard!");
+
+int dlgChoiceObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDialogueChoice"));
+if (!gmlBossDrvMedium.Contains("scrCoopIsSpierBlionePostTalkBusy") || (!gmlBossDrvMedium.Contains("objDialogueChoice") && !gmlBossDrvMedium.Contains($"({dlgChoiceObjId})")))
+    throw new Exception("Regression: scrCoopBossDrvMedium missing scrCoopIsSpierBlionePostTalkBusy or objDialogueChoice protection!");
+
+string gmlBlioneSlashCol_v = DecompileSingle("gml_Object_objBlioneSlash_Collision_objBobo");
+string gmlStickCol_v = DecompileSingle("gml_Object_objSpierBlioneThrowStick_Collision_parPlayer");
+if (!gmlSpierHuisStep_v.Contains("scrCoopAmIRoomAuthority") || !gmlSpierHuisStep_v.Contains("scrCoopOnSpierBlioneHuisSpawnGuard") || !gmlDefSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlBlioneSlashCol_v.Contains("scrCoopIsSpierBlionePostFightPeace") || !gmlStickCol_v.Contains("scrCoopIsSpierBlionePostFightPeace"))
+    throw new Exception("Regression: objSpierBlioneHuis1_Step_0 missing scrCoopAmIRoomAuthority guard, or Definitive/SpierBlione/Slash/ThrowStick missing authority & dialogue/peace guards!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
