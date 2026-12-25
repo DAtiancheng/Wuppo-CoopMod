@@ -1317,7 +1317,8 @@ function scrCoopIsSpierBlionePostFightPeace()
     {
         return false;
     }
-    if ((variable_global_exists("boss") && global.boss[2] == 1) || (variable_global_exists("RVAR") && global.RVAR[4] == 1))
+    var _in_bossrun_fight = (variable_global_exists("bossmode_active") && global.bossmode_active && instance_exists(objBossHP));
+    if (!_in_bossrun_fight && ((variable_global_exists("boss") && global.boss[2] == 1) || (variable_global_exists("RVAR") && global.RVAR[4] == 1)))
     {
         return true;
     }
@@ -1337,6 +1338,49 @@ function scrCoopIsSpierBlionePostFightPeace()
         if (_sb_peace)
         {
             return true;
+        }
+    }
+    return false;
+}
+
+function scrCoopShouldIgnoreRm18_9SlashHit(arg0)
+{
+    var _sl = arg0;
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
+    {
+        return false;
+    }
+    if ((!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace()) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        return true;
+    }
+    if (room == rm_18_9)
+    {
+        if (scrCoopIsSpierBlionePostFightPeace())
+        {
+            if (instance_exists(objSpierBlione))
+            {
+                var _has_real_sb = false;
+                with (objSpierBlione)
+                {
+                    if (object_index == objSpierBlione)
+                    {
+                        _has_real_sb = true;
+                    }
+                }
+                if (_has_real_sb)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (!instance_exists(objBossHP))
+        {
+            if (_sl != noone && instance_exists(_sl) && ((variable_instance_exists(_sl, "coop_is_remote") && _sl.coop_is_remote) || (variable_instance_exists(_sl, "coop_from_spier_boss") && _sl.coop_from_spier_boss)))
+            {
+                return true;
+            }
         }
     }
     return false;

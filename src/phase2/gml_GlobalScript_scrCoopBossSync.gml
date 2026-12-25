@@ -2200,6 +2200,8 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         var _bsl = instance_create(px, py, objBlioneSlash);
         if (instance_exists(_bsl))
         {
+            _bsl.coop_is_remote = true;
+            _bsl.coop_from_spier_boss = true;
             _bsl.image_xscale = (vx < 0) ? -1 : 1;
             _bsl.image_angle = vy;
             with (_bsl) { scrEnemyDMG(objSpierBlione); }

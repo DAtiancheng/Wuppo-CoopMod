@@ -740,7 +740,7 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlione1_Alarm_2",
         "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
-        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendEnemyProj(objBlioneSlash, x, y, dir, 30 * dir, 0, i.sprite_index, 0);"
+        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    if (scrCoopEnemyGetSyncKind(id) > 0) { scrCoopSendEnemyProj(objBlioneSlash, x, y, dir, 30 * dir, 0, i.sprite_index, 0); }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlione1_Alarm_5",
@@ -1454,12 +1454,12 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_2",
         "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
-        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendBossProj(objBlioneSlash, x, y, dir, 30 * dir, 0);"
+        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    i.coop_from_spier_boss = true;\n    scrCoopSendBossProj(objBlioneSlash, x, y, dir, 30 * dir, 0);"
     );
     group.QueuePrepend("gml_Object_objSpierBlione_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueuePrepend(
         "gml_Object_objBlioneSlash_Collision_objBobo",
-        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && ((room == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace())) || (!instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene()))) { exit; }\n"
+        "if (scrCoopShouldIgnoreRm18_9SlashHit(id)) { exit; }\n"
     );
     group.QueuePrepend(
         "gml_Object_objSpierBlioneThrowStick_Collision_parPlayer",

@@ -5,7 +5,7 @@ function scrCoopIsNamedGangFnakObj(arg0)
 
 function scrCoopIsRm18_9CombatActive()
 {
-    return (instance_exists(objBossHP) || (instance_exists(objSpierBlione) && objSpierBlione.angry));
+    return (instance_exists(objBossHP) && !scrCoopIsSpierBlionePostFightPeace());
 }
 
 function scrCoopPickFnakkerTarget()
@@ -150,8 +150,8 @@ function scrCoopEnemyGetSyncKind(arg0)
                 }
                 else if ((!variable_instance_exists(id, "CONVERSATION") || CONVERSATION == "") && !scrAmITalking())
                 {
-                    // 与花狮部族和解后 (RVAR[4] 或已击败巨岩怪 boss[4])，未发怒的村民花狮属于可对话和平 NPC，不作为敌对傀儡劫持坐标与状态
-                    var _blione_peaceful = ((global.RVAR[4] || global.boss[4]) && (!variable_instance_exists(id, "angry") || !angry));
+                    // 与花狮部族和解后 (RVAR[4] 或已击败巨岩怪 boss[4])，村落和平可对话花狮保持纯本地交互，防止单端鸟头对话激怒后跨端变傀儡或被空快照误删
+                    var _blione_peaceful = (global.RVAR[4] || global.boss[4]);
                     if (!_blione_peaceful)
                     {
                         kind = 2;
@@ -221,6 +221,10 @@ function scrCoopIsEnemyPuppet()
     }
     var my_rm = scrCoopGetActualRoom();
     if (my_rm < 0)
+    {
+        return false;
+    }
+    if (my_rm == rm_18_9 && (!instance_exists(objBossHP) || scrCoopIsSpierBlionePostFightPeace()))
     {
         return false;
     }

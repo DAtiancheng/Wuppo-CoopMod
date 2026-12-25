@@ -658,8 +658,10 @@ if (!gmlBossDrvMedium.Contains("scrCoopIsSpierBlionePostTalkBusy") || (!gmlBossD
 
 string gmlBlioneSlashCol_v = DecompileSingle("gml_Object_objBlioneSlash_Collision_objBobo");
 string gmlStickCol_v = DecompileSingle("gml_Object_objSpierBlioneThrowStick_Collision_parPlayer");
-if (!gmlSpierHuisStep_v.Contains("scrCoopAmIRoomAuthority") || !gmlSpierHuisStep_v.Contains("scrCoopOnSpierBlioneHuisSpawnGuard") || !gmlDefSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlBlioneSlashCol_v.Contains("scrCoopIsSpierBlionePostFightPeace") || !gmlStickCol_v.Contains("scrCoopIsSpierBlionePostFightPeace"))
+if (!gmlSpierHuisStep_v.Contains("scrCoopAmIRoomAuthority") || !gmlSpierHuisStep_v.Contains("scrCoopOnSpierBlioneHuisSpawnGuard") || !gmlDefSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlBlioneSlashCol_v.Contains("scrCoopShouldIgnoreRm18_9SlashHit") || !gmlStickCol_v.Contains("scrCoopIsSpierBlionePostFightPeace"))
     throw new Exception("Regression: objSpierBlioneHuis1_Step_0 missing scrCoopAmIRoomAuthority guard, or Definitive/SpierBlione/Slash/ThrowStick missing authority & dialogue/peace guards!");
+if (!gmlBossDrvMedium.Contains("scrCoopShouldIgnoreRm18_9SlashHit") || !gmlBossDrvMedium.Contains("coop_from_spier_boss") || !gmlSpierAlarm2_v.Contains("coop_from_spier_boss") || !fnBossProj.Contains("coop_from_spier_boss") || !gmlBlioneAlarm2_v.Contains("scrCoopEnemyGetSyncKind(id) > 0") || gmlCoopEnemies.Contains("(global.RVAR[4] || global.boss[4]) &&") || !gmlCoopEnemies.Contains("!scrCoopIsSpierBlionePostFightPeace()"))
+    throw new Exception("Regression: Post-reconciliation Birdukus objBlione1 local aggro / scrCoopShouldIgnoreRm18_9SlashHit / scrCoopEnemyGetSyncKind(id) > 0 slash guard missing!");
 
 string gmlSpierAlarm1_v = DecompileSingle("gml_Object_objSpierBlione_Alarm_1");
 string gmlSpierAlarm11_v = DecompileSingle("gml_Object_objSpierBlione_Alarm_11");
