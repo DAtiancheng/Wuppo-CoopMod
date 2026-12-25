@@ -1563,6 +1563,12 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "b.vspeed -= 2;\n                        b.hspeed *= 1.1;",
         "b.vspeed -= 2;\n                        b.hspeed *= 1.1;\n                        scrCoopSendBossProj(objMurkShot, b.x, b.y, b.hspeed, b.vspeed, b.gravity);"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMurk_Step_0",
+        "scrShakeScreen(0.5);\n        }\n    }\n    wiggle_a += (global.DELTA * 1);",
+        "scrShakeScreen(0.5);\n        }\n        scrCoopLockDeadMurkMotion();\n        exit;\n    }\n    wiggle_a += (global.DELTA * 1);"
+    );
+    group.QueuePrepend("gml_Object_objMurk_Step_0", "if (DEAD && !LIVE) { scrCoopLockDeadMurkMotion(); exit; }\n");
 
     // --- Blafknoft (rm_9_13 underground rock giant) ---
     group.QueueTrimmedLinesFindReplace(
@@ -1673,12 +1679,22 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBKhpDown",
+        "if (Hp[1] <= 0 && objBlafknoft.DEAD == false && objBobo.visible == true && instance_number(objBlafknoftSharkATK) == 0 && objBlafknoft.M < 7)",
+        "if (Hp[1] <= 0 && objBlafknoft.DEAD == false && objBobo.visible == true && instance_number(objBlafknoftSharkATK) == 0 && (objBlafknoft.M < 7 || objBlafknoft.M >= 9))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBKhpDown",
         "image_index = round((1 - (Hp[1] / Hp[2])) * 4);\n    if (image_index > 4)\n    {\n        image_index = 4;\n    }",
         "image_index = clamp(round((1 - (Hp[1] / max(1, Hp[2]))) * 4), 0, 4);"
     );
     group.QueueAppend(
         "gml_Object_objBKrock_Step_0",
-        "\nimage_index = clamp(round(image_index), 0, 4);\n"
+        "\nimage_index = clamp(round(image_index), 0, 4);\nscrCoopClampBlafknoftRockScale();\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDrawBKhead",
+        "if (!other.DEAD)",
+        "if ((!other.DEAD || instance_exists(objDSblafknoftImplode)) && XSCALE > 0.01 && image_yscale > 0.01)"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDrawBKhead",
@@ -1698,7 +1714,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBKhpDown",
         "scrBossRunTimerStop();",
-        "if (_coop_restore_bvis && instance_exists(objBobo)) { objBobo.visible = false; _coop_restore_bvis = false; }\n            scrBossRunTimerStop();\n            objBlafknoft.coop_bk_imploded = true;\n            scrCoopSendBossSnapshotNow(true, 0);"
+        "if (_coop_restore_bvis && instance_exists(objBobo)) { objBobo.visible = false; _coop_restore_bvis = false; }\n            scrBossRunTimerStop();\n            objBlafknoft.coop_bk_imploded = true;\n            scrCoopOnBlafknoftLethalTransition();\n            scrCoopSendBossSnapshotNow(true, 0);"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBKhpDown",
@@ -1738,7 +1754,12 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueAppend(
         "gml_Object_objSpierBlione2_blafknoft_Step_0",
-        "\nif (room == rm_9_13 && !instance_exists(objBlafknoft))\n{\n    global.RVAR[4] = 1;\n    MOVE = 0;\n    angry = 0;\n    if (move == 8)\n    {\n        Hp[1] = Hp[2];\n        move = 0;\n    }\n    if (INTRO == 100 && alarm[11] <= 0)\n    {\n        alarmSet(11, 30);\n    }\n}\n"
+        "\nscrCoopTickSpierBlionePostBlafknoft();\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione2_blafknoft_Alarm_11",
+        "INTRO = 101;",
+        "if (scrCoopDeferSpierBlionePostBlafknoftTalk()) { exit; }\n        INTRO = 101;"
     );
 
     // --- Safe Boss Camera Zoom Out & Breevis / Knevis (rm_18_404) ---
