@@ -1650,6 +1650,16 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "scrBossCameraCreate();",
         "scrBossCameraCreate();\n    scrCoopSendBossSnapshotNow(true, 1);"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_4",
+        "if ((x > 700 && dir == 1 && y < (objBobo.y - 16)) || (objBobo.x < x && dir == 1) || (objBobo.x > x && dir == -1) || (x < 700 && dir == -1 && y < (objBobo.y - 16)))",
+        "var _bk4_tx = scrCoopBossTgtX();\nvar _bk4_ty = scrCoopBossTgtY();\nif (!DEAD && ((x > 700 && dir == 1 && y < (_bk4_ty - 16)) || (_bk4_tx < x && dir == 1) || (_bk4_tx > x && dir == -1) || (x < 700 && dir == -1 && y < (_bk4_ty - 16))))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_4",
+        "if (M == 0 && x == xprevious)",
+        "if (M == 0 && (DEAD || x == xprevious))"
+    );
     foreach (string bkAiAlarm in new[] {
         "gml_Object_objBlafknoft_Alarm_2",
         "gml_Object_objBlafknoft_Alarm_3",
@@ -1663,11 +1673,6 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     {
         group.QueuePrepend(bkAiAlarm, "if (scrCoopIsBossPuppet()) { exit; }\n");
     }
-    group.QueueTrimmedLinesFindReplace(
-        "gml_Object_objBlafknoft_Alarm_4",
-        "if ((x > 700 && dir == 1 && y < (objBobo.y - 16)) || (objBobo.x < x && dir == 1) || (objBobo.x > x && dir == -1) || (x < 700 && dir == -1 && y < (objBobo.y - 16)))",
-        "var _bk4_tx = scrCoopBossTgtX();\nvar _bk4_ty = scrCoopBossTgtY();\nif ((x > 700 && dir == 1 && y < (_bk4_ty - 16)) || (_bk4_tx < x && dir == 1) || (_bk4_tx > x && dir == -1) || (x < 700 && dir == -1 && y < (_bk4_ty - 16)))"
-    );
     group.QueuePrepend("gml_Object_objBlafknoft_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
     group.QueuePrepend(
         "gml_Object_objBlafknoft_Destroy_0",

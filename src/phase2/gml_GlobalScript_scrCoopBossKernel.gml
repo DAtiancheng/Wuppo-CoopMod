@@ -682,7 +682,11 @@ function scrCoopBossKernelInterpolatePuppetPos(arg0, arg1)
         if (variable_instance_exists(id, "d_speed")) { d_speed = 0; }
         if (variable_instance_exists(id, "d_gravity")) { d_gravity = 0; }
 
-        if (!variable_instance_exists(id, "coop_kboss_has_net") || !coop_kboss_has_net)
+        if (variable_instance_exists(id, "coop_kboss_lock_pos") && coop_kboss_lock_pos)
+        {
+            ready = true;
+        }
+        else if (!variable_instance_exists(id, "coop_kboss_has_net") || !coop_kboss_has_net)
         {
             if (!variable_instance_exists(id, "coop_kboss_wait_ticks"))
             {
@@ -1221,7 +1225,7 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
 
     var can_spawn = ((form_flags & 128) != 0) ? 1 : 0;
     var b_inst = scrCoopBossKernelFindKindInstance(bkind);
-    if (b_inst != noone && instance_exists(b_inst))
+    if (b_inst != noone && instance_exists(b_inst) && !(variable_instance_exists(b_inst, "coop_kboss_lock_pos") && b_inst.coop_kboss_lock_pos))
     {
         var had_net = (variable_instance_exists(b_inst, "coop_kboss_has_net") && b_inst.coop_kboss_has_net);
         b_inst.coop_kboss_net_x = rx;

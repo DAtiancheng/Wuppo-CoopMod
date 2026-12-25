@@ -440,8 +440,8 @@ if (!gmlCoopDebug.Contains("scrCoopEnsureDarkRoomDebugGlow") || !gmlCoopDeathRev
     throw new Exception("Regression: dark-room F10/revive glow preservation, swallowed/downed fallback light, or remote Miner Hat/glow illumination missing!");
 if (!gmlBossDrvHeavy.Contains("scrCoopSnapBlafknoftMode") || !gmlBossDrvHeavy.Contains("coop_bk_foot_stall"))
     throw new Exception("Regression: Authority objBlafknoft mode snap / 4-foot gait stall watchdog missing!");
-if (!gmlBossDrvHeavy.Contains("coop_plant_x") || !gmlBossDrvHeavy.Contains("coop_step_prog") || !gmlBossDrvHeavy.Contains("scrCoopSnapBlafknoftMode"))
-    throw new Exception("Regression: Puppet objBlafknoft 4-foot anchored stepping state machine missing!");
+if (!gmlBossDrvHeavy.Contains("coop_net_fpp") || !gmlBossDrvHeavy.Contains("coop_net_step_fid") || !gmlBossDrvHeavy.Contains("coop_local_prog") || !gmlBossDrvHeavy.Contains("scrCoopSnapBlafknoftMode"))
+    throw new Exception("Regression: Puppet objBlafknoft 1P 4-foot path_position sync & parabola state machine missing!");
 
 // Cross-WAN First-4-Bosses 6-point verification checks
 string gmlBlioneHurt = DecompileSingle("gml_GlobalScript_scrBlioneHurt");
@@ -457,8 +457,8 @@ string gmlEnemyGetHit = DecompileSingle("gml_GlobalScript_scrEnemyGetHit");
 
 if (!gmlBlioneHurt.Contains("clamp(") || !gmlBlioneHp1Step.Contains("clamp(10 - target.HPdisp, 0, 9)") || !gmlBlione1Draw.Contains("min(10,") || !gmlSpierDraw.Contains("min(10,") || gmlCoopCombat.Contains("boss_flag && post_hp2 > Hp[2]") || !gmlCoopEnemies.Contains("scrCoopIsRm18_9CombatActive") || !gmlCoopEnemies.Contains("scrCoopPickBlioneTarget") || !gmlCoopEnemies.Contains("eid_init_count") || !gmlBlione1Step.Contains("scrCoopPickBlioneTarget"))
     throw new Exception("Regression: Point 1 (Blione leafcol[10] OOB clamp, non-Boss post_hp2 sync, or rm_18_9 guard activation/targeting) missing!");
-if (!gmlBkCreate.Contains("barfspd = 0") || !gmlBkFootCreate.Contains("flPdst = 80") || !gmlBossDrvHeavy.Contains("pathOrient") || !gmlBossDrvHeavy.Contains("0.075") || (!gmlBossDrvHeavy.Contains("objBKhurtfoot") && !gmlBossDrvHeavy.Contains("573")))
-    throw new Exception("Regression: Point 2 (objBlafknoft barfspd/flPdst init or 2P stomp hurtbox/FX) missing!");
+if (!gmlBkCreate.Contains("barfspd = 0") || !gmlBkFootCreate.Contains("flPdst = 80") || !gmlBossDrvHeavy.Contains("pathOrient") || !gmlBossDrvHeavy.Contains("0.038") || !gmlBossDrvHeavy.Contains("1.73") || (!gmlBossDrvHeavy.Contains("objBKhurtfoot") && !gmlBossDrvHeavy.Contains("573")))
+    throw new Exception("Regression: Point 2 (objBlafknoft barfspd/flPdst init or 2P vanilla parabola/stomp hurtbox/FX) missing!");
 if (!gmlFishyCreate.Contains("depth = -5") || !gmlBossDrvSimple.Contains("depth = -5"))
     throw new Exception("Regression: Point 3 (objFishyboss depth = -5 underwater visibility) missing!");
 if (!gmlBossDrvMedium.Contains("objBlendbjickDeath") || !gmlBossDrvMedium.Contains("scrCoopTriggerBlendbjickDeath"))
@@ -495,7 +495,7 @@ string gmlBkStep = DecompileSingle("gml_Object_objBlafknoft_Step_0");
 string gmlFishyAlarm0 = DecompileSingle("gml_Object_objFishyboss_Alarm_0");
 if (!gmlBkHpDown.Contains("clamp(") || !gmlBkRockStep.Contains("clamp(") || !gmlDrawBkHead.TrimStart().StartsWith("function ") || !gmlDrawBkHead.Contains("clamp("))
     throw new Exception("Regression: objBKrock / scrBKhpDown / scrDrawBKhead missing [0, 4] negative image_index wrap guard!");
-if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlBossDrvHeavy.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlBossDrvHeavy.Contains("620") || !gmlBossDrvHeavy.Contains("0.34") || !gmlBossDrvHeavy.Contains("TARGET.path_position = _t_pp") || !gmlBossDrvHeavy.Contains("> 25"))
+if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlBossDrvHeavy.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlBossDrvHeavy.Contains("620") || !gmlBossDrvHeavy.Contains("0.34") || !gmlBossDrvHeavy.Contains("TARGET.path_position = _t_pp") || !gmlBossDrvHeavy.Contains(">= 90"))
     throw new Exception("Regression: objBlafknoft 4-foot cohesive path snap / 620px+0.34arc ceiling-floor split self-heal / Puppet TARGET.path_position camera zoom-out missing!");
 if (gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || gmlCoopBossReg.Contains("fb.Hp[1] > 0") || !gmlBossDrvSimple.Contains("abs(d_hspeed) < 0.5") || !gmlBossDrvSimple.Contains("coop_kboss_net_vx") || !gmlFishyAlarm0.Contains("185") || !gmlFishyAlarm0.Contains("515") || !gmlBossDrvSimple.Contains("_fishy_dying_done") || !gmlBossDrvSimple.Contains("move != 2") || !gmlBossDrvSimple.Contains("sprSuperFishySpew2"))
     throw new Exception("Regression: objFishyboss V2 driver mid-air kill water return / 360f X-eyes death protection / TAKEOVER net_vx / removal of legacy coop_fishy_dying_ticks missing!");
@@ -549,20 +549,24 @@ if (!gmlBossDrvHeavy.Contains("_need_murk_wake") || !gmlBossDrvHeavy.Contains("s
 if (!gmlBkImplodeCreate_v.Contains("coop_implode_start_ms") || !gmlBkImplodeStep_v.Contains("scrCoopTickBlafknoftImplode") || !gmlBossDrvHeavy.Contains("scrCoopTickBlafknoftImplode") || !gmlBossDrvHeavy.Contains("scrCoopBurstBlafknoftRockBeforeCleanup") || !gmlBossDrvHeavy.Contains("2800") || !gmlCoopBossSync.Contains("global.game_speed = 1"))
     throw new Exception("Regression: Blafknoft real-time slow-mo recovery curve (2800ms cap), pre-cleanup rock burst, or CLEARED game_speed=1 fallback missing!");
 int xprevVelCount = System.Text.RegularExpressions.Regex.Matches(gmlBossDrvHeavy, @"x\s*-\s*xprevious").Count;
-if (xprevVelCount < 3 || !gmlBossDrvHeavy.Contains("coop_kn_limb_arr") || !gmlBossDrvHeavy.Contains("coop_kn_limbs_valid") || !gmlBossDrvHeavy.Contains("_can_reuse_bk_path") || !gmlBossDrvHeavy.Contains("coop_tpp_valid") || !gmlBossKernel.Contains("coop_kboss_extrap_f") || !gmlBossKernel.Contains("coop_kboss_pkt_fresh"))
-    throw new Exception($"Regression: Phase 2B 2P perf optimization (Knevis O(1) limb cache, Blafknoft path cache, x-xprevious count={xprevVelCount}, or kernel inter-packet extrapolation) missing!");
+if (xprevVelCount < 3 || !gmlBossDrvHeavy.Contains("coop_kn_limb_arr") || !gmlBossDrvHeavy.Contains("coop_kn_limbs_valid") || !gmlBossDrvHeavy.Contains("coop_tpp_ang") || !gmlBossDrvHeavy.Contains("coop_tpp_valid") || !gmlBossKernel.Contains("coop_kboss_extrap_f") || !gmlBossKernel.Contains("coop_kboss_pkt_fresh"))
+    throw new Exception($"Regression: Phase 2B 2P perf optimization (Knevis O(1) limb cache, Blafknoft per-foot path cache, x-xprevious count={xprevVelCount}, or kernel inter-packet extrapolation) missing!");
 
-// Phase 2B round-2 playtest fixes: Blafknoft 2P anti-crossing gait & full walk-to-center burrow death, DorstStore staircase bounce, Murk post-death lock
+// Phase 2B round-3 playtest fixes: Blafknoft 1P real 4-foot path_position sync + vanilla 1.73 parabola, 38s/AVOID_BOOST death walk & M=7 real-y sink, DorstStore staircase bounce, Murk post-death lock
 string gmlMurkStep_v = DecompileSingle("gml_Object_objMurk_Step_0");
 string gmlSpierBkStep_v = DecompileSingle("gml_Object_objSpierBlione2_blafknoft_Step_0");
 string gmlSpierBkAlarm11_v = DecompileSingle("gml_Object_objSpierBlione2_blafknoft_Alarm_11");
-if (!gmlBossDrvHeavy.Contains("path_get_length") || !gmlBossDrvHeavy.Contains("34") || !gmlBossDrvHeavy.Contains("_airborne_cnt < 2") || !gmlBossDrvHeavy.Contains("_adj_busy") || !gmlBossDrvHeavy.Contains("+ 24") || !gmlBossDrvHeavy.Contains("0.22"))
-    throw new Exception("Regression: Blafknoft 2P arc-length foot ordering, diagonal biped gait, or +24px anti-crossing projection clamp missing!");
+string gmlBkAlarm4_v = DecompileSingle("gml_Object_objBlafknoft_Alarm_4");
+if (gmlBossDrvHeavy.Contains("coop_plant_x") || !gmlBossDrvHeavy.Contains("coop_net_fpp") || !gmlBossDrvHeavy.Contains("coop_net_step_fid") || !gmlBossDrvHeavy.Contains("coop_net_step_prog") || !gmlBossDrvHeavy.Contains("coop_local_prog") || !gmlBossDrvHeavy.Contains("1.73") || !gmlBossDrvHeavy.Contains("4000"))
+    throw new Exception("Regression: Blafknoft fake 2P gait not removed or 1P 4-foot real path_position + vanilla 1.73 parabola sync missing!");
+int idxBkCase9 = gmlBossDrvHeavy.IndexOf("case 9:");
+int idxBkCase10 = idxBkCase9 >= 0 ? gmlBossDrvHeavy.IndexOf("case 10:", idxBkCase9) : -1;
+string fnBkCase9 = (idxBkCase9 >= 0 && idxBkCase10 > idxBkCase9) ? gmlBossDrvHeavy.Substring(idxBkCase9, idxBkCase10 - idxBkCase9) : "";
 int idxBkCase13 = gmlBossDrvHeavy.IndexOf("case 13:");
 int idxBkDefault = idxBkCase13 >= 0 ? gmlBossDrvHeavy.IndexOf("default:", idxBkCase13) : -1;
 string fnBkCase13 = (idxBkCase13 >= 0 && idxBkDefault > idxBkCase13) ? gmlBossDrvHeavy.Substring(idxBkCase13, idxBkDefault - idxBkCase13) : "";
-if (!gmlBkHpDown.Contains(">= 9") || !gmlBkHpDown.Contains("scrCoopOnBlafknoftLethalTransition") || !gmlBossDrvHeavy.Contains("scrCoopOnBlafknoftLethalTransition") || !gmlBossDrvHeavy.Contains("1200") || !gmlBossDrvHeavy.Contains("14000") || !gmlBossDrvHeavy.Contains("coop_bk_finishing_sink") || fnBkCase13.Contains("scrCoopFinalizeBlafknoftVictory") || !gmlSpierBkStep_v.Contains("scrCoopTickSpierBlionePostBlafknoft") || !gmlSpierBkAlarm11_v.Contains("scrCoopDeferSpierBlionePostBlafknoftTalk"))
-    throw new Exception("Regression: Blafknoft roar-phase lethal transition, real-time rock shrink, full walk-to-center burrow death (no immediate F3 Finalize), or SpierBlione2 approach guard missing!");
+if (!gmlBkHpDown.Contains(">= 9") || !gmlBkHpDown.Contains("scrCoopOnBlafknoftLethalTransition") || !gmlBossDrvHeavy.Contains("scrCoopOnBlafknoftLethalTransition") || !gmlBossDrvHeavy.Contains("1200") || !gmlBossDrvHeavy.Contains("38000") || !gmlBossDrvHeavy.Contains("AVOID_BOOST") || !gmlBossDrvHeavy.Contains("coop_bk_finishing_sink") || !gmlBossDrvHeavy.Contains("coop_sink_foot_y - UPPP") || !gmlBossKernel.Contains("coop_kboss_lock_pos") || fnBkCase9.Contains("M = 7.1") || !gmlBkAlarm4_v.Contains("!DEAD") || fnBkCase13.Contains("scrCoopFinalizeBlafknoftVictory") || !gmlSpierBkStep_v.Contains("scrCoopTickSpierBlionePostBlafknoft") || !gmlSpierBkAlarm11_v.Contains("scrCoopDeferSpierBlionePostBlafknoftTalk"))
+    throw new Exception("Regression: Blafknoft 38000ms/AVOID_BOOST death walk, Alarm_4 !DEAD guard, M=7 real-y coop_sink_foot_y - UPPP burrow catch-up, or SpierBlione2 approach guard missing!");
 if (!gmlBossDrvHeavy.Contains("228") || !gmlBossDrvHeavy.Contains("230") || !gmlBossDrvHeavy.Contains("520") || !gmlBossDrvHeavy.Contains("518"))
     throw new Exception("Regression: DorstStore [228, 520] flat-floor turnaround guard against staircase jitter missing!");
 if (!gmlMurkStep_v.Contains("scrCoopLockDeadMurkMotion") || !gmlBossDrvHeavy.Contains("scrCoopLockDeadMurkMotion") || !gmlBossDrvHeavy.Contains("_local_mk_dead && !mk_dead_flag") || !gmlBossDrvHeavy.Contains("stretchmouthPlus = 0"))
