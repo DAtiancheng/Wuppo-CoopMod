@@ -1729,6 +1729,14 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if (objBlafknoft.DEAD)\n                {\n                    scrCoopApplyBlafknoftDeathLighting();\n                }"
     );
     group.QueueAppend(
+        "gml_Object_objDSblafknoftImplode_Create_0",
+        "\ncoop_implode_start_ms = current_time;\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objDSblafknoftImplode_Step_0",
+        "\nscrCoopTickBlafknoftImplode();\n"
+    );
+    group.QueueAppend(
         "gml_Object_objSpierBlione2_blafknoft_Step_0",
         "\nif (room == rm_9_13 && !instance_exists(objBlafknoft))\n{\n    global.RVAR[4] = 1;\n    MOVE = 0;\n    angry = 0;\n    if (move == 8)\n    {\n        Hp[1] = Hp[2];\n        move = 0;\n    }\n    if (INTRO == 100 && alarm[11] <= 0)\n    {\n        alarmSet(11, 30);\n    }\n}\n"
     );
@@ -1741,7 +1749,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueuePrepend(
         "gml_Object_objKnevis_Destroy_0",
-        "if (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n{\n    with (parKnevis) { instance_destroy(); }\n    with (objKnevisMask) { instance_destroy(); }\n    with (objKnevisLimb) { instance_destroy(); }\n    with (objKnevisTand) { instance_destroy(); }\n    with (objKnevisSuckin) { instance_destroy(); }\n    if (instance_exists(objKnevisUltraSuck)) { with (objKnevisUltraSuck) { instance_destroy(); } }\n    if (instance_exists(objKnevisWaste)) { with (objKnevisWaste) { instance_destroy(); } }\n    global.game_speed = 1;\n    exit;\n}\n"
+        "if (scrSoundIsPlaying(3)) { scrSoundStop(3); }\nif (variable_global_exists(\"coop_silent_boss_cleanup\") && global.coop_silent_boss_cleanup)\n{\n    with (parKnevis) { instance_destroy(); }\n    with (objKnevisMask) { instance_destroy(); }\n    with (objKnevisLimb) { instance_destroy(); }\n    with (objKnevisTand) { instance_destroy(); }\n    with (objKnevisSuckin) { instance_destroy(); }\n    if (instance_exists(objKnevisUltraSuck)) { with (objKnevisUltraSuck) { instance_destroy(); } }\n    if (instance_exists(objKnevisWaste)) { with (objKnevisWaste) { instance_destroy(); } }\n    global.game_speed = 1;\n    exit;\n}\n"
     );
     group.QueuePrepend("gml_Object_objKnevis_Alarm_0", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueuePrepend("gml_Object_objKnevis_Alarm_1", "if (scrCoopIsBossPuppet()) { alarmSet(1, 12); exit; }\n");
@@ -1783,8 +1791,22 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend("gml_Object_objKnevisCreator_Collision_objBobo", "if (scrCoopShouldBlockKnevisCreator()) { exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objKnevisSuckin_Step_0",
+        "else if (image_alpha > 0 && objKnevis.headAng <= 0)\n{\n    image_alpha -= 0.05;\n    suckin = false;\n}",
+        "else\n{\n    if (image_alpha > 0) { image_alpha = max(0, image_alpha - 0.05); }\n    suckin = false;\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevisSuckin_Step_0",
         "if (objKnevis.STAGE == 1)",
         "if (scrCoopKnevisSuckinMouthTick(notInSolid) >= 0)\n{\n    exit;\n}\nif (objKnevis.STAGE == 1)"
+    );
+    group.QueuePrepend(
+        "gml_Object_objKnevisSuckin_Step_0",
+        "if (!instance_exists(objKnevis)) { audio_sound_gain(sound, 0, 0); instance_destroy(); exit; }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnevisUltraSuck_Step_0",
+        "    repeat (24)\n    {\n        var tx = 200 + random(1000);\n        var ty = 200 + random(600);\n        if (!collision_rectangle(tx - 60, ty - 60, tx + 60, ty + 60, objBigBubble, false, true))\n        {\n            if (!collision_rectangle(tx - 60, ty - 60, tx + 60, ty + 60, objBobo, false, true))\n            {\n                var t = instance_create(tx, ty, objBigBubble);\n                t.speed = 0.5;\n                t.direction = random(360);\n                with (t)\n                {\n                    deltamove_convert();\n                }\n            }\n        }\n        if (instance_number(objBigBubble) > 30)\n        {\n            break;\n        }\n    }\n    if (obj_exists(584))\n    {\n        with (objKnevis)\n        {\n            OpenMouth = false;\n            ReadyToClose = true;\n            ReadyToOpen = false;\n            speed = 10;\n        }\n    }",
+        "    scrCoopOnKnevisUltraShockTrigger();"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objKnevisSuckin_Collision_objBoboGumball",

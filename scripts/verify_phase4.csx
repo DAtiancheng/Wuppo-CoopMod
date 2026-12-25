@@ -125,6 +125,8 @@ string[] checkCodes = {
     "gml_Object_objBKrock_Collision_parBoboAtk",
     "gml_Object_objBKrock_Collision_objBlioneSlash",
     "gml_Object_objBossHP_Step_0",
+    "gml_Object_objDSblafknoftImplode_Create_0",
+    "gml_Object_objDSblafknoftImplode_Step_0",
     "gml_Object_objSpierBlione2_blafknoft_Step_0",
     "gml_Object_objMurk_Step_0",
     "gml_Object_objMurk_Alarm_11",
@@ -174,6 +176,7 @@ string[] checkCodes = {
     "gml_Object_objKnevis_Alarm_11",
     "gml_Object_objKnevisSuckin_Step_0",
     "gml_Object_objKnevisSuckin_Collision_objBoboGumball",
+    "gml_Object_objKnevisUltraSuck_Step_0",
     "gml_Object_objChefnaquer_Step_0",
     "gml_Object_objAllFnakkersAreAMiniBossController_Create_0",
     "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
@@ -520,8 +523,33 @@ if (!gmlBossDrvMedium.Contains("scrCoopBossDrv_Blendbjick") || !gmlBossDrvMedium
     throw new Exception("Regression: gml_GlobalScript_scrCoopBossDrvMedium missing Phase 2A drivers (2, 4, 7) or helpers!");
 string gmlKnevisCreatorCol_v = DecompileSingle("gml_Object_objKnevisCreator_Collision_objBobo");
 string gmlKnevisSuckGum_v = DecompileSingle("gml_Object_objKnevisSuckin_Collision_objBoboGumball");
+string gmlKnevisSuckStep_v = DecompileSingle("gml_Object_objKnevisSuckin_Step_0");
+string gmlKnevisDestroy_v = DecompileSingle("gml_Object_objKnevis_Destroy_0");
+string gmlKnevisUltraStep_v = DecompileSingle("gml_Object_objKnevisUltraSuck_Step_0");
+string gmlBkImplodeCreate_v = DecompileSingle("gml_Object_objDSblafknoftImplode_Create_0");
+string gmlBkImplodeStep_v = DecompileSingle("gml_Object_objDSblafknoftImplode_Step_0");
 if (!gmlBossDrvHeavy.Contains("scrCoopBossDrv_Blafknoft") || !gmlBossDrvHeavy.Contains("scrCoopBossDrv_Murk") || !gmlBossDrvHeavy.Contains("scrCoopBossDrv_Knevis") || !gmlBossDrvHeavy.Contains("scrCoopOnBlafknoftRockCracked") || !gmlBossDrvHeavy.Contains("scrCoopWakeUpMurkBoss") || !gmlBossDrvHeavy.Contains("scrCoopTriggerMurkDefeat") || !gmlBossDrvHeavy.Contains("scrCoopShouldBlockKnevisCreator") || !gmlBossDrvHeavy.Contains("scrCoopWakeUpKnevisArena") || !gmlBossDrvHeavy.Contains("scrCoopSyncKnevisLimbs") || !gmlBossDrvHeavy.Contains("scrCoopKnevisSuckinMouthTick") || !gmlBossDrvHeavy.Contains("scrCoopOnKnevisSwallowGumball") || !gmlBossDrvHeavy.Contains("return -2;") || !gmlBkHpDown.Contains("scrCoopOnBlafknoftRockCracked") || !gmlKnevisCreatorCol_v.Contains("scrCoopShouldBlockKnevisCreator") || !gmlKnevisSuckGum_v.Contains("scrCoopOnKnevisSwallowGumball"))
     throw new Exception("Regression: gml_GlobalScript_scrCoopBossDrvHeavy missing Phase 2B drivers (9, 10, 11) or thin hooks!");
+
+// Phase 2B playtest 4-bug regression guards: Knevis 2P SFX/UltraSuck, Murk DorstStore anti-fly, Blafknoft real-time slow-mo, 2P perf/extrapolation
+if (gmlKnevisSuckStep_v.Contains("headAng <= 0") || !gmlKnevisSuckStep_v.Contains("audio_sound_gain") || !gmlKnevisDestroy_v.Contains("scrSoundStop(3)") || !gmlBossDrvHeavy.Contains("scrSoundStop(3)") || !gmlBossDrvHeavy.Contains("coop_kn_prev_stage") || !gmlKnevisUltraStep_v.Contains("scrCoopOnKnevisUltraShockTrigger") || !gmlBossDrvHeavy.Contains("scrCoopOnKnevisUltraShockTrigger"))
+    throw new Exception("Regression: Knevis 2P suckin sound fade-out, breevis_rochel scrSoundStop(3) cleanup, or UltraSuck puppet authority guard missing!");
+int idxWakeMurk = gmlBossDrvHeavy.IndexOf("function scrCoopWakeUpMurkBoss");
+int idxClampDorst = gmlBossDrvHeavy.IndexOf("function scrCoopClampDorstStoreInShop");
+if (idxWakeMurk < 0 || idxClampDorst <= idxWakeMurk)
+    throw new Exception("Regression: scrCoopWakeUpMurkBoss or scrCoopClampDorstStoreInShop missing in scrCoopBossDrvHeavy!");
+string fnWakeMurk = gmlBossDrvHeavy.Substring(idxWakeMurk, idxClampDorst - idxWakeMurk);
+int idxDorstInWake = fnWakeMurk.IndexOf("objDorstStore");
+int idxWumInWake = fnWakeMurk.IndexOf("objWum1");
+if (idxDorstInWake >= 0 && idxWumInWake > idxDorstInWake && fnWakeMurk.Substring(idxDorstInWake, idxWumInWake - idxDorstInWake).Contains("MOVE = -1"))
+    throw new Exception("Regression: scrCoopWakeUpMurkBoss must NOT force objDorstStore MOVE = -1 into pneumatic tube!");
+if (!gmlBossDrvHeavy.Contains("_need_murk_wake") || !gmlBossDrvHeavy.Contains("scrCoopClampDorstStoreInShop") || !gmlBossDrvHeavy.Contains("scrCoopResetDorstStorePostFight") || !gmlBossDrvHeavy.Contains("global.boss[8] = 1") || !gmlBossDrvHeavy.Contains("move == 6"))
+    throw new Exception("Regression: Murk case 6 one-shot wake guard, objDorstStore bar safety fence, or post-fight xstart/boss[8]=1 reset missing!");
+if (!gmlBkImplodeCreate_v.Contains("coop_implode_start_ms") || !gmlBkImplodeStep_v.Contains("scrCoopTickBlafknoftImplode") || !gmlBossDrvHeavy.Contains("scrCoopTickBlafknoftImplode") || !gmlBossDrvHeavy.Contains("scrCoopBurstBlafknoftRockBeforeCleanup") || !gmlBossDrvHeavy.Contains("2800") || !gmlCoopBossSync.Contains("global.game_speed = 1"))
+    throw new Exception("Regression: Blafknoft real-time slow-mo recovery curve (2800ms cap), pre-cleanup rock burst, or CLEARED game_speed=1 fallback missing!");
+int xprevVelCount = System.Text.RegularExpressions.Regex.Matches(gmlBossDrvHeavy, @"x\s*-\s*xprevious").Count;
+if (xprevVelCount < 3 || !gmlBossDrvHeavy.Contains("coop_kn_limb_arr") || !gmlBossDrvHeavy.Contains("coop_kn_limbs_valid") || !gmlBossDrvHeavy.Contains("_can_reuse_bk_path") || !gmlBossDrvHeavy.Contains("coop_tpp_valid") || !gmlBossKernel.Contains("coop_kboss_extrap_f") || !gmlBossKernel.Contains("coop_kboss_pkt_fresh"))
+    throw new Exception($"Regression: Phase 2B 2P perf optimization (Knevis O(1) limb cache, Blafknoft path cache, x-xprevious count={xprevVelCount}, or kernel inter-packet extrapolation) missing!");
 if (gmlCoopBossReg.Contains("bkind = 1;") || gmlCoopBossReg.Contains("bkind = 2;") || gmlCoopBossReg.Contains("bkind = 3;") || gmlCoopBossReg.Contains("bkind = 4;") || gmlCoopBossReg.Contains("bkind = 5;") || gmlCoopBossReg.Contains("bkind = 6;") || gmlCoopBossReg.Contains("bkind = 7;") || gmlCoopBossReg.Contains("bkind = 8;") || gmlCoopBossReg.Contains("bkind = 9;") || gmlCoopBossReg.Contains("bkind = 10;") || gmlCoopBossReg.Contains("bkind = 11;") || gmlCoopBossReg.Contains("bkind = 14;") || gmlCoopBossSync.Contains("scrCoopOnAllFnakkersMiniBossCleared") || gmlCoopBossSync.Contains("scrCoopTriggerBlendbjickDeath") || gmlCoopBossSync.Contains("scrCoopWakeUpMurkBoss") || gmlCoopBossSync.Contains("scrCoopSyncKnevisLimbs") || gmlCoopAdapters.Contains("scrCoopFinalizeKingConeVictory") || gmlCoopAdapters.Contains("scrCoopTriggerRemoteSpierBlioneMercy") || gmlCoopAdapters.Contains("scrCoopSnapBlafknoftFeetCohesive") || gmlCoopAdapters.Contains("scrCoopWakeUpMurkBoss") || gmlCoopAdapters.Contains("scrCoopSyncKnevisLimbs") || gmlCoopBossReg.Contains("scrCoopEnsureBlafknoftBossHP"))
     throw new Exception("Regression: legacy V1 branches for Phase 1A/1B/2A/2B Bosses were not net-deleted from scrCoopBossRegistry / scrCoopBossSync / scrCoopBossAdapters!");
 int idxMetaFn = gmlBossKernel.IndexOf("function scrCoopBossRegisterMeta");

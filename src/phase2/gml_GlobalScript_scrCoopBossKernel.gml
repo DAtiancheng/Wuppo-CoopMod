@@ -704,8 +704,26 @@ function scrCoopBossKernelInterpolatePuppetPos(arg0, arg1)
             ready = true;
             if (rate > 0)
             {
-                var px = coop_kboss_net_x + (coop_kboss_net_vx * lead);
-                var py = coop_kboss_net_y + (coop_kboss_net_vy * lead);
+                var dt_step = clamp(global.DELTA, 0.25, 2.5);
+                if (!variable_instance_exists(id, "coop_kboss_extrap_f"))
+                {
+                    coop_kboss_extrap_f = 0;
+                }
+                if (variable_instance_exists(id, "coop_kboss_pkt_fresh") && coop_kboss_pkt_fresh)
+                {
+                    coop_kboss_pkt_fresh = false;
+                }
+                else if (coop_kboss_extrap_f < 3.0 && (abs(coop_kboss_net_vx) > 0.01 || abs(coop_kboss_net_vy) > 0.01))
+                {
+                    var step_f = min(dt_step, 3.0 - coop_kboss_extrap_f);
+                    var damp = clamp(1.0 - (0.22 * coop_kboss_extrap_f), 0.30, 1.0);
+                    coop_kboss_net_x += (coop_kboss_net_vx * step_f * damp);
+                    coop_kboss_net_y += (coop_kboss_net_vy * step_f * damp);
+                    coop_kboss_extrap_f += step_f;
+                }
+                var eff_lead = lead * clamp(1.0 - (coop_kboss_extrap_f / 3.0), 0.0, 1.0);
+                var px = coop_kboss_net_x + (coop_kboss_net_vx * eff_lead);
+                var py = coop_kboss_net_y + (coop_kboss_net_vy * eff_lead);
                 var dist = point_distance(x, y, px, py);
                 if (dist > sdist)
                 {
@@ -714,7 +732,7 @@ function scrCoopBossKernelInterpolatePuppetPos(arg0, arg1)
                 }
                 else if (dist > 0.3)
                 {
-                    var dt_f = clamp(rate * clamp(global.DELTA, 0.25, 2.5), 0.2, 0.85);
+                    var dt_f = clamp(rate * dt_step, 0.2, 0.85);
                     x = lerp(x, px, dt_f);
                     y = lerp(y, py, dt_f);
                 }
@@ -966,10 +984,12 @@ function scrCoopBossKernelSendSnapshot(arg0, arg1, arg2)
     {
         global.coop_kboss_io_flags = global.coop_kboss_io_flags | 128;
     }
+    var _def_vx = (variable_instance_exists(boss_inst, "d_hspeed") && boss_inst.d_hspeed != 0) ? boss_inst.d_hspeed : boss_inst.hspeed;
+    var _def_vy = (variable_instance_exists(boss_inst, "d_vspeed") && boss_inst.d_vspeed != 0) ? boss_inst.d_vspeed : boss_inst.vspeed;
     global.coop_kboss_io_x = boss_inst.x;
     global.coop_kboss_io_y = boss_inst.y;
-    global.coop_kboss_io_vx = boss_inst.hspeed;
-    global.coop_kboss_io_vy = boss_inst.vspeed;
+    global.coop_kboss_io_vx = (_def_vx != 0) ? _def_vx : (boss_inst.x - boss_inst.xprevious);
+    global.coop_kboss_io_vy = (_def_vy != 0) ? _def_vy : (boss_inst.y - boss_inst.yprevious);
     global.coop_kboss_io_spr = clamp(round(boss_inst.sprite_index), 0, 65000);
     global.coop_kboss_io_img = boss_inst.image_index;
     global.coop_kboss_io_sub = 0;
@@ -1208,6 +1228,8 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
         b_inst.coop_kboss_net_y = ry;
         b_inst.coop_kboss_net_vx = rvx;
         b_inst.coop_kboss_net_vy = rvy;
+        b_inst.coop_kboss_pkt_fresh = true;
+        b_inst.coop_kboss_extrap_f = 0;
         b_inst.coop_kboss_has_net = true;
         var sdist = global.coop_bdrv_snap_dist[bkind];
         if ((!had_net || point_distance(b_inst.x, b_inst.y, rx, ry) > sdist) && !global.coop_bdrv_is_wave[bkind])
@@ -1234,6 +1256,8 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
         b_inst.coop_kboss_net_y = ry;
         b_inst.coop_kboss_net_vx = rvx;
         b_inst.coop_kboss_net_vy = rvy;
+        b_inst.coop_kboss_pkt_fresh = true;
+        b_inst.coop_kboss_extrap_f = 0;
         b_inst.coop_kboss_has_net = true;
         if (!global.coop_bdrv_is_wave[bkind])
         {

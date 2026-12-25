@@ -502,6 +502,13 @@ function scrCoopBossSyncTick()
         return 0;
     }
     var cur_rm = scrCoopGetActualRoom();
+    if (global.game_speed < 1 && !instance_exists(objDSblafknoftImplode))
+    {
+        if ((variable_global_exists("coop_kboss_phase") && global.coop_kboss_phase >= 4) || (cur_rm == rm_9_13 && !instance_exists(objBlafknoft)))
+        {
+            global.game_speed = 1;
+        }
+    }
     if (cur_rm >= 0 && instance_exists(objCoopManager) && !instance_exists(objBossHP) && !scrCoopIsLocalInDialogueOrCutscene() && !scrCoopAmIBossAuthority(cur_rm))
     {
         if (objCoopManager.pending_boss_rm == cur_rm && (current_time - objCoopManager.pending_boss_ms) < 180000)
