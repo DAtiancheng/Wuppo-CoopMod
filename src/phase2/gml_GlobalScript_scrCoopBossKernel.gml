@@ -58,7 +58,7 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(4,  "KingCone",        objKingCone,                           objKingCone,                           -1,                          rm_13_12, -1,       5,  33,   false, false, true);
     scrCoopBossRegisterMeta(5,  "TLWF",            objTLWF,                               objTLWF,                               -1,                          rm_2_12,  -1,       7,  10,   false, false, true);
     scrCoopBossRegisterMeta(6,  "Chefnaquer",      objChefnaquer,                         objChefnaquer,                         objChefnaquerController,     rm_43_394,-1,       13, 63,   false, true,  true);
-    scrCoopBossRegisterMeta(7,  "SpierBlione",     objSpierBlione,                        objSpierBlione,                        objSpierBlioneCreator,       rm_18_9,  -1,       2,  2055, false, true,  false);
+    scrCoopBossRegisterMeta(7,  "SpierBlione",     objSpierBlione,                        objSpierBlione,                        objSpierBlioneCreator,       rm_18_9,  -1,       2,  3183, false, true,  false);
     scrCoopBossRegisterMeta(8,  "Harft",           objHarft,                              objHarft,                              objDreamBossController,      rm_dream, -1,       -1, 63,   false, true,  false);
     scrCoopBossRegisterMeta(9,  "Blafknoft",       objBlafknoft,                          objBKrock,                             -1,                          rm_9_13,  -1,       4,  1270, false, true,  false);
     scrCoopBossRegisterMeta(10, "Murk",            objMurk,                               objMurkMask,                           -1,                          rm_8_205, -1,       8,  3104, false, false, true);

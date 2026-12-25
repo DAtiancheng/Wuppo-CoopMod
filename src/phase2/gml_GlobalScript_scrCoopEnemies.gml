@@ -1209,6 +1209,25 @@ function scrCoopPuppetStepEnemy()
         {
             r_bmv = 1;
         }
+        var prev_bmv = variable_instance_exists(id, "coop_last_net_bmv") ? coop_last_net_bmv : -999;
+        if (r_bmv != prev_bmv)
+        {
+            coop_last_net_bmv = r_bmv;
+            if (r_bmv == 3)
+            {
+                alarmSet(2, 30);
+            }
+            else if (r_bmv == 3.1)
+            {
+                FULL_ANGLE = -dir * 36;
+                ang_head = dir * 40;
+                ang_arm1 = 0;
+                ang_arm2 = 0;
+                ang_leg1 = 50;
+                ang_leg2 = 50;
+                ud_body = 4;
+            }
+        }
         move = r_bmv;
         head = round(coop_net_p2);
         scrBlioneAnimations();
@@ -1438,6 +1457,15 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
             rk.hspeed = 0;
             rk.vspeed = 0;
             rk.gravity = 0;
+        }
+        else if (obj_idx == objBlioneSlash)
+        {
+            rk.image_xscale = (vx < 0) ? -1 : 1;
+            rk.image_angle = vy;
+            rk.hspeed = 0;
+            rk.vspeed = 0;
+            rk.gravity = 0;
+            scrSound(3);
         }
         else
         {

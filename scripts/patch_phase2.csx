@@ -737,8 +737,23 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
             "for (var i = 0; i < min(10, 10 - HPdisp); i += 1)"
         );
     }
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlione1_Alarm_2",
+        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
+        "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendEnemyProj(objBlioneSlash, x, y, dir, 30 * dir, 0, i.sprite_index, 0);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlione1_Alarm_5",
+        "if ((angry == true && (TARGET.y < y || TARGET == -1)) || place_meeting(x + wspeed + (dir * 52), y + 42, parAnyBlock) || place_meeting(x + wspeed + (dir * 5), y, parAnyBlock) || place_meeting(x, y, objNPCdj))",
+        "if ((angry == true && (TARGET == -1 || (instance_exists(TARGET) && TARGET.y < y))) || place_meeting(x + wspeed + (dir * 52), y + 42, parAnyBlock) || place_meeting(x + wspeed + (dir * 5), y, parAnyBlock) || place_meeting(x, y, objNPCdj))"
+    );
     group.QueuePrepend("gml_Object_objBlione1_Alarm_9", "if (scrCoopIsEnemyPuppet()) { alarmSet(9, 60); exit; }\n");
     group.QueuePrepend("gml_Object_objBlione1_Alarm_2", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Alarm_3", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Alarm_5", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Alarm_6", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Collision_objJumpBR2", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Collision_objJumpBL2", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
     group.QueuePrepend("gml_Object_objBlione1_Alarm_10", "if (scrCoopIsEnemyPuppet()) { alarmSet(10, 120); exit; }\n");
 
     // Sewer Vermin & Overworld Mobs
@@ -1254,6 +1269,23 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
 
     // --- SpierBlione & rm_18_9 Door ---
+    group.QueuePrepend("gml_Object_objSpierBlione_Create_0", "TARGET = -1;\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_2",
+        "if (objBobo.curItem == global.specialitem_id[1] && scrNPCtalkerClickable())",
+        "if (instance_exists(objBobo) && objBobo.curItem == global.specialitem_id[1] && scrNPCtalkerClickable())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_5",
+        "if ((angry == true && TARGET.y < y) || place_meeting(x + wspeed + (dir * 52), y + 42, parAnyBlock) || place_meeting(x + wspeed + (dir * 5), y, parAnyBlock) || place_meeting(x, y, objNPCdj))",
+        "var _sb_a5_t = (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && room == rm_18_9) ? scrCoopBossTgtInst() : TARGET;\nif ((angry == true && _sb_a5_t != noone && _sb_a5_t >= 0 && instance_exists(_sb_a5_t) && _sb_a5_t != id && _sb_a5_t.y < y) || place_meeting(x + wspeed + (dir * 52), y + 42, parAnyBlock) || place_meeting(x + wspeed + (dir * 5), y, parAnyBlock) || place_meeting(x, y, objNPCdj))"
+    );
+    group.QueuePrepend("gml_Object_objSpierBlione_Collision_objJumpBR2", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Collision_objJumpBL2", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Alarm_3", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Alarm_5", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Alarm_6", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueuePrepend("gml_Object_objSpierBlione_Alarm_10", "if (scrCoopIsBossPuppet()) { alarmSet(10, 120); exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Step_0",
         "HPdisp = 10 - round(10 * (Hp[1] / Hp[2]));",
@@ -1299,6 +1331,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "i.image_xscale = dir;\n    i.image_angle = 30 * dir;",
         "i.image_xscale = dir;\n    i.image_angle = 30 * dir;\n    scrCoopSendBossProj(objBlioneSlash, x, y, dir, 30 * dir, 0);"
     );
+    group.QueuePrepend("gml_Object_objSpierBlione_Alarm_2", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueuePrepend(
         "gml_Object_objDefinitiveSpierBlioneBossBattle_Step_0",
         "if (!instance_exists(objSpierBlione)) { instance_destroy(); exit; }\nvar _dsb_mode = 0;\nwith (objSpierBlione)\n{\n    if ((variable_instance_exists(id, \"coop_spier_postfight\") && coop_spier_postfight) || (variable_instance_exists(id, \"INTRO\") && INTRO >= 2))\n    {\n        _dsb_mode = -1;\n    }\n    else if (scrCoopIsBossPuppet())\n    {\n        _dsb_mode = 1;\n    }\n}\nif (_dsb_mode < 0) { instance_destroy(); exit; }\nif (_dsb_mode > 0) { ani_override = false; exit; }\n"

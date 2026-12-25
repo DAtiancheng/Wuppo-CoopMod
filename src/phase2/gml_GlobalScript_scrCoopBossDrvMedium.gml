@@ -1709,6 +1709,11 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
             {
                 if (!variable_instance_exists(id, "coop_sb_ani_ovr") || !coop_sb_ani_ovr)
                 {
+                    if (move == 3 && variable_instance_exists(id, "coop_sb_atk_al2") && coop_sb_atk_al2 > 0)
+                    {
+                        coop_sb_atk_al2 = max(1, coop_sb_atk_al2 - global.DELTA);
+                        alarm[2] = round(coop_sb_atk_al2);
+                    }
                     scrBlioneAnimations();
                 }
             }
@@ -1857,11 +1862,35 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                     dir = (global.coop_kboss_io_dir < 0) ? -1 : 1;
                     wspeed = global.coop_kboss_io_vx;
                     vsp = global.coop_kboss_io_vy;
-                    move = global.coop_kboss_io_bp1;
+                    var _prev_sb_mv = variable_instance_exists(id, "coop_last_net_sbmv") ? coop_last_net_sbmv : -999;
+                    var _next_sb_mv = global.coop_kboss_io_bp1;
+                    move = _next_sb_mv;
                     head = round(global.coop_kboss_io_bp2);
                     weapon = round(global.coop_kboss_io_bp3);
                     FULL_ANGLE = global.coop_kboss_io_bp4;
                     DJUMP_ANGLE = global.coop_kboss_io_bp5;
+                    if (_next_sb_mv != _prev_sb_mv)
+                    {
+                        coop_last_net_sbmv = _next_sb_mv;
+                        if (!coop_sb_ani_ovr)
+                        {
+                            if (_next_sb_mv == 3)
+                            {
+                                alarmSet(2, 30);
+                                coop_sb_atk_al2 = 30;
+                            }
+                            else if (_next_sb_mv == 3.1)
+                            {
+                                coop_sb_atk_al2 = -1;
+                                ang_head = dir * 40;
+                                ang_arm1 = 0;
+                                ang_arm2 = 0;
+                                ang_leg1 = 50;
+                                ang_leg2 = 50;
+                                ud_body = 4;
+                            }
+                        }
+                    }
                     if (coop_sb_ani_ovr)
                     {
                         ang_arm1 = global.coop_kboss_io_bp6;

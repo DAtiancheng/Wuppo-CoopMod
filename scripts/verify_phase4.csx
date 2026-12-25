@@ -624,6 +624,19 @@ if (!gmlBossKernel.Contains("scrCoopBossKernelSyncSessionBinding") || !gmlBossKe
     throw new Exception("Regression: scrCoopBossKernel missing SyncSessionBinding, dormant AuthorityStep guard, first-triggerer owner_pid claim, or 180000ms pending window!");
 if (!gmlCoopAdapters.Contains("scrCoopFilterActiveBossTargets") || !gmlCoopEnemies.Contains("scrCoopFilterActiveBossTargets") || !gmlCoopEnemies.Contains("_blione_in_boss") || !gmlBossDrvMedium.Contains("_sb_combat_on") || !gmlBossDrvMedium.Contains("180000") || !gmlBossDrvMedium.Contains("alarmSet(11, -1)"))
     throw new Exception("Regression: Active Boss target filter (scrCoopFilterActiveBossTargets) or SpierBlione 180000ms / _sb_combat_on / alarmSet(11, -1) guard missing!");
+string gmlSpierCreate_v = DecompileSingle("gml_Object_objSpierBlione_Create_0");
+string gmlSpierStep2_v = DecompileSingle("gml_Object_objSpierBlione_Step_2");
+string gmlSpierAlarm2_v = DecompileSingle("gml_Object_objSpierBlione_Alarm_2");
+string gmlSpierAlarm5_v = DecompileSingle("gml_Object_objSpierBlione_Alarm_5");
+string gmlSpierJumpBr_v = DecompileSingle("gml_Object_objSpierBlione_Collision_objJumpBR2");
+string gmlBlioneAlarm2_v = DecompileSingle("gml_Object_objBlione1_Alarm_2");
+string gmlBlioneAlarm5_v = DecompileSingle("gml_Object_objBlione1_Alarm_5");
+string gmlBlioneJumpBr_v = DecompileSingle("gml_Object_objBlione1_Collision_objJumpBR2");
+int blioneSlashObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objBlioneSlash"));
+if (!gmlBossKernel.Contains("3183") || !gmlSpierCreate_v.Contains("TARGET = -1") || !gmlSpierAlarm2_v.Contains("scrCoopIsBossPuppet") || !gmlSpierAlarm5_v.Contains("scrCoopIsBossPuppet") || !gmlSpierAlarm5_v.Contains("_sb_a5_t") || !gmlSpierJumpBr_v.Contains("scrCoopIsBossPuppet") || !gmlSpierStep2_v.Contains("instance_exists(") || !gmlBlioneJumpBr_v.Contains("scrCoopIsEnemyPuppet") || !gmlBlioneAlarm5_v.Contains("scrCoopIsEnemyPuppet") || !gmlBlioneAlarm5_v.Contains("TARGET == -1 ||"))
+    throw new Exception("Regression: objSpierBlione / objBlione1 missing TARGET=-1 init, alarm_mask=3183, JumpBR2/BL2 or Alarm_5 Puppet/TARGET safety guards!");
+if (!gmlBlioneAlarm2_v.Contains("scrCoopSendEnemyProj") || (!gmlCoopEnemies.Contains("obj_idx == objBlioneSlash") && !gmlCoopEnemies.Contains($"obj_idx == {blioneSlashObjId}")) || !gmlCoopEnemies.Contains("coop_last_net_bmv") || !gmlBossDrvMedium.Contains("coop_last_net_sbmv"))
+    throw new Exception("Regression: objBlione1_Alarm_2 missing scrCoopSendEnemyProj(objBlioneSlash) or scrCoopEnemies missing objBlioneSlash handler / coop_last_net_bmv swing pose sync!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
