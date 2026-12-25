@@ -4,6 +4,46 @@ function scrCoopHasStandingBramPeer()
     return (plist[0] > 0);
 }
 
+function scrCoopFilterActiveBossTargets(arg0)
+{
+    var plist = arg0;
+    var _in_boss_combat = (variable_global_exists("coop_mode") && global.coop_mode != 0 && instance_exists(objCoopManager) && (scrCoopIsLocalInActiveBossFight() || (room == rm_18_9 && scrCoopIsRm18_9CombatActive())));
+    if (!_in_boss_combat)
+    {
+        return plist;
+    }
+    var cnt = plist[0];
+    var flist;
+    flist[0] = 0;
+    var fcnt = 0;
+    for (var i = 1; i <= cnt; i += 1)
+    {
+        var p_inst = plist[i];
+        if (p_inst != noone && p_inst > 0 && instance_exists(p_inst))
+        {
+            if (p_inst.object_index == objBobo)
+            {
+                if (!scrCoopIsLocalInDialogueOrCutscene() || instance_exists(objBossHP))
+                {
+                    fcnt += 1;
+                    flist[fcnt] = p_inst;
+                }
+            }
+            else if (p_inst.object_index == obj_remote_wum)
+            {
+                var rpid = variable_instance_exists(p_inst, "remote_pid") ? p_inst.remote_pid : -1;
+                if (rpid >= 1 && rpid <= 4 && objCoopManager.slot_in_boss[rpid])
+                {
+                    fcnt += 1;
+                    flist[fcnt] = p_inst;
+                }
+            }
+        }
+    }
+    flist[0] = fcnt;
+    return flist;
+}
+
 function scrCoopGetBossAggroTarget()
 {
     if (!variable_instance_exists(id, "coop_aggro_inst") || !variable_instance_exists(id, "coop_aggro_timer") || !variable_instance_exists(id, "coop_aggro_frame"))
@@ -14,6 +54,11 @@ function scrCoopGetBossAggroTarget()
     }
 
     var plist = scrCoopCollectRoomLivingPlayers(true, true, true);
+    var flist = scrCoopFilterActiveBossTargets(plist);
+    if (flist[0] > 0)
+    {
+        plist = flist;
+    }
     var cnt = plist[0];
 
     if (cnt <= 0)

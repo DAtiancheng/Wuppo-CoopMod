@@ -129,8 +129,24 @@ function scrCoopBossKernelInit()
     global.coop_kboss_io_hy = 0;
     global.coop_kboss_io_hcol = 16777215;
     global.coop_kboss_io_bossid = -1;
+    global.coop_kboss_bound_mode = 0;
+    global.coop_kboss_bound_pid = 0;
 
     global.coop_kboss_inited = true;
+    return 1;
+}
+
+function scrCoopBossKernelSyncSessionBinding()
+{
+    scrCoopBossEnsureKernelInited();
+    var _cm = variable_global_exists("coop_mode") ? global.coop_mode : 0;
+    var _cp = variable_global_exists("coop_local_pid") ? global.coop_local_pid : 0;
+    if (_cm != global.coop_kboss_bound_mode || _cp != global.coop_kboss_bound_pid)
+    {
+        global.coop_kboss_bound_mode = _cm;
+        global.coop_kboss_bound_pid = _cp;
+        scrCoopBossKernelOnRoomStart();
+    }
     return 1;
 }
 
@@ -481,6 +497,7 @@ function scrCoopBossKernelElectOwnerInRoom(arg0)
 function scrCoopBossKernelTryGetAuthorityPid(arg0)
 {
     scrCoopBossEnsureKernelInited();
+    scrCoopBossKernelSyncSessionBinding();
     var rm_id = arg0;
     if (rm_id < 0)
     {
@@ -712,7 +729,16 @@ function scrCoopBossKernelInterpolatePuppetPos(arg0, arg1)
 function scrCoopBossKernelAuthorityStep(arg0)
 {
     scrCoopBossEnsureKernelInited();
+    scrCoopBossKernelSyncSessionBinding();
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || scrCoopIsInTitleScreen())
+    {
+        return 0;
+    }
     var bkind = arg0;
+    if (!instance_exists(objBossHP) && scrCoopBossKernelFindKindInstance(bkind) == noone)
+    {
+        return 0;
+    }
     var cur_rm = scrCoopGetActualRoom();
     if (global.coop_kboss_room != cur_rm || global.coop_kboss_kind != bkind || global.coop_kboss_phase < 2)
     {
@@ -721,7 +747,7 @@ function scrCoopBossKernelAuthorityStep(arg0)
             scrCoopBossKernelSetPhase(cur_rm, bkind, 2);
             if (global.coop_kboss_owner_pid <= 0)
             {
-                global.coop_kboss_owner_pid = global.coop_local_pid;
+                global.coop_kboss_owner_pid = scrCoopBossKernelElectOwnerInRoom(cur_rm);
             }
         }
     }
@@ -1075,6 +1101,7 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
     {
         return 0;
     }
+    scrCoopBossKernelSyncSessionBinding();
     if (b_obj <= 0 || !object_exists(b_obj) || !scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
         return 0;
@@ -1089,7 +1116,8 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
         objCoopManager.slot_in_boss[s_pid] = true;
     }
 
-    if (r_hp1 > 0 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0))
+    var _in_intro_wait = (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene());
+    if (r_hp1 > 0 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0 || (_in_intro_wait && global.coop_kboss_owner_pid == global.coop_local_pid)))
     {
         global.coop_kboss_room = rm_id;
         global.coop_kboss_kind = bkind;
@@ -1100,7 +1128,7 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
         }
     }
 
-    if (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    if (_in_intro_wait)
     {
         scrCoopCachePendingBossState(rm_id, b_obj, r_hp1, r_hp2, rx, ry, true);
         return 0;
@@ -1214,6 +1242,7 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
 function scrCoopBossKernelOnLocalTriggered(arg0, arg1)
 {
     scrCoopBossEnsureKernelInited();
+    scrCoopBossKernelSyncSessionBinding();
     var bkind = arg0;
     var inst = arg1;
 
@@ -1253,14 +1282,23 @@ function scrCoopBossKernelOnLocalTriggered(arg0, arg1)
     }
 
     scrCoopBossKernelSetPhase(my_rm, bkind, 2);
-    if (global.coop_kboss_owner_pid <= 0 || !scrCoopBossKernelIsSlotConnectedInRoom(global.coop_kboss_owner_pid, my_rm))
+    if (!peer_already_in_boss)
+    {
+        global.coop_kboss_owner_pid = global.coop_local_pid;
+        global.coop_kboss_takeover_pending = false;
+        if (main_inst != noone && instance_exists(main_inst))
+        {
+            main_inst.coop_was_puppet = false;
+        }
+    }
+    else if (global.coop_kboss_owner_pid <= 0 || !scrCoopBossKernelIsSlotConnectedInRoom(global.coop_kboss_owner_pid, my_rm))
     {
         global.coop_kboss_owner_pid = scrCoopBossKernelElectOwnerInRoom(my_rm);
     }
 
     if (peer_already_in_boss && instance_exists(objCoopManager))
     {
-        if (objCoopManager.pending_boss_rm == my_rm && (current_time - objCoopManager.pending_boss_ms) < 30000)
+        if (objCoopManager.pending_boss_rm == my_rm && (current_time - objCoopManager.pending_boss_ms) < 180000)
         {
             if (objCoopManager.pending_boss_hp1 > 0 && hp_inst != noone && instance_exists(hp_inst) && variable_instance_exists(hp_inst, "Hp"))
             {
@@ -1351,6 +1389,7 @@ function scrCoopBossKernelHandleTriggerPacket(arg0, arg1, arg2)
     {
         return 0;
     }
+    scrCoopBossKernelSyncSessionBinding();
     if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
         return 0;
@@ -1364,7 +1403,8 @@ function scrCoopBossKernelHandleTriggerPacket(arg0, arg1, arg2)
         objCoopManager.slot_in_boss[s_pid] = true;
     }
 
-    if (rhp1 > 0 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0))
+    var _trig_intro_wait = (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene());
+    if (rhp1 > 0 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0 || (_trig_intro_wait && global.coop_kboss_owner_pid == global.coop_local_pid)))
     {
         global.coop_kboss_room = rm_id;
         global.coop_kboss_kind = bkind;
@@ -1375,7 +1415,7 @@ function scrCoopBossKernelHandleTriggerPacket(arg0, arg1, arg2)
         }
     }
 
-    if (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    if (_trig_intro_wait)
     {
         scrCoopCachePendingBossState(rm_id, b_obj, rhp1, rhp2, rx, ry, true);
         return 0;
@@ -1575,6 +1615,7 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
     {
         return 0;
     }
+    scrCoopBossKernelSyncSessionBinding();
     if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
         return 0;
@@ -1587,7 +1628,8 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
         }
         objCoopManager.slot_in_boss[sender_pid] = true;
     }
-    if (auth_hp1 > 0 && sender_pid >= 1 && sender_pid <= 4 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0))
+    var _hp_intro_wait = (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene());
+    if (auth_hp1 > 0 && sender_pid >= 1 && sender_pid <= 4 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0 || (_hp_intro_wait && global.coop_kboss_owner_pid == global.coop_local_pid)))
     {
         global.coop_kboss_room = rm_id;
         global.coop_kboss_kind = bkind;
@@ -1597,7 +1639,7 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
             scrCoopBossKernelSetPhase(rm_id, bkind, 1);
         }
     }
-    if (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    if (_hp_intro_wait)
     {
         scrCoopCachePendingBossState(rm_id, b_obj, auth_hp1, auth_hp2, 0, 0, false);
         return 0;

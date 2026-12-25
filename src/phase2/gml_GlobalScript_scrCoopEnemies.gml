@@ -15,6 +15,10 @@ function scrCoopPickFnakkerTarget()
     var best_any = noone;
     var best_any_d = 999999;
     var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
+    if (scrCoopIsLocalInActiveBossFight() || (room == rm_18_9 && scrCoopIsRm18_9CombatActive()))
+    {
+        plist = scrCoopFilterActiveBossTargets(plist);
+    }
     var pcnt = plist[0];
 
     for (var _pi = 1; _pi <= pcnt; _pi += 1)
@@ -51,6 +55,11 @@ function scrCoopPickBlioneTarget()
     var best_any = noone;
     var best_any_d = 999999;
     var plist = scrCoopCollectRoomLivingPlayers(true, false, false);
+    var _blione_in_boss = (scrCoopIsLocalInActiveBossFight() || (room == rm_18_9 && scrCoopIsRm18_9CombatActive()));
+    if (_blione_in_boss)
+    {
+        plist = scrCoopFilterActiveBossTargets(plist);
+    }
     var pcnt = plist[0];
 
     for (var _pi = 1; _pi <= pcnt; _pi += 1)
@@ -76,6 +85,10 @@ function scrCoopPickBlioneTarget()
     if (best_any != noone && instance_exists(best_any))
     {
         return best_any;
+    }
+    if (_blione_in_boss && pcnt <= 0)
+    {
+        return noone;
     }
     return instance_nearest(x, y, parPlayer);
 }
