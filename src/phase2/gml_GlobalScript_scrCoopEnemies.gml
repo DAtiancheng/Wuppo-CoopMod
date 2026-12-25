@@ -1467,6 +1467,69 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
             rk.gravity = 0;
             scrSound(3);
         }
+        else if (obj_idx == objChefnaquerRock)
+        {
+            rk.hsp = vx;
+            rk.vsp = vy;
+            rk.grav = grav;
+            rk.hspeed = 0;
+            rk.vspeed = 0;
+            rk.gravity = 0;
+        }
+        else if (obj_idx == objFnakSlabRock)
+        {
+            rk.hspeed = vx;
+            rk.vspeed = vy;
+            rk.gravity = grav;
+            rk.cluster = false;
+            rk.alarm[0] = 62;
+            with (rk)
+            {
+                deltamove_convert();
+            }
+        }
+        else if (obj_idx == objEnemyProjectileMain)
+        {
+            rk.visible = true;
+            rk.TYPE = spr div 10000;
+            var _eps = (spr mod 10000) / 1000.0;
+            if (_eps <= 0)
+            {
+                _eps = 0.2;
+            }
+            rk.image_xscale = _eps;
+            rk.image_yscale = _eps;
+            rk.image_blend = round(ang_plus);
+            rk.hspeed = vx;
+            rk.vspeed = vy;
+            rk.gravity = grav;
+            rk.GRAVITY_BACKUP = grav;
+            with (rk)
+            {
+                deltamove_convert();
+            }
+        }
+        else if (obj_idx == objVerminBlopBounce)
+        {
+            rk.hsp = vx;
+            rk.vsp = vy;
+            rk.grav = grav;
+            rk.hspeed = 0;
+            rk.vspeed = 0;
+            rk.gravity = 0;
+            rk.image_xscale = 0.7;
+            rk.image_yscale = 0.7;
+            if (spr > 0)
+            {
+                rk.SCALE = spr / 1000.0;
+            }
+        }
+        else if (obj_idx == objBulgaWave)
+        {
+            rk.hspeed = vx;
+            rk.vspeed = 0;
+            rk.gravity = 0;
+        }
         else
         {
             rk.hspeed = vx;

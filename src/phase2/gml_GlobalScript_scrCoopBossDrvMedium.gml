@@ -1610,9 +1610,21 @@ function scrCoopIsSpierBlionePostTalkBusy()
             {
                 _inst_busy = true;
             }
-            else if (room == rm_18_9 && (!variable_instance_exists(id, "fix_stuckendsceneboss_check") || !fix_stuckendsceneboss_check) && ((variable_instance_exists(id, "bobo_is_paying") && bobo_is_paying) || (instance_exists(objBobo) && objBobo.curItem == 200 && variable_global_exists("RVAR") && global.RVAR[3] == 1) || (variable_global_exists("RVAR") && global.RVAR[3] == 1 && instance_number(objThrowItem) > 0)))
+            else
             {
-                _inst_busy = true;
+                var _money_id = (variable_global_exists("specialitem_id")) ? global.specialitem_id[1] : 200;
+                var _bobo_pay_hold = false;
+                if (instance_exists(objBobo))
+                {
+                    if (objBobo.curItem == _money_id || objBobo.WEAPTO == _money_id || (variable_instance_exists(objBobo, "CarryMoney") && objBobo.CarryMoney > 0 && variable_instance_exists(objBobo, "GiveToID") && objBobo.GiveToID == id) || objBobo.alarm[6] > 0 || (variable_instance_exists(objBobo, "throwItemTarget") && objBobo.throwItemTarget == id))
+                    {
+                        _bobo_pay_hold = true;
+                    }
+                }
+                if (room == rm_18_9 && ((variable_instance_exists(id, "INTRO") && INTRO == 100) || (variable_global_exists("RVAR") && global.RVAR[3] == 1 && (_bobo_pay_hold || (variable_instance_exists(id, "bobo_is_paying") && bobo_is_paying) || instance_number(objThrowItem) > 0)) || instance_number(objThrowItem) > 0))
+                {
+                    _inst_busy = true;
+                }
             }
         }
         if (_inst_busy)

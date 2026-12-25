@@ -788,6 +788,11 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
 
     group.QueuePrepend("gml_Object_objBulga_Alarm_4", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBulga_Alarm_4",
+        "t.hspeed = dir * 22;",
+        "t.hspeed = dir * 22;\n    scrCoopSendEnemyProj(objBulgaWave, t.x, t.y, t.hspeed, 0, 0, t.sprite_index, 0);"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBulga_Create_0",
         "selfDestructProg = 0;",
         "selfDestructProg = 0;\nangle2 = 0;"
@@ -798,7 +803,55 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
     );
     group.QueuePrepend("gml_Object_objOldTwnKneft1_Alarm_5", "if (scrCoopIsEnemyPuppet()) { alarmSet(5, 120); exit; }\n");
     group.QueuePrepend("gml_Object_objOldTwnKneft1_Alarm_6", "if (scrCoopIsEnemyPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objOldTwnKneft1_Alarm_6",
+        "sp.hsp = dir * (3 + random(1));",
+        "sp.hsp = dir * (3 + random(1));\n    scrCoopSendEnemyProj(objVerminBlopBounce, sp.x, sp.y, sp.hsp, sp.vsp, sp.grav, clamp(round(sp.SCALE * 1000), 100, 3000), 0);"
+    );
     group.QueuePrepend("gml_Object_objWaterKneft_Alarm_1", "if (scrCoopIsEnemyPuppet()) { alarmSet(1, 30); exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objWaterKneft_Alarm_1",
+        "side = sign(x - objBobo.x);",
+        "side = sign(x - scrCoopAnyLivingTargetX(x));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnef_Alarm_1",
+        "if (dir == sign(objBobo.x - x))",
+        "if (!scrCoopIsEnemyPuppet() && dir == sign(scrCoopAnyLivingTargetX(x) - x))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnefWater_Step_0",
+        "var bobdist = point_distance(x, y, objBobo.x, objBobo.y);",
+        "var bobdist = point_distance(x, y, scrCoopAnyLivingTargetX(x), scrCoopAnyLivingTargetY(y));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnefWater_Step_0",
+        "if (point_distance(x, y, objBobo.x, objBobo.y) < 150)",
+        "if (point_distance(x, y, scrCoopAnyLivingTargetX(x), scrCoopAnyLivingTargetY(y)) < 150)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objKnefWater_Alarm_1",
+        "if (ATTACKING)",
+        "if (ATTACKING && !scrCoopIsEnemyPuppet())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMuilkruip_Alarm_1",
+        "if (ATTACKING)",
+        "if (ATTACKING && !scrCoopIsEnemyPuppet())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objEnemyProjectileMain_Create_0",
+        "Tx = objBobo.x;\nTy = objBobo.y;",
+        "Tx = scrCoopAnyLivingTargetX(x);\nTy = scrCoopAnyLivingTargetY(y);"
+    );
+    group.QueuePrepend(
+        "gml_Object_objEnemyProjectileMain_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { visible = true; exit; }\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objEnemyProjectileMain_Alarm_0",
+        "\nscrCoopSendEnemyProj(objEnemyProjectileMain, x, y, d_hspeed, d_vspeed, d_gravity, clamp(round(image_xscale * 1000), 1, 9999) + (clamp(round(TYPE), 0, 5) * 10000), image_blend);\n"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objWaterKneft_Create_0",
         "rapidfire = 0;",
@@ -871,14 +924,46 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         "if (instance_exists(objBobo) && objBobo.PARALYZED)"
     );
 
-    // Sync Fnakker thrown rocks (objFnakRock & child objFnakiantRock) from Room Authority
+    // Sync Fnakker thrown rocks (objFnakRock & child objFnakiantRock / objChefnaquerRock / objFnakSlabRock) from Room Authority
     group.QueuePrepend(
         "gml_Object_objFnakRock_Alarm_0",
         "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { exit; }\n"
     );
     group.QueueAppend(
         "gml_Object_objFnakRock_Alarm_0",
-        "\nif (!FRIENDLY) { scrCoopSendEnemyProj(object_index, x, y, hspeed, vspeed, gravity, sprite_index, AngPlus); }\n"
+        "\nif (!FRIENDLY && object_index != objChefnaquerRock) { scrCoopSendEnemyProj(object_index, x, y, hspeed, vspeed, gravity, sprite_index, AngPlus); }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerRock_Alarm_0",
+        "if (instance_number(objBobo))\n{\n    hsp = abs(hsp) + random(2);\n    if (objBobo.x < x)\n    {\n        hsp *= -1;\n    }\n    if (objBobo.y < 272)\n    {\n        y -= 16;\n    }\n}",
+        "if (instance_number(objBobo) || instance_exists(objChefnaquer))\n{\n    var _chr_tx = instance_exists(objBobo) ? objBobo.x : x;\n    var _chr_ty = instance_exists(objBobo) ? objBobo.y : y;\n    if (instance_exists(objChefnaquer))\n    {\n        with (objChefnaquer)\n        {\n            _chr_tx = scrCoopBossTgtX();\n            _chr_ty = scrCoopBossTgtY();\n        }\n    }\n    hsp = abs(hsp) + random(2);\n    if (_chr_tx < x)\n    {\n        hsp *= -1;\n    }\n    if (_chr_ty < 272)\n    {\n        y -= 16;\n    }\n}"
+    );
+    group.QueuePrepend(
+        "gml_Object_objChefnaquerRock_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { exit; }\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objChefnaquerRock_Alarm_0",
+        "\nif (!FRIENDLY) { scrCoopSendEnemyProj(objChefnaquerRock, x, y, hsp, vsp, grav, sprite_index, 0); }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerRock_Step_0",
+        "if (objBobo.y > 288)",
+        "if (instance_exists(objBobo) && objBobo.y > 288)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerRock_Step_0",
+        "if (objBobo.y < 288 || y >= 368)",
+        "if ((instance_exists(objBobo) && objBobo.y < 288) || y >= 368)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrFnakkerAnimations",
+        "case objFnakSlab1:\n                                        var i = instance_create(x + (10 * dir), y - 15, objFnakSlabRock);",
+        "case objFnakSlab1:\n                                        var i = instance_create(x + (10 * dir), y - 15, objFnakSlabRock);\n                                        scrCoopSendEnemyProj(objFnakSlabRock, i.x, i.y, i.d_hspeed, -6, 0.125, i.sprite_index, 0);"
+    );
+    group.QueuePrepend(
+        "gml_Object_objFnakSlabRock_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { cluster = false; }\n"
     );
 }
 
@@ -1298,6 +1383,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Step_0",
+        "scrCreateDialogue(\"Blione\", \"SpierBlioneChangedWehaWhilePaying\", id);",
+        "if (instance_exists(objBobo) && objBobo.GiveToID == id) { objBobo.CarryMoney = 0; objBobo.GiveToID = noone; }\n            scrCreateDialogue(\"Blione\", \"SpierBlioneChangedWehaWhilePaying\", id);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Step_0",
         "if (objBobo.curItem == 200)",
         "if (instance_exists(objBobo) && objBobo.curItem == 200)"
     );
@@ -1322,9 +1412,24 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if (room == rm_18_9 && scrCoopShouldSkipSpierBlioneFightToMercy()) { exit; }\n    angry = true;\n    if (instance_exists(objBlione1))\n    {\n        with (objBlione1) { angry = true; }\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_11",
+        "else if (INTRO == 100)\n{\n    scrCreateDialogue(\"Blione\", \"SpierBlionePaid\", id);\n}",
+        "else if (INTRO == 100)\n{\n    INTRO = 2;\n    if (instance_exists(objBobo)) { objBobo.CarryMoney = 0; objBobo.GiveToID = noone; }\n    scrCreateDialogue(\"Blione\", \"SpierBlionePaid\", id);\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlione_Alarm_1",
         "if (objSpierBlioneHuis1.x > x)",
         "if (instance_exists(objSpierBlioneHuis1) && objSpierBlioneHuis1.x > x)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_1",
+        "fix_stuckendsceneboss_check = 1;",
+        "if (instance_exists(objBobo) && objBobo.GiveToID == id) { objBobo.CarryMoney = 0; objBobo.GiveToID = noone; }\n        fix_stuckendsceneboss_check = 1;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objSpierBlione_Alarm_1",
+        "scrBoboGrabCoins(global.RVAR[1]);",
+        "global.RVAR[3] = 1;\n            fix_stuckendsceneboss_check = 0;\n            scrBoboGrabCoins(global.RVAR[1]);"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objSpierBlioneHuis1_Step_0",

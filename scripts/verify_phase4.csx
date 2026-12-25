@@ -661,6 +661,39 @@ string gmlStickCol_v = DecompileSingle("gml_Object_objSpierBlioneThrowStick_Coll
 if (!gmlSpierHuisStep_v.Contains("scrCoopAmIRoomAuthority") || !gmlSpierHuisStep_v.Contains("scrCoopOnSpierBlioneHuisSpawnGuard") || !gmlDefSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlSpierStep.Contains("scrCoopAmIBossAuthority") || !gmlBlioneSlashCol_v.Contains("scrCoopIsSpierBlionePostFightPeace") || !gmlStickCol_v.Contains("scrCoopIsSpierBlionePostFightPeace"))
     throw new Exception("Regression: objSpierBlioneHuis1_Step_0 missing scrCoopAmIRoomAuthority guard, or Definitive/SpierBlione/Slash/ThrowStick missing authority & dialogue/peace guards!");
 
+string gmlSpierAlarm1_v = DecompileSingle("gml_Object_objSpierBlione_Alarm_1");
+string gmlSpierAlarm11_v = DecompileSingle("gml_Object_objSpierBlione_Alarm_11");
+if (!gmlBossDrvMedium.Contains("WEAPTO") || !gmlBossDrvMedium.Contains("CarryMoney") || !gmlBossDrvMedium.Contains("GiveToID") || !gmlSpierAlarm11_v.Contains("CarryMoney = 0") || !gmlSpierAlarm1_v.Contains("fix_stuckendsceneboss_check = 0"))
+    throw new Exception("Regression: SpierBlione PayMoney WEAPTO/CarryMoney/GiveToID hold protection or INTRO==100 / Alarm_1 reset missing!");
+
+string gmlFnakRockAlarm0_v = DecompileSingle("gml_Object_objFnakRock_Alarm_0");
+string gmlChefRockAlarm0_v = DecompileSingle("gml_Object_objChefnaquerRock_Alarm_0");
+string gmlChefRockStep0_v = DecompileSingle("gml_Object_objChefnaquerRock_Step_0");
+string gmlFnakAni_v = DecompileSingle("gml_GlobalScript_scrFnakkerAnimations");
+string gmlSlabRockAlarm0_v = DecompileSingle("gml_Object_objFnakSlabRock_Alarm_0");
+string gmlEnemyProjCreate_v = DecompileSingle("gml_Object_objEnemyProjectileMain_Create_0");
+string gmlEnemyProjAlarm0_v = DecompileSingle("gml_Object_objEnemyProjectileMain_Alarm_0");
+string gmlKnefAlarm1_v = DecompileSingle("gml_Object_objKnef_Alarm_1");
+string gmlWaterKneftAlarm1_v = DecompileSingle("gml_Object_objWaterKneft_Alarm_1");
+string gmlOldKneftAlarm6_v = DecompileSingle("gml_Object_objOldTwnKneft1_Alarm_6");
+string gmlBulgaAlarm4_v = DecompileSingle("gml_Object_objBulga_Alarm_4");
+int chefRockObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objChefnaquerRock"));
+int slabRockObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objFnakSlabRock"));
+int enemyProjObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objEnemyProjectileMain"));
+int verminBlopObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objVerminBlopBounce"));
+int bulgaWaveObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objBulgaWave"));
+bool hasChefRockRx = gmlCoopEnemies.Contains("obj_idx == objChefnaquerRock") || gmlCoopEnemies.Contains($"obj_idx == {chefRockObjId}");
+bool hasSlabRockRx = gmlCoopEnemies.Contains("obj_idx == objFnakSlabRock") || gmlCoopEnemies.Contains($"obj_idx == {slabRockObjId}");
+bool hasEnemyProjRx = gmlCoopEnemies.Contains("obj_idx == objEnemyProjectileMain") || gmlCoopEnemies.Contains($"obj_idx == {enemyProjObjId}");
+bool hasVerminBlopRx = gmlCoopEnemies.Contains("obj_idx == objVerminBlopBounce") || gmlCoopEnemies.Contains($"obj_idx == {verminBlopObjId}");
+bool hasBulgaWaveRx = gmlCoopEnemies.Contains("obj_idx == objBulgaWave") || gmlCoopEnemies.Contains($"obj_idx == {bulgaWaveObjId}");
+if ((!gmlFnakRockAlarm0_v.Contains("!= objChefnaquerRock") && !gmlFnakRockAlarm0_v.Contains($"!= {chefRockObjId}")) || !gmlChefRockAlarm0_v.Contains("scrCoopSendEnemyProj") || !gmlChefRockAlarm0_v.Contains("scrCoopBossTgtX") || !gmlChefRockStep0_v.Contains("instance_exists(") || !hasChefRockRx)
+    throw new Exception("Regression: objChefnaquerRock cross-peer hsp/vsp projectile sync or Step_0 null-guard missing!");
+if (!gmlFnakAni_v.Contains("scrCoopSendEnemyProj") || (!gmlSlabRockAlarm0_v.Contains("cluster = false") && !gmlSlabRockAlarm0_v.Contains("cluster = 0")) || !hasSlabRockRx)
+    throw new Exception("Regression: objFnakSlabRock mother-rock cross-peer projectile sync or remote cluster=false suppression missing!");
+if (!gmlEnemyProjCreate_v.Contains("scrCoopAnyLivingTargetX") || !gmlEnemyProjAlarm0_v.Contains("scrCoopSendEnemyProj") || !gmlEnemyProjAlarm0_v.Contains("d_hspeed") || !gmlKnefAlarm1_v.Contains("scrCoopAnyLivingTargetX") || !gmlWaterKneftAlarm1_v.Contains("scrCoopAnyLivingTargetX") || !gmlOldKneftAlarm6_v.Contains("scrCoopSendEnemyProj") || !gmlBulgaAlarm4_v.Contains("scrCoopSendEnemyProj") || !hasEnemyProjRx || !hasVerminBlopRx || !hasBulgaWaveRx)
+    throw new Exception("Regression: Sewer Vermin wave / overworld projectile sync (objEnemyProjectileMain / objVerminBlopBounce / objBulgaWave) missing!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)
