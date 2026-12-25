@@ -1089,6 +1089,17 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
         objCoopManager.slot_in_boss[s_pid] = true;
     }
 
+    if (r_hp1 > 0 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0))
+    {
+        global.coop_kboss_room = rm_id;
+        global.coop_kboss_kind = bkind;
+        global.coop_kboss_owner_pid = s_pid;
+        if (global.coop_kboss_phase < 1)
+        {
+            scrCoopBossKernelSetPhase(rm_id, bkind, 1);
+        }
+    }
+
     if (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
         scrCoopCachePendingBossState(rm_id, b_obj, r_hp1, r_hp2, rx, ry, true);
@@ -1353,6 +1364,17 @@ function scrCoopBossKernelHandleTriggerPacket(arg0, arg1, arg2)
         objCoopManager.slot_in_boss[s_pid] = true;
     }
 
+    if (rhp1 > 0 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0))
+    {
+        global.coop_kboss_room = rm_id;
+        global.coop_kboss_kind = bkind;
+        global.coop_kboss_owner_pid = s_pid;
+        if (global.coop_kboss_phase < 1)
+        {
+            scrCoopBossKernelSetPhase(rm_id, bkind, 1);
+        }
+    }
+
     if (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {
         scrCoopCachePendingBossState(rm_id, b_obj, rhp1, rhp2, rx, ry, true);
@@ -1564,6 +1586,16 @@ function scrCoopBossKernelHandleHpSync(arg0, arg1, arg2, arg3, arg4, arg5)
             scrCoopNoteSlotEnteredBoss(sender_pid, rm_id);
         }
         objCoopManager.slot_in_boss[sender_pid] = true;
+    }
+    if (auth_hp1 > 0 && sender_pid >= 1 && sender_pid <= 4 && (global.coop_kboss_room != rm_id || global.coop_kboss_owner_pid <= 0))
+    {
+        global.coop_kboss_room = rm_id;
+        global.coop_kboss_kind = bkind;
+        global.coop_kboss_owner_pid = sender_pid;
+        if (global.coop_kboss_phase < 1)
+        {
+            scrCoopBossKernelSetPhase(rm_id, bkind, 1);
+        }
     }
     if (global.coop_bdrv_protect_intro[bkind] && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
     {

@@ -536,6 +536,11 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "if (do_dmg)\n    {\n        if (arg[0] == id)\n        {\n            Hp[1] -= ZeDamage;\n        }\n        else\n        {\n            arg[0].Hp[1] -= ZeDamage;\n        }\n        scrCoopOnLocalEnemyDamaged(arg[0], arg[1], ZeDamage, arg[3], arg[4]);\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrEnemyGotHit",
+        "default:\n                    if (!angry)",
+        "default:\n                    if (!angry && !scrCoopIsSpierBlionePostFightPeace())"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrEnemyDie",
         "instance_destroy();\n        global.totenemiesKilled += 1;",
         "instance_destroy();\n        global.totenemiesKilled += 1;\n        if (object_index == parFnak || object_is_ancestor(object_index, parFnak)) { scrCoopOnParFnakDied(); }"

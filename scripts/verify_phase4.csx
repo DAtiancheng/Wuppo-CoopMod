@@ -614,6 +614,12 @@ if ((!gmlCoopBossReg.Contains("objSpierBlioneHuis1") && !gmlCoopBossReg.Contains
     throw new Exception("Regression: scrCoopBossRegistry rm_18_9 co-op prereq bypass (objSpierBlioneHuis1) missing or false idle INTRO<=1 cutscene block still present!");
 if (!gmlBossDrvMedium.Contains("scrCoopEnsureSpierBlioneOutOfHouse") || !gmlBossDrvMedium.Contains("pending_spierblione") || !gmlBossDrvMedium.Contains("scrCoopOnLocalSpierBlioneMercy") || !gmlBossDrvMedium.Contains("coop_spier_mercy_tx") || !gmlBossDrvMedium.Contains("scrCoopOnLocalSpierBlioneFledHome") || !gmlSpierHuisStep_v.Contains("scrCoopOnLocalSpierBlioneFledHome") || gmlDefSpierStep.Contains("objBobo.x"))
     throw new Exception("Regression: SpierBlione (bkind=7) missing out-of-house spawn, pending_boss catch-up, mercy TX flag, fled-home pkt=39 hook, or Definitive controller still has raw objBobo.x!");
+string gmlEnemyGotHit_v = DecompileSingle("gml_GlobalScript_scrEnemyGotHit");
+int protectIntroLockCount = System.Text.RegularExpressions.Regex.Matches(gmlBossKernel, @"scrCoopBossKernelSetPhase\(rm_id,\s*bkind,\s*1\)").Count;
+if (protectIntroLockCount < 3)
+    throw new Exception($"Regression: scrCoopBossKernel protect_intro sticky owner_pid pre-lock (SetPhase(..., 1)) expected >= 3 handlers, got {protectIntroLockCount}!");
+if (!gmlBossDrvMedium.Contains("scrCoopIsSpierBlionePostFightPeace") || !gmlEnemyGotHit_v.Contains("scrCoopIsSpierBlionePostFightPeace") || !gmlBossDrvMedium.Contains("scrCoopPacifySpierBlioneGuards") || !gmlBossDrvMedium.Contains("scrCoopBossKernelSlideOutBossHP") || !gmlBossDrvMedium.Contains("coop_spier_mercy_pos_synced") || !gmlBossDrvMedium.Contains("scrCoopBossKernelSetPhase(room, 7, 2)"))
+    throw new Exception("Regression: SpierBlione missing post-fight guard pacification, scrEnemyGotHit peace guard, SlideOutBossHP on mercy, stop-pos sync, or pending_spierblione phase=2 promotion!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
