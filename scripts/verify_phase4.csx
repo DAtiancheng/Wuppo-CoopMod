@@ -769,6 +769,25 @@ if (!gmlBkP1DefStep_v.Contains("scrCoopPuppetStepBoss") || !gmlBkP1DefStep_v.Con
 if (!gmlBkP2DefStep_v.Contains("scrCoopBossTgtX") || !gmlBkP2DefStep_v.Contains("scrCoopBossTgtY") || gmlBkP2DefStep_v.Contains("point_direction(x, y, objBobo.x, objBobo.y)"))
     throw new Exception("Regression: objBankkrentDefinitiveController_Step_0 missing multi-player scrCoopBossTgtX/Y targeting or still contains hardcoded point_direction to objBobo!");
 
+// Phase 2C playtest patch checks: deterministic living-player fire-splitting, cross-peer projectile trajectory sync, and downed corpse protection
+string gmlMinikrentStep_v = DecompileSingle("gml_Object_objMinikrentBash_Step_0");
+string gmlSpiritBombStep_v = DecompileSingle("gml_Object_objBankkrentSpiritBomb_Step_0");
+string gmlBkBulletCreate_v = DecompileSingle("gml_Object_objBankkrentBullet_Create_0");
+string gmlBkBulletAlarm0_v = DecompileSingle("gml_Object_objBankkrentBullet_Alarm_0");
+string gmlBkHyperCrackStep_v = DecompileSingle("gml_Object_objBankkrentHyperCrack_Step_0");
+int bkFredrickObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objBankkrentFredrick"));
+int bkBulletObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objBankkrentBullet"));
+if (!gmlCoopAdapters.Contains("scrCoopIsTargetPlayerAlive") || !gmlCoopAdapters.Contains("scrCoopResolveLivingPlayerByPid") || !gmlCoopAdapters.Contains("scrCoopPickDeterministicLivingPlayer"))
+    throw new Exception("Regression: scrCoopBossAdapters missing scrCoopIsTargetPlayerAlive, scrCoopResolveLivingPlayerByPid, or scrCoopPickDeterministicLivingPlayer!");
+if (gmlMinikrentStep_v.Contains("objBobo.x") || gmlSpiritBombStep_v.Contains("objBobo.x") || gmlBkBulletCreate_v.Contains("objBobo.x") || gmlBkBulletAlarm0_v.Contains("objBobo.x") || gmlBkHyperCrackStep_v.Contains("objBobo.x"))
+    throw new Exception("Regression: Bankkrent sub-projectiles (MinikrentBash / SpiritBomb / Bullet / HyperCrack) still contain hardcoded objBobo.x targeting!");
+bool hasFredrickProjRx = fnBossProj.Contains("objBankkrentFredrick") || fnBossProj.Contains($"obj_idx == {bkFredrickObjId}");
+bool hasBkBulletProjRx = fnBossProj.Contains("objBankkrentBullet") || fnBossProj.Contains($"obj_idx == {bkBulletObjId}");
+if (!hasFredrickProjRx || !hasBkBulletProjRx)
+    throw new Exception("Regression: scrCoopHandleBossProjPacket (pkt=34) missing objBankkrentFredrick or objBankkrentBullet receiver branch!");
+if (!gmlBkP2DefStep_v.Contains("coop_downed") || !gmlBkP2DefStep_v.Contains("scrCoopPickDeterministicLivingPlayer") || !gmlBossDrvHeavy.Contains("coop_net_tgt_pid") || !gmlBossDrvHeavy.Contains("(_mwave_code & 31) << 2"))
+    throw new Exception("Regression: objBankkrentDefinitiveController_Step_0 / scrCoopBossDrvHeavy missing downed-corpse burn/vortex guard, deterministic fire-splitting, or tgt_pid/bomb_side/missile_wave_at sync!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

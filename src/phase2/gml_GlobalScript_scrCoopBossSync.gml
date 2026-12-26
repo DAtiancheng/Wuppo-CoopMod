@@ -593,6 +593,66 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         }
         return 1;
     }
+    if (obj_idx == objBankkrentFredrick)
+    {
+        var _fr = instance_create(px, py, objBankkrentFredrick);
+        if (instance_exists(_fr))
+        {
+            if (grav > 0.5)
+            {
+                _fr.sprite_index = sprBankMiniRockBulletNight;
+            }
+            if (instance_exists(objBankkrentDefinitiveController))
+            {
+                _fr.dmg = objBankkrentDefinitiveController.dmg_fredrick;
+            }
+            if (_fr.gravity != 0)
+            {
+                _fr.hspeed = vx;
+                _fr.vspeed = vy;
+                with (_fr) { deltamove_convert(); }
+            }
+            else
+            {
+                var _fr_dg = variable_instance_exists(_fr, "d_gravity") ? _fr.d_gravity : 0;
+                var _fr_df = variable_instance_exists(_fr, "d_friction") ? _fr.d_friction : 0;
+                with (_fr) { deltamove_ini(vx, vy, _fr_dg, _fr_df); }
+            }
+        }
+        scrSoundSpec(387);
+        return 1;
+    }
+    if (obj_idx == objBankkrentBullet)
+    {
+        var _mb = instance_create(px, py, objBankkrentBullet);
+        if (instance_exists(_mb))
+        {
+            _mb.coop_is_remote = true;
+            _mb.gotATarget = true;
+            var _real_grav = grav;
+            if (grav > 5)
+            {
+                _real_grav = grav - 10;
+                _mb.sprite_index = sprBankMudBulletNight;
+                _mb.SoundStyle = 1;
+            }
+            if (instance_exists(objBankkrentDefinitiveController))
+            {
+                _mb.dmg = objBankkrentDefinitiveController.dmg_roam;
+            }
+            with (_mb)
+            {
+                alarmSet(0, -1);
+                hspeed = 0;
+                vspeed = 0;
+                gravity = 0;
+                friction = 0;
+                deltamove_ini(vx, vy, _real_grav, 0);
+            }
+        }
+        scrSoundSpec(368);
+        return 1;
+    }
 
     var bp = instance_create(px, py, obj_idx);
     if (instance_exists(bp))

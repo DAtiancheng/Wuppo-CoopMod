@@ -1952,8 +1952,23 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend("gml_Object_objBankkrent_Alarm_11", "if (scrCoopShouldSuppressBankkrentBlink()) { alarmSet(11, 30); exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
+        "with (objBankkrent)\n                {\n                    LookTarget = objBobo.id;\n                    mouth_img = 4;",
+        "with (objBankkrent)\n                {\n                    LookTarget = scrCoopAnyLivingTargetInst();\n                    mouth_img = 4;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
         "if (irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = objBobo.id;",
         "if (!scrCoopShouldSuppressBankkrentP1Ai() && irandom(100) == 1)\n                {\n                    objBankkrent.LookTarget = scrCoopAnyLivingTargetInst();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
+        "if (!Explobol)\n                            {\n                                with (objBankkrent)\n                                {\n                                    LookTarget = objBobo.id;\n                                }\n                            }",
+        "if (!Explobol)\n                            {\n                                with (objBankkrent)\n                                {\n                                    LookTarget = scrCoopAnyLivingTargetInst();\n                                }\n                            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
+        "STAGE = 1;\n                            objBankkrent.LookTarget = objBobo.id;",
+        "STAGE = 1;\n                            objBankkrent.LookTarget = scrCoopAnyLivingTargetInst();"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDayOne5_objBankkrentBossController_EndStep",
@@ -1978,6 +1993,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueuePrepend(
         "gml_Object_objBankkrentBossController_Step_0",
         "if (room == rm_39_402 && !instance_exists(objBankkrentDefinitivePhase1Controller)) { if (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); } else { scrCoopOnBossAuthorityStep(); } }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+        "mouth_img = 4;\n                    LookTarget = instance_nearest(x, y, objBobo);",
+        "mouth_img = 4;\n                    LookTarget = scrCoopAnyLivingTargetInst();"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
@@ -2010,9 +2030,44 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "if (final_cutscene_buildup > 0)\n        {\n            final_cutscene_buildup -= global.DELTA;\n            if (scrCoopIsBankkrent2Puppet() && final_cutscene_buildup < 2)\n            {\n                final_cutscene_buildup = 2;\n            }\n        }"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMinikrentBash_Step_0",
+        "x_off = 0;\n    y_off = 0;\n    var targdir = point_direction(x, y, objBobo.x + x_off, objBobo.y + y_off);",
+        "x_off = 0;\n    y_off = 0;\n    var _mk_tgt = scrCoopPickDeterministicLivingPlayer(order_id);\n    var targdir = point_direction(x, y, _mk_tgt.x + x_off, _mk_tgt.y + y_off);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objMinikrentBash_Step_0",
+        "if (objBobo.x < x)\n        {\n            DIR = -1;\n        }",
+        "if (_mk_tgt.x < x)\n        {\n            DIR = -1;\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentSpiritBomb_Step_0",
+        "eff_a += global.DELTA_HUD;\n        direction = point_direction(x, y, objBobo.x, objBobo.y);",
+        "eff_a += global.DELTA_HUD;\n        var _sb_tgt = scrCoopAnyLivingTargetInst();\n        direction = point_direction(x, y, _sb_tgt.x, _sb_tgt.y);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentBullet_Create_0",
+        "var Tx = objBobo.x;\nvar Ty = objBobo.y;\nwith (objBankkrent)\n{\n    if (LookTarget != -1)\n    {\n        if (instance_exists(LookTarget))\n        {\n            Tx = LookTarget.x;\n            Ty = LookTarget.y;\n        }\n    }\n}",
+        "var Tx = scrCoopAnyLivingTargetX(x);\nvar Ty = scrCoopAnyLivingTargetY(y);\nwith (objBankkrent)\n{\n    if (LookTarget != -1)\n    {\n        if (instance_exists(LookTarget) && ((LookTarget.object_index != objBobo && LookTarget.object_index != obj_remote_wum) || scrCoopIsTargetPlayerAlive(LookTarget)))\n        {\n            Tx = LookTarget.x;\n            Ty = LookTarget.y;\n        }\n    }\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentBullet_Alarm_0",
+        "var Tx = objBobo.x;\nvar Ty = objBobo.y;\nwith (objBankkrent)\n{\n    if (LookTarget != -1 && instance_exists(LookTarget))\n    {\n        Tx = LookTarget.x;\n        Ty = LookTarget.y;\n    }\n}",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { exit; }\nif (scrCoopShouldSuppressBankkrentP1Ai() || scrCoopIsBankkrent2Puppet()) { instance_destroy(); exit; }\nvar Tx = scrCoopAnyLivingTargetX(x);\nvar Ty = scrCoopAnyLivingTargetY(y);\nif (variable_instance_exists(id, \"coop_targ_x\") && variable_instance_exists(id, \"coop_targ_y\"))\n{\n    Tx = coop_targ_x;\n    Ty = coop_targ_y;\n}\nelse if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n{\n    var _b_tgt = scrCoopPickDeterministicLivingPlayer(round(current_time / 50));\n    if (_b_tgt != noone && instance_exists(_b_tgt))\n    {\n        Tx = _b_tgt.x;\n        Ty = _b_tgt.y;\n    }\n}\nelse\n{\n    with (objBankkrent)\n    {\n        if (LookTarget != -1 && instance_exists(LookTarget) && scrCoopIsTargetPlayerAlive(LookTarget))\n        {\n            Tx = LookTarget.x;\n            Ty = LookTarget.y;\n        }\n    }\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentBullet_Alarm_0",
+        "gravity *= tmult;\ndeltamove_convert();",
+        "gravity *= tmult;\ndeltamove_convert();\nscrCoopSendBossProj(objBankkrentBullet, x, y, d_hspeed, d_vspeed, d_gravity + ((SoundStyle == 1) ? 10 : 0));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentHyperCrack_Step_0",
+        "var PTDT = point_direction(tx[t], ty[t], objBobo.x, objBobo.y);",
+        "var _hc_tgt = scrCoopAnyLivingTargetInst();\n            var PTDT = point_direction(tx[t], ty[t], _hc_tgt.x, _hc_tgt.y);"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
         "var tpd = point_direction(x, y, objBobo.x, objBobo.y);\n                                        launched = 1;",
-        "var tpd = point_direction(x, y, _bk2_tx, _bk2_ty);\n                                        launched = 1;"
+        "var _mk0 = scrCoopPickDeterministicLivingPlayer(order_id);\n                                        var tpd = point_direction(x, y, _mk0.x, _mk0.y);\n                                        launched = 1;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
@@ -2026,6 +2081,11 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var colbobo = instance_place(x, y, objBobo);",
+        "var colbobo = ((!variable_global_exists(\"coop_downed\") || !global.coop_downed) && instance_exists(objBobo) && objBobo.DEAD == 0) ? instance_place(x, y, objBobo) : noone;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
         "if (objBobo.x > (x + 5))\n                            {\n                                hsp += (tspd * global.DELTA);\n                            }\n                            else if (objBobo.x < (x - 5))\n                            {\n                                hsp -= (tspd * global.DELTA);\n                            }",
         "if (_bk2_tx > (x + 5))\n                            {\n                                hsp += (tspd * global.DELTA);\n                            }\n                            else if (_bk2_tx < (x - 5))\n                            {\n                                hsp -= (tspd * global.DELTA);\n                            }"
     );
@@ -2036,8 +2096,13 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
-        "scrSoundSpec(387);\n                            t.direction = point_direction(x, y, objBobo.x, objBobo.y);\n                            t.speed = 4 + random(2);",
-        "scrSoundSpec(387);\n                            t.direction = point_direction(x, y, _bk2_tx, _bk2_ty);\n                            t.speed = 4 + random(2);"
+        "var tbobdist = point_distance(x, y, objBobo.x, objBobo.y);\n                    if (tbobdist < 120)",
+        "var tbobdist = point_distance(x, y, objBobo.x, objBobo.y);\n                    if (tbobdist < 120 && (!variable_global_exists(\"coop_downed\") || !global.coop_downed) && instance_exists(objBobo) && objBobo.DEAD == 0)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (progloop > tbul_delay)\n                        {\n                            with (objBankkrent)\n                            {\n                                mouth_img = 8;\n                            }\n                            progloop = 0;\n                            var t = instance_create(x, y + 46, objBankkrentFredrick);\n                            if (phase >= 3 && MUSIC_CHANGED)\n                            {\n                                t.sprite_index = sprBankMiniRockBulletNight;\n                            }\n                            t.dmg = dmg_fredrick;\n                            scrSoundSpec(387);\n                            t.direction = point_direction(x, y, objBobo.x, objBobo.y);\n                            t.speed = 4 + random(2);\n                            t.vspeed = -10 + random(3);\n                            with (t)\n                            {\n                                deltamove_convert();\n                            }\n                        }",
+        "if (progloop > tbul_delay)\n                        {\n                            with (objBankkrent)\n                            {\n                                mouth_img = 8;\n                            }\n                            progloop = 0;\n                            if (!scrCoopIsBankkrent2Puppet())\n                            {\n                                if (!variable_instance_exists(id, \"coop_fred_rr\")) { coop_fred_rr = 0; }\n                                var _fr_tgt = scrCoopPickDeterministicLivingPlayer(coop_fred_rr);\n                                coop_fred_rr += 1;\n                                var t = instance_create(x, y + 46, objBankkrentFredrick);\n                                if (phase >= 3 && MUSIC_CHANGED)\n                                {\n                                    t.sprite_index = sprBankMiniRockBulletNight;\n                                }\n                                t.dmg = dmg_fredrick;\n                                scrSoundSpec(387);\n                                t.direction = point_direction(x, y, _fr_tgt.x, _fr_tgt.y);\n                                t.speed = 4 + random(2);\n                                t.vspeed = -10 + random(3);\n                                with (t)\n                                {\n                                    deltamove_convert();\n                                }\n                                scrCoopSendBossProj(objBankkrentFredrick, t.x, t.y, t.d_hspeed, t.d_vspeed, (phase >= 3 && MUSIC_CHANGED) ? 1 : 0);\n                            }\n                        }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
@@ -2051,8 +2116,13 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var t = instance_create(x, y, objBankkrentShockwave);\n                        t.force = 30;\n                        with (bomb_id)",
+        "var t = instance_create(x, y, objBankkrentShockwave);\n                        t.force = 30;\n                        if (!scrCoopIsBankkrent2Puppet()) { scrCoopSendBossSnapshotNow(0, 0); }\n                        with (bomb_id)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
         "scrParticle(random_range(x - 64, x + 64), random_range(y - 64, y + 64), 48, 20);\n                            tpd = point_direction(x, y, objBobo.x, objBobo.y);\n                            repeat (3)",
-        "scrParticle(random_range(x - 64, x + 64), random_range(y - 64, y + 64), 48, 20);\n                            tpd = point_direction(x, y, _bk2_tx, _bk2_ty);\n                            repeat (3)"
+        "scrParticle(random_range(x - 64, x + 64), random_range(y - 64, y + 64), 48, 20);\n                            tpd = point_direction(x, y, _bk2_tx, _bk2_ty);\n                            direction = tpd;\n                            repeat (3)"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
@@ -2066,8 +2136,18 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "with (objBobo)\n                    {\n                        if (vsp > -3 && y > other.y)",
+        "with (objBobo)\n                    {\n                        if ((variable_global_exists(\"coop_downed\") && global.coop_downed) || DEAD != 0) { break; }\n                        if (vsp > -3 && y > other.y)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
         "if (prog >= tposition_switch)\n                    {\n                        if (triple_at > 4)",
         "if (prog >= tposition_switch && !scrCoopIsBankkrent2Puppet())\n                    {\n                        if (triple_at > 4)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (progloop >= t_shoot_delay)\n                            {\n                                progloop = 0;\n                                var t = instance_create(x, y + 50, objBankkrentBullet);\n                                t.dmg = dmg_roam;\n                                if (phase >= 3 && MUSIC_CHANGED)\n                                {\n                                    t.sprite_index = sprBankMudBulletNight;\n                                    t.SoundStyle = 1;\n                                }\n                                scrSoundSpec(368);\n                            }",
+        "if (progloop >= t_shoot_delay)\n                            {\n                                progloop = 0;\n                                if (!scrCoopIsBankkrent2Puppet())\n                                {\n                                    if (!variable_instance_exists(id, \"coop_mud_rr\")) { coop_mud_rr = 0; }\n                                    var _mb_tgt = scrCoopPickDeterministicLivingPlayer(coop_mud_rr);\n                                    coop_mud_rr += 1;\n                                    var t = instance_create(x, y + 50, objBankkrentBullet);\n                                    t.coop_targ_x = _mb_tgt.x;\n                                    t.coop_targ_y = _mb_tgt.y;\n                                    t.dmg = dmg_roam;\n                                    if (phase >= 3 && MUSIC_CHANGED)\n                                    {\n                                        t.sprite_index = sprBankMudBulletNight;\n                                        t.SoundStyle = 1;\n                                    }\n                                    scrSoundSpec(368);\n                                }\n                            }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",

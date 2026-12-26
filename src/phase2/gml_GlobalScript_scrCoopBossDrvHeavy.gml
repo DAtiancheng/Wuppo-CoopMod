@@ -3623,14 +3623,70 @@ function scrCoopShouldSuppressBankkrentBlink()
     return false;
 }
 
+function scrCoopCanOverrideBankkrentLookTarget(arg0)
+{
+    var bk_body = arg0;
+    if (bk_body == noone || bk_body <= 0 || !instance_exists(bk_body) || instance_exists(objDSendgameController))
+    {
+        return false;
+    }
+    var cur_lt = variable_instance_exists(bk_body, "LookTarget") ? bk_body.LookTarget : -1;
+    if (cur_lt > 0 && instance_exists(cur_lt))
+    {
+        var lt_obj = cur_lt.object_index;
+        if (lt_obj == objLastMudBall || lt_obj == objBlank || lt_obj == objBankkrentLightblockmud || lt_obj == objDSendgameController)
+        {
+            return false;
+        }
+    }
+    var my_rm = scrCoopGetActualRoom();
+    if ((my_rm == rm_1002_8 || my_rm == rm_1002_8_undefinitive) && instance_exists(objBankkrentDefinitiveController))
+    {
+        var _bk2 = instance_find(objBankkrentDefinitiveController, 0);
+        return (_bk2.ACTIVE && !_bk2.final_cutscene);
+    }
+    if (my_rm == rm_39_402)
+    {
+        if (instance_exists(objBankkrentBossController))
+        {
+            var _bkc = instance_find(objBankkrentBossController, 0);
+            if (_bkc.Crying || _bkc.Dissapear || _bkc.FadeOut)
+            {
+                return false;
+            }
+        }
+        if (instance_exists(objBankkrentDefinitivePhase1Controller))
+        {
+            var _bkp1 = instance_find(objBankkrentDefinitivePhase1Controller, 0);
+            return (_bkp1.Hp[1] > 0 && _bkp1.state >= 4);
+        }
+        if (instance_exists(objBankkrentBossController))
+        {
+            var _bk1 = instance_find(objBankkrentBossController, 0);
+            return (_bk1.BOSS_FASE == 1 && _bk1.STAGE >= 1 && _bk1.Hitable);
+        }
+    }
+    return false;
+}
+
 function scrCoopPackBankkrentBodyToIo()
 {
     global.coop_kboss_io_spr = 0;
+    var _auth_tgt = scrCoopAnyLivingTargetInst();
+    var _tpid = scrCoopIsTargetPlayerAlive(_auth_tgt) ? scrCoopGetPlayerInstPid(_auth_tgt) : 0;
+    global.coop_kboss_io_flags = global.coop_kboss_io_flags | ((_tpid & 7) << 10);
     if (!instance_exists(objBankkrent))
     {
         return 0;
     }
     var bk_body = instance_find(objBankkrent, 0);
+    if (_auth_tgt != noone && instance_exists(_auth_tgt) && scrCoopCanOverrideBankkrentLookTarget(bk_body))
+    {
+        if (bk_body.LookTarget != _auth_tgt)
+        {
+            bk_body.LookTarget = _auth_tgt;
+        }
+    }
     var _bvx = bk_body.hsp;
     var _bvy = bk_body.vsp;
     if (abs(_bvx) < 0.001)
@@ -3679,9 +3735,20 @@ function scrCoopApplyBankkrentBodySnapFromIo(arg0)
     var r_alpha = global.coop_kboss_io_alpha;
     var r_dir = global.coop_kboss_io_dir;
     var _want_bk_var = (form_flags >> 5) & 3;
+    var _want_tpid = (form_flags >> 10) & 7;
+    var _look_inst = (_want_tpid >= 1 && _want_tpid <= 4) ? scrCoopResolveLivingPlayerByPid(_want_tpid) : noone;
+    if (_look_inst == noone)
+    {
+        _look_inst = scrCoopPickDeterministicLivingPlayer(0);
+    }
 
     with (objBankkrent)
     {
+        coop_bk_net_tpid = _want_tpid;
+        if (_look_inst != noone && instance_exists(_look_inst) && scrCoopCanOverrideBankkrentLookTarget(id))
+        {
+            LookTarget = _look_inst;
+        }
         var _cur_bk_var = (head == 623) ? 1 : ((head == 621) ? 2 : 0);
         if (_want_bk_var != _cur_bk_var && _want_bk_var <= 2)
         {
@@ -3854,6 +3921,19 @@ function scrCoopTickBankkrentPuppetBody()
         RIGHT_EYE_X += _dx;
         LEFT_EYE_Y += _dy;
         RIGHT_EYE_Y += _dy;
+        if (scrCoopCanOverrideBankkrentLookTarget(id) && !scrCoopIsTargetPlayerAlive(LookTarget))
+        {
+            var _rt_pid = variable_instance_exists(id, "coop_bk_net_tpid") ? coop_bk_net_tpid : 0;
+            var _rt_inst = (_rt_pid >= 1 && _rt_pid <= 4) ? scrCoopResolveLivingPlayerByPid(_rt_pid) : noone;
+            if (_rt_inst == noone)
+            {
+                _rt_inst = scrCoopPickDeterministicLivingPlayer(0);
+            }
+            if (_rt_inst != noone && instance_exists(_rt_inst))
+            {
+                LookTarget = _rt_inst;
+            }
+        }
     }
     return 1;
 }
@@ -4580,6 +4660,8 @@ function scrCoopBossDrv_BankkrentP1(arg0, arg1, arg2)
 
             with (inst)
             {
+                coop_net_tgt_pid = (form_flags >> 10) & 7;
+                scrCoopBossTgtInst();
                 if (variable_instance_exists(id, "Hp"))
                 {
                     if (r_hp2 > 0)
@@ -5056,6 +5138,9 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     if (final_cutscene) { _ff = _ff | 16; }
                     if (attacked_times > 0) { _ff = _ff | 256; }
                     if (attacked_times >= 2) { _ff = _ff | 512; }
+                    var _bside_code = (bomb_side < 0) ? 1 : ((bomb_side > 0) ? 2 : 0);
+                    var _mwave_code = clamp(round(missile_wave_at), 0, 31);
+                    global.coop_kboss_io_spr = (_bside_code & 3) | ((_mwave_code & 31) << 2);
                     global.coop_kboss_io_flags = _ff;
                     global.coop_kboss_io_bp1 = LightHP;
                     global.coop_kboss_io_bp2 = LightHP_max;
@@ -5085,6 +5170,10 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
             var r_bp4 = global.coop_kboss_io_bp4;
             var r_bp5 = global.coop_kboss_io_bp5;
             var r_bp6 = global.coop_kboss_io_bp6;
+            var r_spr = round(global.coop_kboss_io_spr);
+            var _raw_bside = r_spr & 3;
+            var _net_bside = (_raw_bside == 1) ? -1 : ((_raw_bside == 2) ? 1 : 0);
+            var _net_mwave = (r_spr >> 2) & 31;
 
             if (instance_exists(objDSendgameController))
             {
@@ -5110,6 +5199,8 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
 
             with (inst)
             {
+                coop_net_tgt_pid = (form_flags >> 10) & 7;
+                scrCoopBossTgtInst();
                 if (variable_instance_exists(id, "Hp"))
                 {
                     if (r_hp2 > 0)
@@ -5299,6 +5390,10 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                             }
                             bomb_side = 0;
                         }
+                        if (_net_bside != 0)
+                        {
+                            bomb_side = _net_bside;
+                        }
                         if (progstate == 17 && bomb_id != -1 && instance_exists(bomb_id) && bomb_id.launch < 1)
                         {
                             bomb_id.launch = 1;
@@ -5308,27 +5403,43 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                             bomb_id.Hp[1] = 100;
                             bomb_id.launch = 2;
                             bomb_id.aniprog = 0;
+                            bomb_id.direction = point_direction(bomb_id.x, bomb_id.y, scrCoopBossTgtX(), scrCoopBossTgtY());
                         }
                     }
-                    else if (state == 3 && progstate == 15 && !instance_exists(objMinikrentBash) && missile_wave_at == 0)
+                    else if (state == 3 && progstate == 15)
                     {
-                        var _tdif_s3 = global.bankkrent_definitive_difficulty;
-                        var _tprog_s3 = 1 - (clamp(LightHP, 1, max(1, LightHP_max)) / max(1, LightHP_max));
-                        var _waves_s3 = min(10, 3 + _tdif_s3 + (_tprog_s3 * 4));
-                        var _rep_s3 = 2 * _waves_s3;
-                        var _ang_s3 = 0;
-                        var _angp_s3 = 360 / max(1, _rep_s3);
-                        var _oid_s3 = 0;
-                        repeat (_rep_s3)
+                        if (!instance_exists(objMinikrentBash) && missile_wave_at == 0)
                         {
-                            with (instance_create_layer(x + lengthdir_x(120, _ang_s3), y + lengthdir_y(120, _ang_s3), layer, objMinikrentBash))
+                            var _tdif_s3 = global.bankkrent_definitive_difficulty;
+                            var _tprog_s3 = 1 - (clamp(LightHP, 1, max(1, LightHP_max)) / max(1, LightHP_max));
+                            var _waves_s3 = min(10, 3 + _tdif_s3 + (_tprog_s3 * 4));
+                            var _rep_s3 = 2 * _waves_s3;
+                            var _ang_s3 = 0;
+                            var _angp_s3 = 360 / max(1, _rep_s3);
+                            var _oid_s3 = 0;
+                            repeat (_rep_s3)
                             {
-                                order_id = _oid_s3;
-                                scrEnemyDMG();
-                                dmg = other.dmg_minikrent;
+                                with (instance_create_layer(x + lengthdir_x(120, _ang_s3), y + lengthdir_y(120, _ang_s3), layer, objMinikrentBash))
+                                {
+                                    order_id = _oid_s3;
+                                    scrEnemyDMG();
+                                    dmg = other.dmg_minikrent;
+                                }
+                                _oid_s3 += 1;
+                                _ang_s3 += _angp_s3;
                             }
-                            _oid_s3 += 1;
-                            _ang_s3 += _angp_s3;
+                        }
+                        if (_net_mwave > missile_wave_at)
+                        {
+                            missile_wave_at = _net_mwave;
+                            var _max_ord_s3 = 2 * _net_mwave;
+                            with (objMinikrentBash)
+                            {
+                                if (order_id < _max_ord_s3 && launched == 0)
+                                {
+                                    launched = 1;
+                                }
+                            }
                         }
                     }
 
