@@ -817,8 +817,9 @@ if (!gmlCoopBossRegistry.Contains("final_cutscene") || (!gmlCoopBossRegistry.Con
 
 string gmlCtrlStep2_v = DecompileSingle("gml_Object_objController_Step_2");
 int sprLight6Id = Data.Sprites.IndexOf(Data.Sprites.ByName("sprLight6"));
-if (!gmlCtrlStep2_v.Contains("if (window_get_fullscreen())") || gmlCoopAdapters.Contains("curItem == 169") || gmlCoopAdapters.Contains("curItem == 83") || (!gmlCoopAdapters.Contains("sprLight6") && !gmlCoopAdapters.Contains($"({sprLight6Id},") && !gmlCoopAdapters.Contains($"({sprLight6Id})")))
-    throw new Exception("Regression: Windowed focus surface_free guard or remote candle sprLight6 overexposure fix missing!");
+int sprSwimSuitLightId = Data.Sprites.IndexOf(Data.Sprites.ByName("sprBoboSwimSuitLight"));
+if (!gmlCtrlStep2_v.Contains("if (window_get_fullscreen())") || gmlCoopAdapters.Contains("curItem == 169") || gmlCoopAdapters.Contains("curItem == 83") || (!gmlCoopAdapters.Contains("sprLight6") && !gmlCoopAdapters.Contains($"({sprLight6Id},") && !gmlCoopAdapters.Contains($"({sprLight6Id})")) || !gmlCoopAdapters.Contains("_exp_damp") || !gmlCoopAdapters.Contains("_tunnel_unmasked_dark") || (!gmlCoopAdapters.Contains("sprBoboSwimSuitLight") && !gmlCoopAdapters.Contains($"({sprSwimSuitLightId},")))
+    throw new Exception("Regression: Windowed focus surface_free guard, dynamic shader _exp_damp, CurrentWorld 1.7/3 tunnel scope, SwimSuit light, or remote candle sprLight6 overexposure fix missing!");
 if (!gmlMgrStep0.Contains("_endgame_peace") || !gmlCoopBossRegistry.Contains("LightHP <= 0") || (!gmlBossDrvHeavy.Contains("scrCoopBossKernelSetPhase(rm_1002_8, 12, 3)") && !gmlBossDrvHeavy.Contains(", 12, 3)")))
     throw new Exception("Regression: Bankkrent P2 LightHP <= 0 endgame watchdog exclusion or scrCoopFinalizeBankkrentPhase2 phase=3 settlement missing!");
 

@@ -707,18 +707,33 @@ function scrCoopDrawDarknessSupportLights()
     {
         return 0;
     }
-    if (instance_exists(objDSendgameController))
+    if (instance_exists(objDSendgameController) || global.CurrentWorld == 99 || room == rm_111_111)
     {
         return 0;
     }
 
     var _glow_rot = 0.01 * current_time;
-    var _is_bk2_room = (room == rm_1002_8 || room == rm_1002_8_undefinitive || instance_exists(objBankkrentDefinitiveController) || instance_exists(objBankkrentFase2RoomController));
+    var _cw = global.CurrentWorld;
+    var _is_bk2_room = (_cw == 98 || room == rm_1002_8 || room == rm_1002_8_undefinitive || instance_exists(objBankkrentDefinitiveController) || instance_exists(objBankkrentFase2RoomController));
     var _bk2_dark_phase = (instance_exists(objBankkrentDefinitiveController) && objBankkrentDefinitiveController.ACTIVE && objBankkrentDefinitiveController.LightHP <= 0);
-    var _is_true_dark_room = (room == rm_9_13 || room == rm_8_205 || room == rm_24_402 || room == rm_m1_13 || room == rm_m1_14 || room == rm_8_13 || room == rm_8_14 || (!_is_bk2_room && !instance_exists(objLightMask) && variable_instance_exists(id, "darknessALPHA") && darknessALPHA > 0.75) || _bk2_dark_phase);
+
+    // 仅显式黑洞穴白名单 + 世界 1.7/3 下无 objLightMask 且 darknessALPHA > 0.75 的真暗室 + 班克伦特 P2 熄灯阶段算作真黑房
+    var _tunnel_unmasked_dark = ((_cw == 1.7 || _cw == 3) && !_is_bk2_room && !instance_exists(objLightMask) && variable_instance_exists(id, "darknessALPHA") && darknessALPHA > 0.75);
+    var _is_true_dark_room = (room == rm_9_13 || room == rm_8_205 || room == rm_24_402 || room == rm_m1_13 || room == rm_m1_14 || room == rm_8_13 || room == rm_8_14 || _tunnel_unmasked_dark || _bk2_dark_phase);
+
+    // 读取当前房间 Shader 对比度与 BossHP LightChanges 的 RGB 正向曝光增益，自动压低叠加 alpha 防过曝
+    var _sh_con = variable_instance_exists(id, "var_shader_contrast") ? max(0, var_shader_contrast) : 0.25;
+    var _sh_rgb = 0;
+    if (variable_instance_exists(id, "RGB_r"))
+    {
+        _sh_rgb = max(0, max(RGB_r, max(RGB_g, RGB_b)));
+    }
+    var _exp_load = max(0, (_sh_con - 0.25) * 0.55) + (_sh_rgb * 0.45);
+    var _exp_damp = clamp(1.0 / (1.0 + _exp_load), 0.32, 1.0);
 
     var _warm_col = merge_colour(c_orange, merge_colour(c_yellow, c_white, 0.5), 0.65);
-    var _candle_alpha = _is_bk2_room ? 0.35 : 0.58;
+    var _bulb_col = merge_colour(c_yellow, c_white, 0.75);
+    var _candle_alpha = (_is_bk2_room ? 0.34 : 0.58) * _exp_damp;
 
     var _rlist = scrCoopCollectRoomLivingPlayers(false, false, false);
     var _rcnt = _rlist[0];
@@ -730,22 +745,35 @@ function scrCoopDrawDarknessSupportLights()
             {
                 var _hdir = (dir < 0) ? -1 : 1;
                 var _hang = ang[1] + ang[2] + ang[4];
-                var _helm_a = _is_bk2_room ? 0.45 : 0.90;
+                var _helm_a = (_is_bk2_room ? 0.42 : 0.85) * _exp_damp;
                 scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, _helm_a);
-                if (!_is_bk2_room || _bk2_dark_phase)
+                if (_is_true_dark_room)
                 {
-                    scrDrawLightExt(sprLight6, 0, x, y, 0.85, 0.85, 90, 16777215, _is_bk2_room ? 0.35 : 0.65);
+                    scrDrawLightExt(sprLight6, 0, x, y, 0.75, 0.75, 90, 16777215, 0.28 * _exp_damp);
                 }
             }
-            else if (_is_true_dark_room && (curItem == 5 || curItem == 27 || curItem == 105))
+            else if (curItem == 42)
             {
-                var _head_wet = collision_point(x, y - 22, parWaterBlock, true, true);
-                if (!_head_wet)
+                var _in_water = ((variable_instance_exists(id, "swimming") && swimming) || collision_point(x, y, parWaterBlock, true, true));
+                if (_in_water)
                 {
-                    var _c_sc = (curItem == 27) ? 0.82 : 1.0;
-                    var _c_col = (curItem == 105) ? merge_colour(c_yellow, c_white, 0.75) : _warm_col;
-                    scrDrawLightExt(sprLight6, 0, x, y - 20, _c_sc, _c_sc, 90, _c_col, _candle_alpha);
+                    var _sang = ang[1] + ang[2] + ang[4];
+                    scrDrawLightExt(sprBoboSwimSuitLight, 0, x, y, 2.6, 2.6, _sang, 16777215, 0.35 * _exp_damp);
                 }
+            }
+            else if (_is_true_dark_room && (curItem == 5 || curItem == 27))
+            {
+                var _fy = (curItem == 27) ? (y - 18) : (y - 22);
+                var _flame_wet = (collision_point(x, _fy, parWaterBlock, true, true) || collision_point(x, _fy, objRain, true, true) || collision_point(x, _fy, objMudblock, true, true) || collision_point(x, _fy, objMudblock2, true, true));
+                if (!_flame_wet)
+                {
+                    var _f_sc = (curItem == 27) ? 0.52 : 1.0;
+                    scrDrawLightExt(sprLight6, 0, x, _fy, _f_sc, _f_sc, 90, _warm_col, _candle_alpha);
+                }
+            }
+            else if (_is_true_dark_room && curItem == 105)
+            {
+                scrDrawLightExt(sprLight6, 0, x, y - 16, 0.55, 0.55, 90, _bulb_col, min(0.45, _candle_alpha));
             }
         }
     }
@@ -755,21 +783,21 @@ function scrCoopDrawDarknessSupportLights()
     if (_swallowed || _downed_spec)
     {
         var _fx = global.view0_left + (0.5 * global.view0_width);
-        var _fy = global.view0_top + (0.5 * global.view0_height);
+        var _fy2 = global.view0_top + (0.5 * global.view0_height);
         if (_swallowed)
         {
             if (instance_exists(objBlafknoftSharkATK))
             {
                 _fx = objBlafknoftSharkATK.x;
-                _fy = clamp(objBlafknoftSharkATK.y, 180, 900);
+                _fy2 = clamp(objBlafknoftSharkATK.y, 180, 900);
             }
             else if (instance_exists(objBlafknoft))
             {
                 _fx = objBlafknoft.x;
-                _fy = clamp(objBlafknoft.y, 160, 900);
+                _fy2 = clamp(objBlafknoft.y, 160, 900);
             }
         }
-        scrDrawLightExt(sprLight5, 0, _fx, _fy, 2.2, 2.2, _glow_rot, 16777215, 0.85);
+        scrDrawLightExt(sprLight5, 0, _fx, _fy2, 2.0, 2.0, _glow_rot, 16777215, 0.78 * _exp_damp);
     }
     return 1;
 }
