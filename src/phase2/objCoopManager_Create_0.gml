@@ -81,6 +81,7 @@ net_toast_timer = 0;
 net_toast_msg = "";
 net_toast_kind = 0;
 dialogue_block_cd = 0;
+dialogue_grace_ticks = 0;
 debug_pending_warp_rm = -1;
 debug_pending_warp_x = 0;
 debug_pending_warp_y = 0;

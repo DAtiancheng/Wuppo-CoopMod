@@ -85,7 +85,20 @@ function scrCoopBossDrv_Fishyboss(arg0, arg1, arg2)
     switch (op)
     {
         case 1:
-            return instance_exists(objFishyboss) ? instance_find(objFishyboss, 0) : noone;
+            if (!instance_exists(objFishyboss))
+            {
+                return noone;
+            }
+            var fb = instance_find(objFishyboss, 0);
+            if (!instance_exists(fb))
+            {
+                return noone;
+            }
+            if ((variable_instance_exists(fb, "coop_boss_loot_done") && fb.coop_boss_loot_done) || (variable_instance_exists(fb, "Hp") && fb.Hp[1] <= 0))
+            {
+                return -2;
+            }
+            return fb;
 
         case 2:
             if (inst != noone && instance_exists(inst))

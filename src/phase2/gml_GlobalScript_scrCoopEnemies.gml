@@ -50,6 +50,11 @@ function scrCoopPickFnakkerTarget()
 
 function scrCoopPickBlioneTarget()
 {
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && room == rm_18_9 && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene())
+    {
+        angry = false;
+        return noone;
+    }
     var best_reach = noone;
     var best_reach_d = 999999;
     var best_any = noone;
@@ -127,8 +132,9 @@ function scrCoopEnemyGetSyncKind(arg0)
 
             case objFnakSlab1:
             case objFnakSlab2:
-                // 隔离 rm_44_395(友人团战后 STAGE 6..9 过场) 与 rm_38_402 中的非战斗剧情双煞 NPC，仅在双煞 Boss 房或实际敌对时作为小怪同步
-                if (room != rm_44_395 && room != rm_38_402 && ((room == rm_42_402) || (variable_instance_exists(id, "violent") && violent) || (variable_instance_exists(id, "Agressive") && Agressive)) && (!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
+                // 隔离 rm_44_395(友人团战后 STAGE 6..9 过场) 与 rm_38_402 中的非战斗剧情双煞 NPC，允许 rm_42_402 或 rm_38_402 Boss 战激活时同步
+                var _slab_rm38_boss = (room == rm_38_402 && (instance_exists(objSlabFnakkerBoss) || instance_exists(objBossHP)));
+                if (room != rm_44_395 && (room != rm_38_402 || _slab_rm38_boss) && (room == rm_42_402 || _slab_rm38_boss || (variable_instance_exists(id, "violent") && violent) || (variable_instance_exists(id, "Agressive") && Agressive)) && (!variable_instance_exists(id, "FNAKBAL") || !FNAKBAL) && !scrAmITalking())
                 {
                     kind = 1;
                 }

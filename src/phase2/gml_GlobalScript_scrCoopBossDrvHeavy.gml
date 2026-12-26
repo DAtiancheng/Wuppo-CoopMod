@@ -666,6 +666,10 @@ function scrCoopOnBlafknoftRockCracked()
     {
         return 0;
     }
+    if (!_bk_inst.INTRODUCTION && _bk_inst.M == 7.2)
+    {
+        return 0;
+    }
     scrCoopBossKernelOnLocalTriggered(9, _bk_inst);
     return 1;
 }
@@ -679,6 +683,10 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
     switch (op)
     {
         case 1:
+            if (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase == 4)
+            {
+                return -2;
+            }
             if (!instance_exists(objBlafknoft))
             {
                 return noone;
@@ -688,7 +696,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             {
                 return noone;
             }
-            if (bk.INTRODUCTION || bk.STARTED || bk.DEAD || bk.M != 7.2 || bk.alarm[1] > 0 || instance_exists(objBossHP) || instance_exists(objBKrockdoor) || (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase >= 2))
+            if (bk.INTRODUCTION || bk.STARTED || bk.DEAD || bk.M != 7.2 || instance_exists(objBossHP) || instance_exists(objBKrockdoor) || (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase >= 2))
             {
                 return bk;
             }
@@ -702,6 +710,12 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             var _need_dead_timeout = false;
             with (inst)
             {
+                if ((M == 7 || M == 7.1 || M == 7.2 || M == 7.3 || M == 8) && y < 680)
+                {
+                    ANGLE = 0;
+                    image_angle = 0;
+                    y = max(700, 944 - UPPP);
+                }
                 if (DEAD)
                 {
                     if (global.coop_kboss_phase == 2)
@@ -975,6 +989,14 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                         ANGLE = ((ANGLE mod 360) + 360) mod 360;
                     }
                     image_angle = ANGLE;
+                    if ((M == 7 || M == 7.1 || M == 7.2 || M == 7.3 || M == 8) && y < 680)
+                    {
+                        ANGLE = 0;
+                        image_angle = 0;
+                        coop_bk_net_ang = 0;
+                        y = max(700, 944 - UPPP);
+                        coop_kboss_net_y = y;
+                    }
 
                     if (DEAD && ((M == 7 && UPPP < 45) || (M == 7.1 && feetGoUnder < 16)))
                     {
@@ -2386,9 +2408,13 @@ function scrCoopBossDrv_Murk(arg0, arg1, arg2)
                 return noone;
             }
             var mk = instance_find(objMurk, 0);
-            if (!instance_exists(mk) || mk.DEAD)
+            if (!instance_exists(mk))
             {
                 return noone;
+            }
+            if (mk.DEAD)
+            {
+                return -2;
             }
             if (!mk.LIVE && (!variable_global_exists("bossmode_active") || !global.bossmode_active) && variable_global_exists("boss") && global.boss[8])
             {
@@ -4465,6 +4491,12 @@ function scrCoopFinalizeBankkrentPhase2()
     {
         scrCoopBossKernelSetPhase(rm_1002_8, 12, 3);
     }
+    global.coop_kboss_owner_pid = 0;
+    global.coop_kboss_takeover_pending = false;
+    if (variable_global_exists("coop_downed") && global.coop_downed)
+    {
+        scrCoopReviveLocalPlayer(0.5, true);
+    }
     return _done;
 }
 
@@ -4487,7 +4519,7 @@ function scrCoopBossDrv_BankkrentP1(arg0, arg1, arg2)
                 {
                     if ((variable_instance_exists(p1d, "coop_p1_finalized") && p1d.coop_p1_finalized) || p1d.Hp[1] <= 0)
                     {
-                        return noone;
+                        return -2;
                     }
                     return p1d;
                 }
@@ -4499,7 +4531,7 @@ function scrCoopBossDrv_BankkrentP1(arg0, arg1, arg2)
                 {
                     if ((variable_instance_exists(p1c, "Crying") && p1c.Crying) || (variable_instance_exists(p1c, "Dissapear") && p1c.Dissapear) || (variable_instance_exists(p1c, "FadeOut") && p1c.FadeOut))
                     {
-                        return noone;
+                        return -2;
                     }
                     if ((variable_instance_exists(p1c, "Hitable") && p1c.Hitable && variable_instance_exists(p1c, "Hp") && p1c.Hp[1] > 0) || instance_exists(objBossHP) || (global.coop_kboss_room == rm_39_402 && global.coop_kboss_phase == 2))
                     {

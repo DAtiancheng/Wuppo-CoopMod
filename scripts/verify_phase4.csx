@@ -500,7 +500,7 @@ if (!gmlBkHpDown.Contains("clamp(") || !gmlBkRockStep.Contains("clamp(") || !gml
     throw new Exception("Regression: objBKrock / scrBKhpDown / scrDrawBKhead missing [0, 4] negative image_index wrap guard!");
 if (!gmlBkStep.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlBossDrvHeavy.Contains("scrCoopSnapBlafknoftFeetCohesive") || !gmlBossDrvHeavy.Contains("620") || !gmlBossDrvHeavy.Contains("0.34") || !gmlBossDrvHeavy.Contains("TARGET.path_position = _t_pp") || !gmlBossDrvHeavy.Contains(">= 90"))
     throw new Exception("Regression: objBlafknoft 4-foot cohesive path snap / 620px+0.34arc ceiling-floor split self-heal / Puppet TARGET.path_position camera zoom-out missing!");
-if (gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || gmlCoopBossReg.Contains("fb.Hp[1] > 0") || !gmlBossDrvSimple.Contains("abs(d_hspeed) < 0.5") || !gmlBossDrvSimple.Contains("coop_kboss_net_vx") || !gmlFishyAlarm0.Contains("185") || !gmlFishyAlarm0.Contains("515") || !gmlBossDrvSimple.Contains("_fishy_dying_done") || !gmlBossDrvSimple.Contains("move != 2") || !gmlBossDrvSimple.Contains("sprSuperFishySpew2"))
+if (gmlCoopBossReg.Contains("coop_fishy_dying_ticks") || !gmlCoopBossReg.Contains("coop_boss_loot_done") || !gmlBossDrvSimple.Contains("abs(d_hspeed) < 0.5") || !gmlBossDrvSimple.Contains("coop_kboss_net_vx") || !gmlFishyAlarm0.Contains("185") || !gmlFishyAlarm0.Contains("515") || !gmlBossDrvSimple.Contains("_fishy_dying_done") || !gmlBossDrvSimple.Contains("move != 2") || !gmlBossDrvSimple.Contains("sprSuperFishySpew2"))
     throw new Exception("Regression: objFishyboss V2 driver mid-air kill water return / 360f X-eyes death protection / TAKEOVER net_vx / removal of legacy coop_fishy_dying_ticks missing!");
 
 string gmlDmgStep = DecompileSingle("gml_Object_objDmg_Step_0");
@@ -822,6 +822,21 @@ if (!gmlCtrlStep2_v.Contains("if (window_get_fullscreen())") || gmlCoopAdapters.
     throw new Exception("Regression: Windowed focus surface_free guard, dynamic shader _exp_damp, CurrentWorld 1.7/3 tunnel scope, SwimSuit light, or remote candle sprLight6 overexposure fix missing!");
 if (!gmlMgrStep0.Contains("_endgame_peace") || !gmlCoopBossRegistry.Contains("LightHP <= 0") || (!gmlBossDrvHeavy.Contains("scrCoopBossKernelSetPhase(rm_1002_8, 12, 3)") && !gmlBossDrvHeavy.Contains(", 12, 3)")))
     throw new Exception("Regression: Bankkrent P2 LightHP <= 0 endgame watchdog exclusion or scrCoopFinalizeBankkrentPhase2 phase=3 settlement missing!");
+
+// 7-point comprehensive fix checks: Blafknoft y>820 upright burrow & 88f scaled BossHP wait, dialogue_grace_ticks, KingCone Cook escape, op=1 -2 dormant return, phase==4 sticky release, branch Boss rooms & HELLO toast dedup
+string gmlBkAlarm6_v = DecompileSingle("gml_Object_objBlafknoft_Alarm_6");
+string gmlBkColBlock1_v = DecompileSingle("gml_Object_objBlafknoft_Collision_objBlock1");
+string gmlBossDrvSimple_v = DecompileSingle("gml_GlobalScript_scrCoopBossDrvSimple");
+if (!gmlBkStep.Contains("y > 820") || !gmlBkStep.Contains("angle_difference") || !gmlBkAlarm6_v.Contains("y > 820") || !gmlBkAlarm6_v.Contains("y = 878") || !gmlBkColBlock1_v.Contains("y < 680") || !gmlBossDrvHeavy.Contains("max(700, 944 - UPPP)"))
+    throw new Exception("Regression: Blafknoft upright y>820 burrow guard, Collision_objBlock1 y<680 filter, or M=7..8 y<680 ceiling clamp missing!");
+if (!gmlMgrCreate0.Contains("dialogue_grace_ticks") || !gmlMgrStep0.Contains("dialogue_grace_ticks") || !gmlCoopBossRegistry.Contains("dialogue_grace_ticks") || (!gmlCoopBossRegistry.Contains("objDSKCintro") && !gmlCoopBossRegistry.Contains($"{Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDSKCintro"))}")))
+    throw new Exception("Regression: dialogue_grace_ticks multi-bubble page-turn protection or rm_13_12 objDSKCintro cutscene guard missing!");
+if (!gmlBossDrvMedium.Contains("scrCoopTickKingConeIntroAndCook") || !gmlBossDrvMedium.Contains("coop_kc_cook_spawned") || !gmlBossDrvMedium.Contains("scrCreateDialogueBGsmall") || gmlBossDrvMedium.Contains("with (wum)\n            {\n                instance_destroy();\n            }"))
+    throw new Exception("Regression: KingCone Cook escape preservation or late-join scrCreateDialogueBGsmall fallback missing!");
+int rm38_402Id = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_38_402"));
+int rm22_12Id = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_22_12"));
+if (!gmlBossDrvSimple_v.Contains("return -2") || !gmlBossKernel.Contains("new_phase == 4") || (!gmlCoopCombat.Contains("rm_38_402") && !gmlCoopCombat.Contains($"== {rm38_402Id}")) || (!gmlCoopCombat.Contains("rm_22_12") && !gmlCoopCombat.Contains($"== {rm22_12Id}")) || !gmlCoopEnemies.Contains("_slab_rm38_boss") || !gmlCoopCore.Contains("_was_proto_ok"))
+    throw new Exception("Regression: Fishyboss/Murk/BankkrentP1 op=1 -2 return, phase==4 sticky owner release, branch Boss room authority routing, rm_38_402 Slab sync, or HELLO _was_proto_ok toast dedup missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");

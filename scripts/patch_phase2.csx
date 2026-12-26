@@ -711,7 +711,7 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
     }
 
     // Combat/Wandering Bliones (objBlione1 when CONVERSATION == "") + leafcol[0..9] OOB clamp across all Blione variants
-    group.QueuePrepend("gml_Object_objBlione1_Step_0", "if (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
+    group.QueuePrepend("gml_Object_objBlione1_Step_0", "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && room == rm_18_9 && !instance_exists(objBossHP) && scrCoopIsLocalInDialogueOrCutscene()) { angry = false; MOVE = 0; }\nif (scrCoopIsEnemyPuppet()) { scrCoopPuppetStepEnemy(); exit; }\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlione1_Step_0",
         "TARGET = instance_nearest(x, y, parPlayer);\n        if ((TARGET.y < (y - 100) || (TARGET.y > (y + 64) && !place_meeting(x, y + 1, objLeafplatform))) && (TARGET.x > (x - 32) && TARGET.x < (x + 32) && MOVE == 0) && TARGET.free == 0)",
@@ -1199,6 +1199,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueAppend("gml_Object_objBlendbjick_Destroy_0", "\nscrCoopOnBlendbjickDestroyed();\n");
 
     // --- KingCone (rm_13_12) ---
+    group.QueuePrepend("gml_Object_objKingCone_Step_0", "scrCoopTickKingConeIntroAndCook();\n");
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objKingCone_Create_0",
         "PARALYZE = -1;",
@@ -1630,6 +1631,21 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objBlafknoft_Step_0",
         "d_vspeed = 0;\n        d_gravity = 0;\n        for (i = 1; i <= 4; i += 1)\n        {\n            with (foot[i])\n            {\n                with (TARGET)\n                {\n                    scrBK_ConnectToPath(FOOT.x, FOOT.y);\n                    image_angle = 90 + scrBK_pathAngle();\n                    path_position = path_get_nearest_pos(objBKpath.mypath, x, y);\n                }\n                x = TARGET.x;\n                y = TARGET.y;\n                ANGLE = TARGET.image_angle;\n                oldX = x;\n                oldY = y;\n                targX = x;\n                targY = y;\n                targAng = ANGLE;\n                oldAng = ANGLE;\n            }\n        }",
         "d_vspeed = 0;\n        d_gravity = 0;\n        scrCoopSnapBlafknoftFeetCohesive(1);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Step_0",
+        "else if (TURN_AMMO == 0 && M == 1 && ((goToCenter == 1 && SPECIALMOVE2DO == 1 && ((jumpFromCeiling && y < 500) || (!jumpFromCeiling && y > 500))) || (DEAD == 1 && y > 500)) && (x > 680 && x < 800))",
+        "else if (TURN_AMMO == 0 && M == 1 && ((goToCenter == 1 && SPECIALMOVE2DO == 1 && ((jumpFromCeiling && y < 500) || (!jumpFromCeiling && y > 820 && abs(angle_difference(ANGLE, 0)) < 40))) || (DEAD == 1 && y > 820 && abs(angle_difference(ANGLE, 0)) < 40)) && (x > 680 && x < 800))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_6",
+        "if ((x > 640 && x < 880) && y > 500)\n    {\n        ANGRY = 0;\n        scrSound(3);\n        M = 7;\n        UPPPspd = 12;",
+        "if ((x > 640 && x < 880) && y > 820 && abs(angle_difference(ANGLE, 0)) < 40)\n    {\n        ANGRY = 0;\n        scrSound(3);\n        UPPP = 66;\n        ANGLE = 0;\n        scrCoopSnapBlafknoftFeetCohesive(1);\n        y = 878;\n        M = 7;\n        UPPPspd = 12;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Collision_objBlock1",
+        "if (M == 5)",
+        "if (M == 5 && (y < 680 || d_vspeed < 0)) { exit; }\nif (M == 5)"
     );
     group.QueuePrepend(
         "gml_Object_objBlafknoft_Alarm_0",

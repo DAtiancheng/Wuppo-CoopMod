@@ -122,6 +122,10 @@ function scrCoopIsLocalInDialogueOrCutscene()
     {
         return true;
     }
+    if (!instance_exists(objBossHP) && instance_exists(objCoopManager) && variable_instance_exists(objCoopManager, "dialogue_grace_ticks") && objCoopManager.dialogue_grace_ticks > 0)
+    {
+        return true;
+    }
     if (instance_exists(objDialogueAll) && ((variable_instance_exists(objDialogueAll, "followupconvo") && objDialogueAll.followupconvo && objDialogueAll.alarm[1] > 0) || objDialogueAll.alarm[2] > 0))
     {
         return true;
@@ -131,6 +135,10 @@ function scrCoopIsLocalInDialogueOrCutscene()
         return true;
     }
     if (room == rm_9_13 && !instance_exists(objBossHP) && instance_exists(objDSboboMoveToX))
+    {
+        return true;
+    }
+    if (room == rm_13_12 && !instance_exists(objBossHP) && instance_exists(objDSKCintro) && variable_instance_exists(objDSKCintro, "M") && objDSKCintro.M >= 0)
     {
         return true;
     }
@@ -160,7 +168,7 @@ function scrCoopIsLocalInDialogueOrCutscene()
                     {
                         sb_busy = true;
                     }
-                    else if (!instance_exists(objBossHP) && (!variable_instance_exists(id, "angry") || !angry) && ((!variable_instance_exists(id, "INTRO") || INTRO == 0) || CheckAlarm(1) >= 0))
+                    else if (!instance_exists(objBossHP) && (!variable_instance_exists(id, "angry") || !angry) && ((!variable_instance_exists(id, "INTRO") || INTRO == 0) || CheckAlarm(1) >= 0 || (room == rm_18_9 && INTRO == 1 && (scrAmITalking() || CheckAlarm(11) >= 0 || alarm[11] > 0 || (instance_exists(objCoopManager) && objCoopManager.dialogue_grace_ticks > 0)))))
                     {
                         sb_busy = true;
                     }
@@ -228,14 +236,18 @@ function scrCoopFindAnyLiveBoss()
 {
     if (instance_exists(objFishyboss))
     {
-        return instance_find(objFishyboss, 0);
+        var fb = instance_find(objFishyboss, 0);
+        if (instance_exists(fb) && (!variable_instance_exists(fb, "Hp") || fb.Hp[1] > 0) && (!variable_instance_exists(fb, "coop_boss_loot_done") || !fb.coop_boss_loot_done))
+        {
+            return fb;
+        }
     }
     if (instance_exists(objBlafknoft))
     {
         var bk = instance_find(objBlafknoft, 0);
         if (instance_exists(bk) && variable_instance_exists(bk, "DEAD"))
         {
-            if (!bk.DEAD && (bk.INTRODUCTION || bk.M != 7.2 || bk.alarm[1] > 0 || instance_exists(objBossHP) || instance_exists(objBKrockdoor)))
+            if (!bk.DEAD && (bk.INTRODUCTION || bk.M != 7.2 || instance_exists(objBossHP) || instance_exists(objBKrockdoor)))
             {
                 return bk;
             }
@@ -361,6 +373,14 @@ function scrCoopIsLocalInActiveBossFight()
     {
         return false;
     }
+    if (room == rm_9_13 && !instance_exists(objBossHP) && instance_exists(objBlafknoft))
+    {
+        var _bk_act = instance_find(objBlafknoft, 0);
+        if (instance_exists(_bk_act) && !_bk_act.DEAD && !_bk_act.INTRODUCTION && _bk_act.M == 7.2)
+        {
+            return false;
+        }
+    }
     if (instance_exists(objBossHP) || scrCoopIsBossArenaLocked())
     {
         return true;
@@ -461,7 +481,11 @@ function scrCoopIsBossArenaLocked()
     }
     if (instance_exists(objFishyboss))
     {
-        return true;
+        var fb_l = instance_find(objFishyboss, 0);
+        if (instance_exists(fb_l) && (!variable_instance_exists(fb_l, "Hp") || fb_l.Hp[1] > 0) && (!variable_instance_exists(fb_l, "coop_boss_loot_done") || !fb_l.coop_boss_loot_done))
+        {
+            return true;
+        }
     }
     if (instance_exists(objBlafknoft))
     {
@@ -500,6 +524,10 @@ function scrCoopIsBossArenaLocked()
 
 function scrCoopIsRoomBossDeadOrGone()
 {
+    if (instance_exists(objDSendgameController) || (instance_exists(objBankkrentDefinitiveController) && (objBankkrentDefinitiveController.final_cutscene || (objBankkrentDefinitiveController.ACTIVE && objBankkrentDefinitiveController.LightHP <= 0))))
+    {
+        return true;
+    }
     var _kb_drm = scrCoopGetActualRoom();
     var _kb_dkind = scrCoopBossResolveKindByObject(_kb_drm, 0);
     if (scrCoopBossIsKindV2(_kb_dkind))

@@ -2475,6 +2475,7 @@ function scrCoopAsyncNetwork()
                         scrCoopBroadcastRoster();
                         break;
                     }
+                    var _was_proto_ok = slot_proto_ok[i];
                     slot_proto_ok[i] = true;
                     if (string_length(cname) > 0)
                     {
@@ -2482,9 +2483,12 @@ function scrCoopAsyncNetwork()
                     }
                     slot_color_idx[i] = ccol;
                     scrCoopHostUpdateSlotRoom(i, crm);
-                    global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
-                    scrCoopShowNetToast(global.coop_status_msg, 0);
-                    scrCoopLogLevel("[Host] Client P" + string(i) + " (" + slot_name[i] + ") joined on rm=" + string(crm) + " proto=v" + string(pver), 1);
+                    if (!_was_proto_ok)
+                    {
+                        global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
+                        scrCoopShowNetToast(global.coop_status_msg, 0);
+                        scrCoopLogLevel("[Host] Client P" + string(i) + " (" + slot_name[i] + ") joined on rm=" + string(crm) + " proto=v" + string(pver), 1);
+                    }
                     scrCoopBroadcastRoster();
                     scrCoopPushHostStateTcpNow(0);
                     if (crm >= 0 && crm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(crm))

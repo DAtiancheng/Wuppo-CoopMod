@@ -10,6 +10,14 @@ else if (dialogue_block_cd > 0)
 {
     dialogue_block_cd -= 1;
 }
+if (is_message() || instance_exists(objDialogueChoice) || (instance_exists(objDialogueAll) && (objDialogueAll.visible || objDialogueAll.alarm[0] > 0 || objDialogueAll.alarm[1] > 0 || objDialogueAll.alarm[2] > 0 || objDialogueAll.alarm[3] > 0)))
+{
+    dialogue_grace_ticks = 18;
+}
+else if (dialogue_grace_ticks > 0)
+{
+    dialogue_grace_ticks -= 1;
+}
 scrCoopSteamTick();
 if (global.coop_suppress_pause > 0)
 {

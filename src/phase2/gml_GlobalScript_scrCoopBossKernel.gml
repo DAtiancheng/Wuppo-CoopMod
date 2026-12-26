@@ -57,7 +57,7 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(1,  "Fishyboss",       objFishyboss,                          objFishyboss,                          objFishyCreator,             rm_15_12, rm_22_12, 1,  3,    false, false, false);
     scrCoopBossRegisterMeta(2,  "Blendbjick",      objBlendbjick,                         objBlendbjick,                         -1,                          rm_19_12, -1,       3,  1031, false, true,  false);
     scrCoopBossRegisterMeta(3,  "Dustboss",        objDustboss,                           objDustboss,                           objDUSTBALL,                 rm_11_8,  -1,       6,  127,  false, true,  true);
-    scrCoopBossRegisterMeta(4,  "KingCone",        objKingCone,                           objKingCone,                           -1,                          rm_13_12, -1,       5,  33,   false, false, true);
+    scrCoopBossRegisterMeta(4,  "KingCone",        objKingCone,                           objKingCone,                           -1,                          rm_13_12, -1,       5,  33,   false, true,  true);
     scrCoopBossRegisterMeta(5,  "TLWF",            objTLWF,                               objTLWF,                               -1,                          rm_2_12,  -1,       7,  10,   false, false, true);
     scrCoopBossRegisterMeta(6,  "Chefnaquer",      objChefnaquer,                         objChefnaquer,                         objChefnaquerController,     rm_43_394,-1,       13, 63,   false, true,  true);
     scrCoopBossRegisterMeta(7,  "SpierBlione",     objSpierBlione,                        objSpierBlione,                        objSpierBlioneCreator,       rm_18_9,  -1,       2,  3183, false, true,  false);
@@ -435,7 +435,7 @@ function scrCoopBossKernelSetPhase(arg0, arg1, arg2)
         global.coop_kboss_phase = new_phase;
         global.coop_kboss_phase_ms = current_time;
     }
-    if (new_phase == 0)
+    if (new_phase == 0 || new_phase == 4)
     {
         global.coop_kboss_owner_pid = 0;
         global.coop_kboss_takeover_pending = false;

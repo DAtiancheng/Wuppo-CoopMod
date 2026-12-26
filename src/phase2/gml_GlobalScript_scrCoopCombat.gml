@@ -62,7 +62,7 @@ function scrCoopGetRoomAuthorityPid(arg0)
     {
         return 1;
     }
-    if (rm_id == rm_8_205 || rm_id == rm_9_13 || rm_id == rm_11_8 || rm_id == rm_13_12 || rm_id == rm_15_12 || rm_id == rm_18_9 || rm_id == rm_19_12 || rm_id == rm_2_12 || rm_id == rm_24_399 || rm_id == rm_18_404 || rm_id == rm_42_402 || rm_id == rm_44_395 || rm_id == rm_45_398 || rm_id == rm_43_394 || rm_id == rm_39_402 || rm_id == rm_1002_8)
+    if (rm_id == rm_8_205 || rm_id == rm_9_13 || rm_id == rm_11_8 || rm_id == rm_13_12 || rm_id == rm_15_12 || rm_id == rm_22_12 || rm_id == rm_18_9 || rm_id == rm_19_12 || rm_id == rm_2_12 || rm_id == rm_24_399 || rm_id == rm_18_404 || rm_id == rm_42_402 || rm_id == rm_38_402 || rm_id == rm_44_395 || rm_id == rm_45_398 || rm_id == rm_43_394 || rm_id == rm_39_402 || rm_id == rm_dream || rm_id == rm_1002_8 || rm_id == rm_1002_8_undefinitive)
     {
         return scrCoopGetBossAuthorityPid(rm_id);
     }
