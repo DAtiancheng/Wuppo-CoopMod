@@ -5686,6 +5686,9 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
             if (instance_exists(objHeathCloud)) { with (objHeathCloud) { instance_destroy(); } }
             if (instance_exists(objBankkrentHyperCrack)) { with (objBankkrentHyperCrack) { instance_destroy(); } }
             if (instance_exists(objBankkrentTetrisBlock)) { with (objBankkrentTetrisBlock) { instance_destroy(); } }
+            if (instance_exists(objRedavBringsLight)) { with (objRedavBringsLight) { instance_destroy(); } }
+            if (instance_exists(objRedavLightFriend)) { with (objRedavLightFriend) { instance_destroy(); } }
+            if (instance_exists(objDSspoderangHealEffect)) { with (objDSspoderangHealEffect) { instance_destroy(); } }
             return 1;
 
         case 13:

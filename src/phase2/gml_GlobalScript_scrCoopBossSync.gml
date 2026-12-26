@@ -687,6 +687,22 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         scrCoopPlayBossProjSfx(368, 45);
         return 1;
     }
+    if (obj_idx == objRedavBringsLight)
+    {
+        var _rbl = instance_create(px, py, objRedavBringsLight);
+        if (instance_exists(_rbl))
+        {
+            _rbl.coop_is_remote = true;
+            _rbl.coop_target_pid = round(vx);
+            _rbl.TYPE = round(vy);
+            if (_rbl.TYPE == 1)
+            {
+                scrDrawLightExt(950, 0, px, py, 2, 2, random(360), 16776960, random(1));
+                scrSoundSpecPitch(38, false, 0.2 + random(0.5), 1.5 + random(1));
+            }
+        }
+        return 1;
+    }
 
     var bp = instance_create(px, py, obj_idx);
     if (instance_exists(bp))

@@ -357,6 +357,10 @@ function scrCoopIsLocalInActiveBossFight()
     {
         return false;
     }
+    if (instance_exists(objDSendgameController) || (instance_exists(objBankkrentDefinitiveController) && objBankkrentDefinitiveController.final_cutscene))
+    {
+        return false;
+    }
     if (instance_exists(objBossHP) || scrCoopIsBossArenaLocked())
     {
         return true;

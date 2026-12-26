@@ -802,6 +802,19 @@ if (!gmlBkP2DefStep_v.Contains("coop_s3_pairs") || !gmlBkP2DefStep_v.Contains("s
 if (!gmlBkMove_v.TrimStart().StartsWith("function ") || !gmlBkMove_v.Contains("scrCoopCountBankkrentLivingPlayers") || !gmlBkMove_v.Contains("WallAmmo = 20") || !gmlBkAlarm3_v.Contains("scrCoopShouldSuppressBankkrentP1Ai") || !gmlBkAlarm3_v.Contains("scrCoopCountBankkrentLivingPlayers"))
     throw new Exception("Regression: scrBankkrentMove / objBankkrentBossController_Alarm_3 missing P1 ShootAmmo dynamic scaling, puppet spawn suppression, or WallAmmo = 20 terrain safety!");
 
+// Phase 2C-FinaleFix checks: RedavBringsLight / RedavLightFriend cross-peer sync, spectator living-target follow, and final_cutscene in_boss exit
+string gmlCoopBossRegistry = gmlCoopBossReg;
+string gmlBkP2DefStep2_v = DecompileSingle("gml_Object_objBankkrentDefinitiveController_Step_2");
+string gmlRedavBringStep_v = DecompileSingle("gml_Object_objRedavBringsLight_Step_0");
+string gmlRedavFriendStep_v = DecompileSingle("gml_Object_objRedavLightFriend_Step_0");
+string gmlRedavDestroyProj_v = DecompileSingle("gml_GlobalScript_scrRedavDestroysProjectiles");
+int redavBringObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objRedavBringsLight"));
+bool hasRedavBringRx = fnBossProj.Contains("objRedavBringsLight") || fnBossProj.Contains($"obj_idx == {redavBringObjId}");
+if (!hasRedavBringRx || !gmlBkP2DefStep2_v.Contains("scrCoopIsBankkrent2Puppet") || !gmlBkP2DefStep2_v.Contains("scrCoopSendBossProj") || gmlRedavFriendStep_v.Contains("objBobo.visible") || !gmlRedavFriendStep_v.Contains("scrCoopIsTargetPlayerAlive") || !gmlRedavBringStep_v.Contains("coop_target_pid") || !gmlRedavDestroyProj_v.Contains("scrCoopIsTargetPlayerAlive"))
+    throw new Exception("Regression: Bankkrent P2 RedavBringsLight / RedavLightFriend cross-peer light sync or spectator living-target follow missing!");
+if (!gmlCoopBossRegistry.Contains("final_cutscene") || (!gmlCoopBossRegistry.Contains("objDSendgameController") && !gmlCoopBossRegistry.Contains($"{dsEndgameObjId}")))
+    throw new Exception("Regression: scrCoopIsLocalInActiveBossFight missing objDSendgameController / final_cutscene exit guard!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

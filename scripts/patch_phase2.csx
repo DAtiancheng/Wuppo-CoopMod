@@ -2214,6 +2214,45 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }",
         "scrCoopMarkBankkrentHealTierCrossed(id, last_hp1, Hp[1], Hp[2]);\n            repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "instance_create(1264, 812, objDSendgameController);",
+        "final_cutscene = true;\n            instance_create(1264, 812, objDSendgameController);\n            if (!scrCoopIsBankkrent2Puppet()) { scrCoopSendBossSnapshotNow(1, 0); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_2",
+        "if (summon_new)\n    {\n        if (!irandom(300))\n        {\n            if (instance_number(objRedavBringsLight) == 0)\n            {\n                var teng = 45 + random(90);\n                var rk = instance_create(objBobo.x + lengthdir_x(50, teng), objBobo.y + lengthdir_y(50, teng), objRedavBringsLight);\n                rk.TYPE = 2;\n            }\n        }\n    }",
+        "if (summon_new && !scrCoopIsBankkrent2Puppet())\n    {\n        if (!irandom(300))\n        {\n            if (instance_number(objRedavBringsLight) == 0)\n            {\n                if (!variable_instance_exists(id, \"coop_redav_rr\")) { coop_redav_rr = 0; }\n                var _rk_tgt = scrCoopPickDeterministicLivingPlayer(coop_redav_rr);\n                coop_redav_rr += 1;\n                var _rk_pid = scrCoopGetPlayerInstPid(_rk_tgt);\n                var teng = 45 + random(90);\n                var rk = instance_create(_rk_tgt.x + lengthdir_x(50, teng), _rk_tgt.y + lengthdir_y(50, teng), objRedavBringsLight);\n                rk.TYPE = 2;\n                rk.coop_target_pid = _rk_pid;\n                scrCoopSendBossProj(objRedavBringsLight, rk.x, rk.y, _rk_pid, 2, 0);\n            }\n        }\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_2",
+        "if (!irandom(tchanc))\n        {\n            show_debug_message(\"SHOULD...\");\n            var TX = global.view0_left + random(global.view0_width);\n            var TY = global.view0_top + random(global.view0_height);",
+        "if (!scrCoopIsBankkrent2Puppet() && !irandom(tchanc))\n        {\n            var TX = clamp(global.view0_left + random(global.view0_width), 920, 1560);\n            var TY = clamp(global.view0_top + random(global.view0_height), 620, 960);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_2",
+        "if (instance_number(objRedavBringsLight) <= 1)\n            {\n                var a = instance_create(TX, TY, objRedavBringsLight);\n                a.TYPE = 1;\n            }",
+        "if (instance_number(objRedavBringsLight) <= 1)\n            {\n                var a = instance_create(TX, TY, objRedavBringsLight);\n                a.TYPE = 1;\n                scrCoopSendBossProj(objRedavBringsLight, TX, TY, 0, 1, 0);\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objRedavBringsLight_Create_0",
+        "dir = sign(objBobo.x - x);",
+        "dir = sign(scrCoopAnyLivingTargetX(x) - x);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objRedavBringsLight_Step_0",
+        "case 2:\n                    instance_create(x, y, objRedavLightFriend);\n                    scrRedavDestroysProjectiles();\n                    break;",
+        "case 2:\n                    var _lf = instance_create(x, y, objRedavLightFriend);\n                    if (instance_exists(_lf) && variable_instance_exists(id, \"coop_target_pid\"))\n                    {\n                        _lf.coop_target_pid = coop_target_pid;\n                    }\n                    scrRedavDestroysProjectiles();\n                    break;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrRedavDestroysProjectiles",
+        "if (!instance_number(objDSspoderangHealEffect))\n        {\n            with (objBobo)\n            {\n                var tt = instance_create(x, y, objDSspoderangHealEffect);\n                tt.BOBO = id;\n                tt.ITEM = curItem;\n                tt.seconds = 3;\n            }\n        }",
+        "if (!instance_number(objDSspoderangHealEffect))\n        {\n            var _sh_pid = variable_instance_exists(id, \"coop_target_pid\") ? coop_target_pid : 0;\n            var _sh_tgt = (_sh_pid >= 1 && _sh_pid <= 4) ? scrCoopResolveLivingPlayerByPid(_sh_pid) : noone;\n            if (!scrCoopIsTargetPlayerAlive(_sh_tgt))\n            {\n                _sh_tgt = scrCoopPickDeterministicLivingPlayer(0);\n            }\n            if (scrCoopIsTargetPlayerAlive(_sh_tgt))\n            {\n                var _sh_item = variable_instance_exists(_sh_tgt, \"curItem\") ? _sh_tgt.curItem : 0;\n                var tt = instance_create(_sh_tgt.x, _sh_tgt.y, objDSspoderangHealEffect);\n                tt.BOBO = _sh_tgt;\n                tt.ITEM = _sh_item;\n                tt.seconds = 3;\n            }\n        }"
+    );
+    group.QueueReplace(
+        "gml_Object_objRedavLightFriend_Step_0",
+        "ani += ((global.DELTA * 2) + lengthdir_x(1, ani));\nvar ded = true;\nvar _lf_pid = variable_instance_exists(id, \"coop_target_pid\") ? coop_target_pid : 0;\nvar _lf_tgt = (_lf_pid >= 1 && _lf_pid <= 4) ? scrCoopResolveLivingPlayerByPid(_lf_pid) : noone;\nif (!scrCoopIsTargetPlayerAlive(_lf_tgt))\n{\n    _lf_tgt = scrCoopPickDeterministicLivingPlayer(0);\n    if (scrCoopIsTargetPlayerAlive(_lf_tgt))\n    {\n        coop_target_pid = scrCoopGetPlayerInstPid(_lf_tgt);\n    }\n}\nif (scrCoopIsTargetPlayerAlive(_lf_tgt))\n{\n    ded = false;\n    targx = _lf_tgt.x + lengthdir_x(lengthdir_y(80, 1.4 * ani), ani);\n    targy = _lf_tgt.y + lengthdir_y(lengthdir_x(80, 0.4 * ani), ani);\n    x = lerp(x, targx, global.DELTA * 0.02);\n    y = lerp(y, targy, global.DELTA * 0.02);\n    if (scrSoundIsPlaying(mySOUND))\n    {\n        var _ear_x = (instance_exists(objBobo) && scrCoopIsTargetPlayerAlive(objBobo.id)) ? objBobo.x : _lf_tgt.x;\n        var _ear_y = (instance_exists(objBobo) && scrCoopIsTargetPlayerAlive(objBobo.id)) ? objBobo.y : _lf_tgt.y;\n        var pd = point_distance(x, y, _ear_x, _ear_y);\n        var tpd = clamp((300 - pd) * 0.003, 0.001, 1);\n        scrSoundGain(mySOUND, tpd * hp, 10);\n    }\n}\nimage_alpha = hp;\nif (ded || hp <= 0)\n{\n    instance_destroy();\n}\nhp -= (global.DELTA * 0.0004);\n"
+    );
 }
 
 // ============================================================================
