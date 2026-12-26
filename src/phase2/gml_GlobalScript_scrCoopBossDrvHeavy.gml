@@ -5106,6 +5106,21 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     }
                     Warp = 0;
                     Warp_busy = false;
+                    if (state == 3 && (!variable_instance_exists(id, "coop_s3_pairs") || coop_s3_pairs < 2))
+                    {
+                        var _live_mk_cnt = instance_number(objMinikrentBash);
+                        if (_live_mk_cnt > 0)
+                        {
+                            var _tdif_t4 = global.bankkrent_definitive_difficulty;
+                            var _tprog_t4 = 1 - (clamp(LightHP, 1, max(1, LightHP_max)) / max(1, LightHP_max));
+                            var _waves_t4 = max(1, min(10, 3 + _tdif_t4 + (_tprog_t4 * 4)));
+                            coop_s3_pairs = clamp(round(_live_mk_cnt / _waves_t4), 2, 5);
+                        }
+                        else
+                        {
+                            coop_s3_pairs = scrCoopCalcBankkrentMinikrentPairs();
+                        }
+                    }
                     if (state == 5 && progstate >= 15 && progstate <= 18 && (bomb_id == -1 || !instance_exists(bomb_id)))
                     {
                         progstate = 20;
@@ -5140,7 +5155,8 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     if (attacked_times >= 2) { _ff = _ff | 512; }
                     var _bside_code = (bomb_side < 0) ? 1 : ((bomb_side > 0) ? 2 : 0);
                     var _mwave_code = clamp(round(missile_wave_at), 0, 31);
-                    global.coop_kboss_io_spr = (_bside_code & 3) | ((_mwave_code & 31) << 2);
+                    var _s3_pairs_cur = (variable_instance_exists(id, "coop_s3_pairs") && coop_s3_pairs >= 2) ? clamp(round(coop_s3_pairs), 2, 5) : scrCoopCalcBankkrentMinikrentPairs();
+                    global.coop_kboss_io_spr = (_bside_code & 3) | ((_mwave_code & 31) << 2) | ((_s3_pairs_cur & 7) << 7);
                     global.coop_kboss_io_flags = _ff;
                     global.coop_kboss_io_bp1 = LightHP;
                     global.coop_kboss_io_bp2 = LightHP_max;
@@ -5174,6 +5190,11 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
             var _raw_bside = r_spr & 3;
             var _net_bside = (_raw_bside == 1) ? -1 : ((_raw_bside == 2) ? 1 : 0);
             var _net_mwave = (r_spr >> 2) & 31;
+            var _net_s3_pairs = (r_spr >> 7) & 7;
+            if (_net_s3_pairs < 2 || _net_s3_pairs > 5)
+            {
+                _net_s3_pairs = scrCoopCalcBankkrentMinikrentPairs();
+            }
 
             if (instance_exists(objDSendgameController))
             {
@@ -5316,6 +5337,7 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
 
                     if (_r_state != state)
                     {
+                        coop_s3_pairs = _net_s3_pairs;
                         if (_r_state == 12)
                         {
                             state = 12;
@@ -5359,6 +5381,10 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     }
                     else
                     {
+                        if (state == 3)
+                        {
+                            coop_s3_pairs = _net_s3_pairs;
+                        }
                         if (state == 12)
                         {
                             if (progstate == 15 && _r_pstate == 15)
@@ -5408,12 +5434,13 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     }
                     else if (state == 3 && progstate == 15)
                     {
+                        coop_s3_pairs = _net_s3_pairs;
                         if (!instance_exists(objMinikrentBash) && missile_wave_at == 0)
                         {
                             var _tdif_s3 = global.bankkrent_definitive_difficulty;
                             var _tprog_s3 = 1 - (clamp(LightHP, 1, max(1, LightHP_max)) / max(1, LightHP_max));
                             var _waves_s3 = min(10, 3 + _tdif_s3 + (_tprog_s3 * 4));
-                            var _rep_s3 = 2 * _waves_s3;
+                            var _rep_s3 = coop_s3_pairs * _waves_s3;
                             var _ang_s3 = 0;
                             var _angp_s3 = 360 / max(1, _rep_s3);
                             var _oid_s3 = 0;
@@ -5432,11 +5459,13 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                         if (_net_mwave > missile_wave_at)
                         {
                             missile_wave_at = _net_mwave;
-                            var _max_ord_s3 = 2 * _net_mwave;
+                            var _max_ord_s3 = coop_s3_pairs * _net_mwave;
                             with (objMinikrentBash)
                             {
                                 if (order_id < _max_ord_s3 && launched == 0)
                                 {
+                                    var _mk_net = scrCoopPickDeterministicLivingPlayer(order_id);
+                                    direction = point_direction(x, y, _mk_net.x, _mk_net.y);
                                     launched = 1;
                                 }
                             }

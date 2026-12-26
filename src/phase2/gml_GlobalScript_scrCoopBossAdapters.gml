@@ -164,6 +164,52 @@ function scrCoopPickDeterministicLivingPlayer(arg0)
     return instance_exists(objBobo) ? instance_find(objBobo, 0) : id;
 }
 
+function scrCoopCountBankkrentLivingPlayers()
+{
+    if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || !instance_exists(objCoopManager))
+    {
+        return 1;
+    }
+    var _in_boss_combat = (scrCoopIsLocalInActiveBossFight() || (room == rm_18_9 && scrCoopIsRm18_9CombatActive()));
+    var raw_k = 0;
+    var flt_k = 0;
+    for (var _pid = 1; _pid <= 4; _pid += 1)
+    {
+        var _pinst = scrCoopResolveLivingPlayerByPid(_pid);
+        if (_pinst != noone)
+        {
+            raw_k += 1;
+            if (_in_boss_combat)
+            {
+                var _elig = false;
+                if (_pinst.object_index == objBobo)
+                {
+                    _elig = (!scrCoopIsLocalInDialogueOrCutscene() || instance_exists(objBossHP));
+                }
+                else
+                {
+                    _elig = (objCoopManager.slot_in_boss[_pid] || (room != rm_18_9 && objCoopManager.slot_boss_ready[_pid]));
+                }
+                if (_elig)
+                {
+                    flt_k += 1;
+                }
+            }
+        }
+    }
+    if (_in_boss_combat && flt_k > 0)
+    {
+        return clamp(flt_k, 1, 4);
+    }
+    return clamp(max(1, raw_k), 1, 4);
+}
+
+function scrCoopCalcBankkrentMinikrentPairs()
+{
+    var _alv = scrCoopCountBankkrentLivingPlayers();
+    return clamp(1 + _alv, 2, 5);
+}
+
 function scrCoopFilterActiveBossTargets(arg0)
 {
     var plist = arg0;

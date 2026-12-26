@@ -788,6 +788,20 @@ if (!hasFredrickProjRx || !hasBkBulletProjRx)
 if (!gmlBkP2DefStep_v.Contains("coop_downed") || !gmlBkP2DefStep_v.Contains("scrCoopPickDeterministicLivingPlayer") || !gmlBossDrvHeavy.Contains("coop_net_tgt_pid") || !gmlBossDrvHeavy.Contains("(_mwave_code & 31) << 2"))
     throw new Exception("Regression: objBankkrentDefinitiveController_Step_0 / scrCoopBossDrvHeavy missing downed-corpse burn/vortex guard, deterministic fire-splitting, or tgt_pid/bomb_side/missile_wave_at sync!");
 
+// Phase 2C advanced dynamic barrage scaling checks: locked io_spr bit 7..9 pairs, 45ms SFX throttle, P1 ShootAmmo scaling & WallAmmo=20 safety
+string gmlBkMove_v = DecompileSingle("gml_GlobalScript_scrBankkrentMove");
+string gmlBkAlarm3_v = DecompileSingle("gml_Object_objBankkrentBossController_Alarm_3");
+if (!gmlCoopAdapters.Contains("scrCoopCountBankkrentLivingPlayers") || !gmlCoopAdapters.Contains("scrCoopCalcBankkrentMinikrentPairs"))
+    throw new Exception("Regression: scrCoopBossAdapters missing scrCoopCountBankkrentLivingPlayers or scrCoopCalcBankkrentMinikrentPairs!");
+if (!gmlCoopBossSync.Contains("scrCoopPlayBossProjSfx"))
+    throw new Exception("Regression: scrCoopBossSync missing scrCoopPlayBossProjSfx 45ms anti-burst audio throttle!");
+if (!gmlBossDrvHeavy.Contains("coop_s3_pairs") || !gmlBossDrvHeavy.Contains("<< 7") || !gmlBossDrvHeavy.Contains(">> 7") || gmlBossDrvHeavy.Contains("2 * _waves_s3") || gmlBossDrvHeavy.Contains("2 * _net_mwave"))
+    throw new Exception("Regression: scrCoopBossDrvHeavy missing coop_s3_pairs io_spr bit 7..9 sync or still contains hardcoded '2 * _waves_s3' / '2 * _net_mwave'!");
+if (!gmlBkP2DefStep_v.Contains("coop_s3_pairs") || !gmlBkP2DefStep_v.Contains("scrCoopCountBankkrentLivingPlayers"))
+    throw new Exception("Regression: objBankkrentDefinitiveController_Step_0 missing coop_s3_pairs lock or scrCoopCountBankkrentLivingPlayers dynamic barrage scaling!");
+if (!gmlBkMove_v.TrimStart().StartsWith("function ") || !gmlBkMove_v.Contains("scrCoopCountBankkrentLivingPlayers") || !gmlBkMove_v.Contains("WallAmmo = 20") || !gmlBkAlarm3_v.Contains("scrCoopShouldSuppressBankkrentP1Ai") || !gmlBkAlarm3_v.Contains("scrCoopCountBankkrentLivingPlayers"))
+    throw new Exception("Regression: scrBankkrentMove / objBankkrentBossController_Alarm_3 missing P1 ShootAmmo dynamic scaling, puppet spawn suppression, or WallAmmo = 20 terrain safety!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

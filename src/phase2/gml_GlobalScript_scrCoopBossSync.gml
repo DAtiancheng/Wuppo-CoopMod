@@ -359,6 +359,40 @@ function scrCoopSendBossProj(arg0, arg1, arg2, arg3, arg4, arg5)
     }
     return 1;
 }
+function scrCoopPlayBossProjSfx(arg0, arg1)
+{
+    var snd_id = round(arg0);
+    var min_gap_ms = max(0, arg1);
+    var now_ms = current_time;
+    if (snd_id == 387)
+    {
+        if (variable_global_exists("coop_bpsfx_ms_387") && (now_ms - global.coop_bpsfx_ms_387) >= 0 && (now_ms - global.coop_bpsfx_ms_387) < min_gap_ms)
+        {
+            return 0;
+        }
+        global.coop_bpsfx_ms_387 = now_ms;
+    }
+    else if (snd_id == 368)
+    {
+        if (variable_global_exists("coop_bpsfx_ms_368") && (now_ms - global.coop_bpsfx_ms_368) >= 0 && (now_ms - global.coop_bpsfx_ms_368) < min_gap_ms)
+        {
+            return 0;
+        }
+        global.coop_bpsfx_ms_368 = now_ms;
+    }
+    else
+    {
+        if (variable_global_exists("coop_bpsfx_last_id") && global.coop_bpsfx_last_id == snd_id && variable_global_exists("coop_bpsfx_last_ms") && (now_ms - global.coop_bpsfx_last_ms) >= 0 && (now_ms - global.coop_bpsfx_last_ms) < min_gap_ms)
+        {
+            return 0;
+        }
+        global.coop_bpsfx_last_id = snd_id;
+        global.coop_bpsfx_last_ms = now_ms;
+    }
+    scrSoundSpec(snd_id);
+    return 1;
+}
+
 function scrCoopHandleBossProjPacket(arg0, arg1)
 {
     var buf = arg0;
@@ -619,7 +653,7 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
                 with (_fr) { deltamove_ini(vx, vy, _fr_dg, _fr_df); }
             }
         }
-        scrSoundSpec(387);
+        scrCoopPlayBossProjSfx(387, 45);
         return 1;
     }
     if (obj_idx == objBankkrentBullet)
@@ -650,7 +684,7 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
                 deltamove_ini(vx, vy, _real_grav, 0);
             }
         }
-        scrSoundSpec(368);
+        scrCoopPlayBossProjSfx(368, 45);
         return 1;
     }
 
