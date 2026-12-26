@@ -815,6 +815,13 @@ if (!hasRedavBringRx || !gmlBkP2DefStep2_v.Contains("scrCoopIsBankkrent2Puppet")
 if (!gmlCoopBossRegistry.Contains("final_cutscene") || (!gmlCoopBossRegistry.Contains("objDSendgameController") && !gmlCoopBossRegistry.Contains($"{dsEndgameObjId}")))
     throw new Exception("Regression: scrCoopIsLocalInActiveBossFight missing objDSendgameController / final_cutscene exit guard!");
 
+string gmlCtrlStep2_v = DecompileSingle("gml_Object_objController_Step_2");
+int sprLight6Id = Data.Sprites.IndexOf(Data.Sprites.ByName("sprLight6"));
+if (!gmlCtrlStep2_v.Contains("if (window_get_fullscreen())") || gmlCoopAdapters.Contains("curItem == 169") || gmlCoopAdapters.Contains("curItem == 83") || (!gmlCoopAdapters.Contains("sprLight6") && !gmlCoopAdapters.Contains($"({sprLight6Id},") && !gmlCoopAdapters.Contains($"({sprLight6Id})")))
+    throw new Exception("Regression: Windowed focus surface_free guard or remote candle sprLight6 overexposure fix missing!");
+if (!gmlMgrStep0.Contains("_endgame_peace") || !gmlCoopBossRegistry.Contains("LightHP <= 0") || (!gmlBossDrvHeavy.Contains("scrCoopBossKernelSetPhase(rm_1002_8, 12, 3)") && !gmlBossDrvHeavy.Contains(", 12, 3)")))
+    throw new Exception("Regression: Bankkrent P2 LightHP <= 0 endgame watchdog exclusion or scrCoopFinalizeBankkrentPhase2 phase=3 settlement missing!");
+
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)

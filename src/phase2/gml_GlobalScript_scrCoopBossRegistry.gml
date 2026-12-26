@@ -357,7 +357,7 @@ function scrCoopIsLocalInActiveBossFight()
     {
         return false;
     }
-    if (instance_exists(objDSendgameController) || (instance_exists(objBankkrentDefinitiveController) && objBankkrentDefinitiveController.final_cutscene))
+    if (instance_exists(objDSendgameController) || (instance_exists(objBankkrentDefinitiveController) && (objBankkrentDefinitiveController.final_cutscene || (objBankkrentDefinitiveController.ACTIVE && objBankkrentDefinitiveController.LightHP <= 0))))
     {
         return false;
     }

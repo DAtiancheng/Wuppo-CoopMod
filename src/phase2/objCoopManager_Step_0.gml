@@ -174,7 +174,8 @@ if (global.coop_mode != 0)
                     scrCoopSendReqRoomSync(_cur_rm_chk);
                 }
             }
-            if (_peer_in_boss_now && !instance_exists(objBossHP))
+            var _endgame_peace = (instance_exists(objDSendgameController) || (instance_exists(objBankkrentDefinitiveController) && (objBankkrentDefinitiveController.final_cutscene || (objBankkrentDefinitiveController.ACTIVE && objBankkrentDefinitiveController.LightHP <= 0))));
+            if (_peer_in_boss_now && !instance_exists(objBossHP) && !_endgame_peace)
             {
                 diag_missing_bosshp_ticks += 10;
                 if (diag_missing_bosshp_ticks >= 120 && diag_missing_bosshp_logged_rm != _cur_rm_chk)

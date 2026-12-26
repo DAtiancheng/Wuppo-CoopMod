@@ -707,9 +707,18 @@ function scrCoopDrawDarknessSupportLights()
     {
         return 0;
     }
+    if (instance_exists(objDSendgameController))
+    {
+        return 0;
+    }
 
     var _glow_rot = 0.01 * current_time;
-    var _is_true_dark_room = (room == rm_9_13 || room == rm_8_205 || room == rm_24_402 || room == rm_m1_13 || room == rm_m1_14 || room == rm_8_13 || room == rm_8_14 || (!instance_exists(objLightMask) && variable_instance_exists(id, "darknessALPHA") && darknessALPHA > 0.75));
+    var _is_bk2_room = (room == rm_1002_8 || room == rm_1002_8_undefinitive || instance_exists(objBankkrentDefinitiveController) || instance_exists(objBankkrentFase2RoomController));
+    var _bk2_dark_phase = (instance_exists(objBankkrentDefinitiveController) && objBankkrentDefinitiveController.ACTIVE && objBankkrentDefinitiveController.LightHP <= 0);
+    var _is_true_dark_room = (room == rm_9_13 || room == rm_8_205 || room == rm_24_402 || room == rm_m1_13 || room == rm_m1_14 || room == rm_8_13 || room == rm_8_14 || (!_is_bk2_room && !instance_exists(objLightMask) && variable_instance_exists(id, "darknessALPHA") && darknessALPHA > 0.75) || _bk2_dark_phase);
+
+    var _warm_col = merge_colour(c_orange, merge_colour(c_yellow, c_white, 0.5), 0.65);
+    var _candle_alpha = _is_bk2_room ? 0.35 : 0.58;
 
     var _rlist = scrCoopCollectRoomLivingPlayers(false, false, false);
     var _rcnt = _rlist[0];
@@ -721,18 +730,28 @@ function scrCoopDrawDarknessSupportLights()
             {
                 var _hdir = (dir < 0) ? -1 : 1;
                 var _hang = ang[1] + ang[2] + ang[4];
-                scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, 0.95);
-                scrDrawLightExt(sprLight5, 0, x, y, 1.15, 1.15, _glow_rot, 16777215, 0.85);
+                var _helm_a = _is_bk2_room ? 0.45 : 0.90;
+                scrDrawLightExt(sprHelmetLight, 0, x, y - 6, _hdir, 1, _hang, 16777215, _helm_a);
+                if (!_is_bk2_room || _bk2_dark_phase)
+                {
+                    scrDrawLightExt(sprLight6, 0, x, y, 0.85, 0.85, 90, 16777215, _is_bk2_room ? 0.35 : 0.65);
+                }
             }
-            else if (_is_true_dark_room && (curItem == 169 || curItem == 105 || curItem == 83 || curItem == 5 || curItem == 27))
+            else if (_is_true_dark_room && (curItem == 5 || curItem == 27 || curItem == 105))
             {
-                scrDrawLightExt(sprLight5, 0, x, y, 1.75, 1.75, _glow_rot, 16777215, 0.95);
+                var _head_wet = collision_point(x, y - 22, parWaterBlock, true, true);
+                if (!_head_wet)
+                {
+                    var _c_sc = (curItem == 27) ? 0.82 : 1.0;
+                    var _c_col = (curItem == 105) ? merge_colour(c_yellow, c_white, 0.75) : _warm_col;
+                    scrDrawLightExt(sprLight6, 0, x, y - 20, _c_sc, _c_sc, 90, _c_col, _candle_alpha);
+                }
             }
         }
     }
 
     var _swallowed = (room == rm_9_13 && ((instance_exists(objBlafknoft) && objBlafknoft.SPITOUTBOBO) || (instance_exists(objBlafknoftSharkATK) && instance_exists(objBobo) && !objBobo.visible)));
-    var _downed_spec = (_is_true_dark_room && ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0)));
+    var _downed_spec = (_is_true_dark_room && !_is_bk2_room && ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0)));
     if (_swallowed || _downed_spec)
     {
         var _fx = global.view0_left + (0.5 * global.view0_width);

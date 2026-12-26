@@ -4442,6 +4442,7 @@ function scrCoopWakeUpBankkrentPhase2(arg0, arg1)
 function scrCoopFinalizeBankkrentPhase2()
 {
     scrCoopClearBankkrentPrePhase2Cutscene(false);
+    var _done = 0;
     if (instance_exists(objBankkrentDefinitiveController))
     {
         with (objBankkrentDefinitiveController)
@@ -4458,9 +4459,13 @@ function scrCoopFinalizeBankkrentPhase2()
             }
             final_cutscene = true;
         }
-        return 1;
+        _done = 1;
     }
-    return 0;
+    if (global.coop_kboss_room == rm_1002_8)
+    {
+        scrCoopBossKernelSetPhase(rm_1002_8, 12, 3);
+    }
+    return _done;
 }
 
 // ----------------------------------------------------------------------------
@@ -5010,7 +5015,7 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 {
                     if (p2d.final_cutscene || instance_exists(objDSendgameController))
                     {
-                        return noone;
+                        return -2;
                     }
                     if (p2d.ACTIVE || p2d.INIT || instance_exists(objBossHP) || (global.coop_kboss_room == rm_1002_8 && global.coop_kboss_phase == 2))
                     {
@@ -5026,7 +5031,7 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 {
                     if (p2c.STAGE >= 5 || instance_exists(objDSendgameController))
                     {
-                        return noone;
+                        return -2;
                     }
                     if ((variable_instance_exists(p2c, "Hitable") && p2c.Hitable) || p2c.STAGE >= 1 || instance_exists(objBossHP))
                     {

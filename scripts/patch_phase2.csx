@@ -180,6 +180,12 @@ void ApplyCoreHooks(CodeImportGroup group)
         "scrCoopZeroUnfocusedInput();\nif (!window_has_focus())"
     );
 
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objController_Step_2",
+        "with (objLightNshader)\n        {\n            scrFreeViewSurfaces();\n            for (var i = 0; i < 10000; i += 1)\n            {\n                surface_free(i);\n            }\n            init_view();\n        }",
+        "if (window_get_fullscreen())\n        {\n            with (objLightNshader)\n            {\n                scrFreeViewSurfaces();\n                for (var i = 0; i < 10000; i += 1)\n                {\n                    surface_free(i);\n                }\n                init_view();\n            }\n        }"
+    );
+
     // Live Non-Pausing Esc Menu in Co-op
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objPause_Create_0",
@@ -2032,7 +2038,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
         "if (!ACTIVE)\n{\n    exit;\n}\nstep += global.DELTA;",
-        "if (!ACTIVE)\n{\n    exit;\n}\nif (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); } else { scrCoopOnBossAuthorityStep(); }\nvar _bk2_tx = scrCoopBossTgtX();\nvar _bk2_ty = scrCoopBossTgtY();\nstep += global.DELTA;"
+        "if (!ACTIVE || final_cutscene || instance_exists(objDSendgameController))\n{\n    exit;\n}\nif (scrCoopIsBossPuppet()) { scrCoopPuppetStepBoss(); } else { scrCoopOnBossAuthorityStep(); }\nvar _bk2_tx = scrCoopBossTgtX();\nvar _bk2_ty = scrCoopBossTgtY();\nstep += global.DELTA;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
