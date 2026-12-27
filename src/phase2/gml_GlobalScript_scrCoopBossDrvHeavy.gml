@@ -1953,9 +1953,13 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
                     if (instance_exists(id))
                     {
+                        var _prev_rock_img = clamp(round(image_index), 0, 4);
                         Hp[1] = max(1, pup_target_hp1);
                         image_index = clamp(round((1 - (Hp[1] / max(1, Hp[2]))) * 4), 0, 4);
-                        AngShake2 = 2;
+                        if (image_index > _prev_rock_img)
+                        {
+                            AngShake2 = 2;
+                        }
                         if (instance_exists(objBossHP))
                         {
                             scrBossHPupdate();
