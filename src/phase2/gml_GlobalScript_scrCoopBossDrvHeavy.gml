@@ -10,6 +10,25 @@
 // ----------------------------------------------------------------------------
 // bkind = 9: Blafknoft (rm_9_13, main_obj = objBlafknoft, hp_obj = objBKrock, boss_id = 4)
 // ----------------------------------------------------------------------------
+function scrCoopSyncBlafknoftRockPose()
+{
+    if (!instance_exists(objBlafknoft) || !instance_exists(objBKrock)) { return 0; }
+    var _bk = instance_find(objBlafknoft, 0);
+    if (!instance_exists(_bk)) { return 0; }
+    var _xl = lengthdir_x(_bk.dir * -113, _bk.ANGLE) + lengthdir_x(52, _bk.ANGLE + 90);
+    var _yl = lengthdir_y(_bk.dir * -113, _bk.ANGLE) + lengthdir_y(52, _bk.ANGLE + 90);
+    with (objBKrock)
+    {
+        var _ashk = variable_instance_exists(id, "AngShake") ? AngShake : 0;
+        x = _bk.x + _xl;
+        y = _bk.y + _yl;
+        image_angle = (_bk.dir * _bk.mouthAng1) + _bk.ANGLE + _ashk;
+        ANG = image_angle;
+        image_xscale = _bk.dir;
+    }
+    return 1;
+}
+
 function scrCoopSnapBlafknoftMode(arg0)
 {
     var _m = arg0;
@@ -1152,6 +1171,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                 {
                                     var _was_step = (variable_instance_exists(_ft, "coop_stepping") && _ft.coop_stepping);
                                     var _net_p = variable_instance_exists(id, "coop_net_step_prog") ? clamp(coop_net_step_prog, 0, 0.99) : 0;
+                                    var _step_spd = 0.038 + (0.012 * clamp(HPdown01, 0, 1));
                                     if (!_was_step || abs(_ft.coop_step_tpp - _t_pp) > 0.004)
                                     {
                                         _ft.coop_from_x = _ft.x;
@@ -1159,22 +1179,17 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                         _ft.coop_from_ang = _ft.ANGLE;
                                         _ft.coop_stepping = true;
                                         _ft.coop_step_tpp = _t_pp;
-                                        _ft.coop_local_prog = _net_p;
-                                    }
-                                    else if (_got_step_pkt)
-                                    {
-                                        if (_net_p >= _ft.coop_local_prog || abs(_net_p - _ft.coop_local_prog) > 0.22)
-                                        {
-                                            _ft.coop_local_prog = lerp(_ft.coop_local_prog, _net_p, 0.7);
-                                        }
-                                        else
-                                        {
-                                            _ft.coop_local_prog = min(0.98, _ft.coop_local_prog + (global.DELTA * 0.02));
-                                        }
+                                        _ft.coop_local_prog = (_net_p < 0.35) ? min(_net_p, 0.04) : _net_p;
                                     }
                                     else
                                     {
-                                        _ft.coop_local_prog = min(0.98, _ft.coop_local_prog + (global.DELTA * 0.038));
+                                        var _next_p = min(0.985, _ft.coop_local_prog + (global.DELTA * _step_spd));
+                                        if (_got_step_pkt)
+                                        {
+                                            var _p_err = _net_p - _next_p;
+                                            _next_p = (abs(_p_err) > 0.28) ? lerp(_next_p, _net_p, 0.65) : clamp(_next_p + (_p_err * 0.25), _ft.coop_local_prog + (global.DELTA * _step_spd * 0.6), 0.99);
+                                        }
+                                        _ft.coop_local_prog = _next_p;
                                     }
 
                                     var _p = clamp(_ft.coop_local_prog, 0, 0.99);
@@ -1282,6 +1297,27 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                 }
                             }
                         }
+                        if (_has_fpp && (M == 0 || M == 1 || M == 2 || M == 4 || M == 4.1 || M == 9.1 || M == 9.2) && instance_exists(foot[1]) && instance_exists(foot[2]) && instance_exists(foot[3]) && instance_exists(foot[4]))
+                        {
+                            if (M <= 2)
+                            {
+                                var _fa4 = foot[4].ANGLE;
+                                var _fmean_ang = mean(_fa4 + angle_difference(foot[1].ANGLE, _fa4), _fa4 + angle_difference(foot[2].ANGLE, _fa4), _fa4 + angle_difference(foot[3].ANGLE, _fa4), _fa4);
+                                if (DEAD && M <= 1)
+                                {
+                                    XangPLU = (M == 1) ? min(1, XangPLU + (global.DELTA * 0.1)) : (XangPLU * (1 - (0.1 * global.DELTA)));
+                                    _fmean_ang += ((0.5 + lengthdir_x(0.5, ANGLE)) * lengthdir_x(20 * XangPLU, x * 2));
+                                }
+                                ANGLE = ((_fmean_ang mod 360) + 360) mod 360;
+                                image_angle = ANGLE;
+                            }
+                            x = mean(foot[1].x, foot[2].x, foot[3].x, foot[4].x) + lengthdir_x(UPPP, ANGLE + 90);
+                            y = mean(foot[1].y, foot[2].y, foot[3].y, foot[4].y) + lengthdir_y(UPPP, ANGLE + 90);
+                            coop_kboss_net_x = x;
+                            coop_kboss_net_y = y;
+                            coop_kboss_net_vx = 0;
+                            coop_kboss_net_vy = 0;
+                        }
                     }
                 }
 
@@ -1315,6 +1351,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                         }
                     }
                 }
+                scrCoopSyncBlafknoftRockPose();
             }
             if (_finish_sink_done)
             {
@@ -1842,6 +1879,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 {
                     DEAD = bk_dead;
                 }
+                scrCoopSyncBlafknoftRockPose();
             }
             return instance_exists(inst) ? inst : noone;
 

@@ -837,6 +837,8 @@ int rm38_402Id = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_38_402"));
 int rm22_12Id = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_22_12"));
 if (!gmlBossDrvSimple_v.Contains("return -2") || !gmlBossKernel.Contains("new_phase == 4") || (!gmlCoopCombat.Contains("rm_38_402") && !gmlCoopCombat.Contains($"== {rm38_402Id}")) || (!gmlCoopCombat.Contains("rm_22_12") && !gmlCoopCombat.Contains($"== {rm22_12Id}")) || !gmlCoopEnemies.Contains("_slab_rm38_boss") || !gmlCoopCore.Contains("_was_proto_ok"))
     throw new Exception("Regression: Fishyboss/Murk/BankkrentP1 op=1 -2 return, phase==4 sticky owner release, branch Boss room authority routing, rm_38_402 Slab sync, or HELLO _was_proto_ok toast dedup missing!");
+if (!gmlBossDrvHeavy.Contains("scrCoopSyncBlafknoftRockPose") || !gmlBossDrvHeavy.Contains("_fmean_ang") || !gmlDrawBkHead.Contains("scrCoopSyncBlafknoftRockPose"))
+    throw new Exception("Regression: Blafknoft 2P rock pose sync (scrCoopSyncBlafknoftRockPose) or 4-foot mean body kinematics (_fmean_ang) missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");

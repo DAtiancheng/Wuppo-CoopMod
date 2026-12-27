@@ -1718,6 +1718,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objBKrock_Step_0",
         "\nimage_index = clamp(round(image_index), 0, 4);\nscrCoopClampBlafknoftRockScale();\n"
     );
+    group.QueueTrimmedLinesFindReplace("gml_GlobalScript_scrDrawBKhead", "with (objBKrock)", "scrCoopSyncBlafknoftRockPose();\n    with (objBKrock)");
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrDrawBKhead",
         "if (!other.DEAD)",
