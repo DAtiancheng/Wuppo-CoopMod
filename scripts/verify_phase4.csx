@@ -839,6 +839,8 @@ if (!gmlBossDrvSimple_v.Contains("return -2") || !gmlBossKernel.Contains("new_ph
     throw new Exception("Regression: Fishyboss/Murk/BankkrentP1 op=1 -2 return, phase==4 sticky owner release, branch Boss room authority routing, rm_38_402 Slab sync, or HELLO _was_proto_ok toast dedup missing!");
 if (!gmlBossDrvHeavy.Contains("scrCoopSyncBlafknoftRockPose") || !gmlBossDrvHeavy.Contains("_fmean_ang") || !gmlDrawBkHead.Contains("scrCoopSyncBlafknoftRockPose"))
     throw new Exception("Regression: Blafknoft 2P rock pose sync (scrCoopSyncBlafknoftRockPose) or 4-foot mean body kinematics (_fmean_ang) missing!");
+if (!gmlBossDrvHeavy.Contains("coop_net_step_spd") || !gmlBossDrvHeavy.Contains("coop_bk_net_uppp") || !gmlBossDrvHeavy.Contains("_rate_mul"))
+    throw new Exception("Regression: Blafknoft 2P real step speed sync (coop_net_step_spd), deferred UPPP/mouthAng cache (coop_bk_net_uppp), or monotonic _rate_mul stepping missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");

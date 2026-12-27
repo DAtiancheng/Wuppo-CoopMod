@@ -991,18 +991,31 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 }
                 else
                 {
-                    if (variable_instance_exists(id, "coop_bk_net_ang"))
+                    var _p_prev_m = variable_instance_exists(id, "coop_puppet_prev_m") ? coop_puppet_prev_m : M;
+                    coop_puppet_prev_m = M;
+                    var _was_offpath = (_p_prev_m == 5 || _p_prev_m == 5.1 || _p_prev_m == 7.1 || _p_prev_m == 7.2 || _p_prev_m == 7.3 || _p_prev_m == 8);
+                    var _now_onpath = (M != 5 && M != 5.1 && M != 7.1 && M != 7.2 && M != 7.3 && M != 8);
+                    var _force_snap_feet = (_was_offpath && _now_onpath);
+                    if (_force_snap_feet)
                     {
-                        var _ang_diff = angle_difference(coop_bk_net_ang, ANGLE);
-                        if (abs(_ang_diff) > 75)
+                        if (variable_instance_exists(id, "coop_bk_net_ang")) { ANGLE = coop_bk_net_ang; }
+                        if (variable_instance_exists(id, "coop_bk_net_uppp")) { UPPP = coop_bk_net_uppp; }
+                    }
+                    else
+                    {
+                        if (variable_instance_exists(id, "coop_bk_net_ang"))
                         {
-                            ANGLE = coop_bk_net_ang;
+                            var _ang_diff = angle_difference(coop_bk_net_ang, ANGLE);
+                            ANGLE = (abs(_ang_diff) > 75) ? coop_bk_net_ang : (ANGLE + (_ang_diff * clamp(0.45 * global.DELTA, 0.2, 0.85)));
                         }
-                        else
+                        if (variable_instance_exists(id, "coop_bk_net_uppp"))
                         {
-                            ANGLE += _ang_diff * clamp(0.45 * global.DELTA, 0.2, 0.85);
+                            UPPP = (abs(coop_bk_net_uppp - UPPP) > 90) ? coop_bk_net_uppp : lerp(UPPP, coop_bk_net_uppp, clamp(0.38 * global.DELTA, 0.18, 0.82));
                         }
                     }
+                    var _ma_k = clamp(0.42 * global.DELTA, 0.20, 0.85);
+                    if (variable_instance_exists(id, "coop_bk_net_ma1")) { mouthAng1 = lerp(mouthAng1, coop_bk_net_ma1, _ma_k); }
+                    if (variable_instance_exists(id, "coop_bk_net_ma2")) { mouthAng2 = lerp(mouthAng2, coop_bk_net_ma2, _ma_k); }
                     if (M != 5 && M != 5.1)
                     {
                         ANGLE = ((ANGLE mod 360) + 360) mod 360;
@@ -1027,22 +1040,23 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                         }
                     }
 
-                    if (M == 7.1 || M == 7.2 || M == 7.3)
+                    if (M == 7.1 || M == 7.2 || M == 7.3 || M == 8)
                     {
                         for (var _fi = 1; _fi <= 4; _fi += 1)
                         {
                             if (instance_exists(foot[_fi]))
                             {
                                 var _ft_sub = foot[_fi];
-                                if (dir == 1)
+                                _ft_sub.depth = ((dir == 1) == (_fi <= 2)) ? (depth + 1) : (depth - 1);
+                                var _sub_tx = x + _foff[_fi];
+                                if (variable_instance_exists(_ft_sub, "coop_ground_fx") && abs(_ft_sub.coop_ground_fx - _sub_tx) <= 140)
                                 {
-                                    _ft_sub.depth = (_fi <= 2) ? (depth + 1) : (depth - 1);
+                                    _sub_tx = _ft_sub.coop_ground_fx;
                                 }
                                 else
                                 {
-                                    _ft_sub.depth = (_fi <= 2) ? (depth - 1) : (depth + 1);
+                                    _ft_sub.coop_ground_fx = _sub_tx;
                                 }
-                                var _sub_tx = variable_instance_exists(_ft_sub, "coop_ground_fx") ? _ft_sub.coop_ground_fx : (x + _foff[_fi]);
                                 var _sub_base_y = (variable_instance_exists(_ft_sub, "YBACKUP") && _ft_sub.YBACKUP > 860) ? _ft_sub.YBACKUP : 944;
                                 var _sub_ty = _sub_base_y + clamp(feetGoUnder, 0, 64);
                                 _ft_sub.coop_stepping = false;
@@ -1063,6 +1077,13 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                 _ft_sub.M = 2;
                                 _ft_sub.PROG = 0;
                             }
+                        }
+                        if (M == 8)
+                        {
+                            var _m8_gy = (instance_exists(foot[1]) && variable_instance_exists(foot[1], "YBACKUP") && foot[1].YBACKUP > 860) ? foot[1].YBACKUP : 944;
+                            y = _m8_gy - UPPP;
+                            ANGLE = 0;
+                            image_angle = 0;
                         }
                     }
                     else if (M == 5 || M == 5.1)
@@ -1112,7 +1133,8 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     }
                     else
                     {
-                        var _step_fid_cur = (M == 1 && variable_instance_exists(id, "coop_net_step_fid")) ? coop_net_step_fid : 0;
+                        var _can_step_m = (M == 0 || M == 1 || M == 2);
+                        var _step_fid_cur = (_can_step_m && variable_instance_exists(id, "coop_net_step_fid")) ? coop_net_step_fid : 0;
                         var _got_step_pkt = (variable_instance_exists(id, "coop_net_step_pkt") && coop_net_step_pkt);
                         coop_net_step_pkt = false;
                         var _has_fpp = (variable_instance_exists(id, "coop_net_has_fpp") && coop_net_has_fpp);
@@ -1167,12 +1189,20 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                     }
                                 }
 
-                                if (_fi == _step_fid_cur && M == 1)
+                                if (_fi == _step_fid_cur && _can_step_m)
                                 {
                                     var _was_step = (variable_instance_exists(_ft, "coop_stepping") && _ft.coop_stepping);
                                     var _net_p = variable_instance_exists(id, "coop_net_step_prog") ? clamp(coop_net_step_prog, 0, 0.99) : 0;
-                                    var _step_spd = 0.038 + (0.012 * clamp(HPdown01, 0, 1));
-                                    if (!_was_step || abs(_ft.coop_step_tpp - _t_pp) > 0.004)
+                                    if (_force_snap_feet || ((!_was_step || abs(_ft.coop_step_tpp - _t_pp) > 0.004) && point_distance(_ft.x, _ft.y, _tx, _ty) > 135))
+                                    {
+                                        _ft.coop_from_x = _tx;
+                                        _ft.coop_from_y = _ty;
+                                        _ft.coop_from_ang = _tang;
+                                        _ft.coop_stepping = true;
+                                        _ft.coop_step_tpp = _t_pp;
+                                        _ft.coop_local_prog = max(_net_p, 0.92);
+                                    }
+                                    else if (!_was_step || abs(_ft.coop_step_tpp - _t_pp) > 0.004)
                                     {
                                         _ft.coop_from_x = _ft.x;
                                         _ft.coop_from_y = _ft.y;
@@ -1183,20 +1213,19 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                     }
                                     else
                                     {
-                                        var _next_p = min(0.985, _ft.coop_local_prog + (global.DELTA * _step_spd));
-                                        if (_got_step_pkt)
-                                        {
-                                            var _p_err = _net_p - _next_p;
-                                            _next_p = (abs(_p_err) > 0.28) ? lerp(_next_p, _net_p, 0.65) : clamp(_next_p + (_p_err * 0.25), _ft.coop_local_prog + (global.DELTA * _step_spd * 0.6), 0.99);
-                                        }
-                                        _ft.coop_local_prog = _next_p;
+                                        var _step_spd = (variable_instance_exists(id, "coop_net_step_spd") && coop_net_step_spd > 0.002) ? coop_net_step_spd : 0.038;
+                                        var _p_gap = _net_p - _ft.coop_local_prog;
+                                        var _rate_mul = clamp(1.0 + (_p_gap * 2.2), 0.12, 1.85);
+                                        var _next_p = _ft.coop_local_prog + (global.DELTA * _step_spd * _rate_mul);
+                                        if (_got_step_pkt && _p_gap > 0.35) { _next_p = lerp(_next_p, _net_p, 0.55); }
+                                        _ft.coop_local_prog = clamp(_next_p, _ft.coop_local_prog, 0.99);
                                     }
 
                                     var _p = clamp(_ft.coop_local_prog, 0, 0.99);
                                     var _dist = point_distance(_ft.coop_from_x, _ft.coop_from_y, _tx, _ty);
                                     var _adif = angle_difference(_ft.coop_from_ang, _tang);
                                     var _dirp = point_direction(_ft.coop_from_x, _ft.coop_from_y, _tx, _ty);
-                                    var _tilop = _dist * lengthdir_y(1.73 * _p, 0.5 * _p * 360);
+                                    var _tilop = min(_dist, 110) * lengthdir_y(1.73 * _p, 0.5 * _p * 360);
                                     _ft.ANGLE = _ft.coop_from_ang - (_p * _adif);
                                     _ft.x = _ft.coop_from_x + lengthdir_x(_p * _dist, _dirp) + lengthdir_x(-_tilop, _ft.ANGLE + 90);
                                     _ft.y = _ft.coop_from_y + lengthdir_y(_p * _dist, _dirp) + lengthdir_y(-_tilop, _ft.ANGLE + 90);
@@ -1252,7 +1281,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                     else
                                     {
                                         var _pdist = point_distance(_ft.x, _ft.y, _tx, _ty);
-                                        if (_pdist >= 90)
+                                        if (_force_snap_feet || _pdist >= 90)
                                         {
                                             _ft.x = _tx;
                                             _ft.y = _ty;
@@ -1297,7 +1326,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                 }
                             }
                         }
-                        if (_has_fpp && (M == 0 || M == 1 || M == 2 || M == 4 || M == 4.1 || M == 9.1 || M == 9.2) && instance_exists(foot[1]) && instance_exists(foot[2]) && instance_exists(foot[3]) && instance_exists(foot[4]))
+                        if (_has_fpp && (M == 0 || M == 1 || M == 2 || M == 4 || M == 4.1 || M == 7 || M == 9.1 || M == 9.2) && instance_exists(foot[1]) && instance_exists(foot[2]) && instance_exists(foot[3]) && instance_exists(foot[4]))
                         {
                             if (M <= 2)
                             {
@@ -1308,7 +1337,9 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                     XangPLU = (M == 1) ? min(1, XangPLU + (global.DELTA * 0.1)) : (XangPLU * (1 - (0.1 * global.DELTA)));
                                     _fmean_ang += ((0.5 + lengthdir_x(0.5, ANGLE)) * lengthdir_x(20 * XangPLU, x * 2));
                                 }
-                                ANGLE = ((_fmean_ang mod 360) + 360) mod 360;
+                                var _f_adiff = angle_difference(_fmean_ang, ANGLE);
+                                ANGLE = (!_force_snap_feet && abs(_f_adiff) <= 45) ? (ANGLE + (_f_adiff * clamp(0.50 * global.DELTA, 0.25, 0.85))) : _fmean_ang;
+                                ANGLE = ((ANGLE mod 360) + 360) mod 360;
                                 image_angle = ANGLE;
                             }
                             x = mean(foot[1].x, foot[2].x, foot[3].x, foot[4].x) + lengthdir_x(UPPP, ANGLE + 90);
@@ -1351,6 +1382,9 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                         }
                     }
                 }
+                coop_bk_render_x = x;
+                coop_bk_render_y = y;
+                coop_bk_has_render_xy = true;
                 scrCoopSyncBlafknoftRockPose();
             }
             if (_finish_sink_done)
@@ -1556,7 +1590,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
 
                 var _step_fid = 0;
                 var _step_prog = 0;
-                if (_cur_m == 1)
+                if (_cur_m == 0 || _cur_m == 1 || _cur_m == 2)
                 {
                     if (instance_exists(foot[_bk_ft]) && foot[_bk_ft].M == 1 && !foot[_bk_ft].NEWTARG && (!instance_exists(foot[_bk_ft].TARGET) || foot[_bk_ft].TARGET.SetStep == 0))
                     {
@@ -1598,16 +1632,19 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 var _ma2_v = variable_instance_exists(id, "mouthAng2") ? mouthAng2 : 0;
                 global.coop_kboss_io_img = (round(clamp(_ma1_v + 60, 0, 180) * 10) * 4000) + round(clamp(_ma2_v + 60, 0, 180) * 10);
 
-                var _im1_v = variable_instance_exists(id, "img") ? clamp(round(img[1]), 0, 9) : 0;
-                var _im2_v = variable_instance_exists(id, "img") ? clamp(round(img[2]), 0, 9) : 0;
-                global.coop_kboss_io_sub = _im1_v + (_im2_v * 10) + (round(clamp(_step_prog, 0, 1) * 1000) * 100) + (_bk_ft * 1000000);
+                var _av_b = variable_instance_exists(id, "AVOID_BOOST") ? max(0, AVOID_BOOST) : 0;
+                var _st_p = variable_instance_exists(id, "startupPROG") ? clamp(startupPROG, 0.05, 1.0) : 1.0;
+                var _spd_q = round(clamp(((1 + (0.01 * _av_b)) * 0.035 * _st_p) * 1000, 3, 95));
+                var _im1_v = variable_instance_exists(id, "img") ? clamp(round(img[1]), 0, 3) : 0;
+                var _im2_v = variable_instance_exists(id, "img") ? clamp(round(img[2]), 0, 4) : 0;
+                global.coop_kboss_io_sub = _im1_v + (_im2_v * 8) + (clamp(_bk_ft - 1, 0, 3) * 64) + (round(clamp(_step_prog, 0, 1) * 500) * 256) + (_spd_q * 131072);
 
                 global.coop_kboss_io_ang = variable_instance_exists(id, "ANGLE") ? ANGLE : 0;
                 global.coop_kboss_io_dir = (variable_instance_exists(id, "dir") && dir < 0) ? -1 : 1;
                 global.coop_kboss_io_bp1 = _cur_m;
                 global.coop_kboss_io_bp2 = variable_instance_exists(id, "UPPP") ? UPPP : 0;
 
-                if (_cur_m == 7.1 || _cur_m == 7.2 || _cur_m == 7.3)
+                if (_cur_m == 7.1 || _cur_m == 7.2 || _cur_m == 7.3 || _cur_m == 8)
                 {
                     global.coop_kboss_io_bp3 = variable_instance_exists(id, "feetGoUnder") ? feetGoUnder : 0;
                     global.coop_kboss_io_bp4 = variable_instance_exists(id, "UPPPspd") ? UPPPspd : 0;
@@ -1651,7 +1688,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                             }
                             else if (_ft_p.M == 1)
                             {
-                                _fpp_v = path_get_nearest_pos(objBKpath.mypath, _ft_p.oldX, _ft_p.oldY);
+                                _fpp_v = instance_exists(_ft_p.TARGET) ? _ft_p.TARGET.path_position : path_get_nearest_pos(objBKpath.mypath, _ft_p.oldX, _ft_p.oldY);
                             }
                             else if (variable_instance_exists(_ft_p, "coop_1p_fpp_valid") && _ft_p.coop_1p_fpp_valid && point_distance(_ft_p.x, _ft_p.y, _ft_p.coop_1p_fx, _ft_p.coop_1p_fy) < 0.25)
                             {
@@ -1735,29 +1772,38 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 var prev_m = M;
                 var was_dead = DEAD;
                 coop_bk_net_ang = r_ang;
-                if (first_pkt || abs(angle_difference(r_ang, ANGLE)) > 75)
-                {
-                    ANGLE = r_ang;
-                    image_angle = r_ang;
-                }
                 dir = (r_dir < 0) ? -1 : 1;
 
                 var _packed_ma = max(0, round(r_img_idx));
-                mouthAng1 = ((_packed_ma div 4000) * 0.1) - 60;
-                mouthAng2 = ((_packed_ma mod 4000) * 0.1) - 60;
+                coop_bk_net_ma1 = ((_packed_ma div 4000) * 0.1) - 60;
+                coop_bk_net_ma2 = ((_packed_ma mod 4000) * 0.1) - 60;
 
                 var _packed_sub = max(0, round(r_sub_img));
-                var bk_fturn = _packed_sub div 1000000;
-                var _sub_rem = _packed_sub mod 1000000;
-                img[1] = clamp(_sub_rem mod 10, 0, 3);
-                img[2] = clamp((_sub_rem div 10) mod 10, 0, 4);
-                coop_net_step_prog = clamp((_sub_rem div 100) * 0.001, 0, 1);
+                img[1] = clamp(_packed_sub mod 8, 0, 3);
+                img[2] = clamp((_packed_sub div 8) mod 8, 0, 4);
+                var bk_fturn = ((_packed_sub div 64) mod 4) + 1;
+                coop_net_step_prog = clamp(((_packed_sub div 256) mod 512) / 500.0, 0, 1);
+                var _rx_spd_q = _packed_sub div 131072;
+                coop_net_step_spd = (_rx_spd_q >= 3 && _rx_spd_q <= 95) ? (_rx_spd_q * 0.001) : 0.035;
                 coop_net_step_pkt = true;
 
                 var _rx_bkm = scrCoopSnapBlafknoftMode(global.coop_kboss_io_bp1);
                 M = (_rx_bkm == -999) ? 1 : _rx_bkm;
-                UPPP = global.coop_kboss_io_bp2;
-                if (M == 7.1 || M == 7.2 || M == 7.3)
+                coop_bk_net_uppp = global.coop_kboss_io_bp2;
+                if (first_pkt)
+                {
+                    ANGLE = r_ang;
+                    image_angle = r_ang;
+                    mouthAng1 = coop_bk_net_ma1;
+                    mouthAng2 = coop_bk_net_ma2;
+                    UPPP = coop_bk_net_uppp;
+                }
+                else if (variable_instance_exists(id, "coop_bk_has_render_xy") && coop_bk_has_render_xy && M != 5 && M != 5.1)
+                {
+                    x = coop_bk_render_x;
+                    y = coop_bk_render_y;
+                }
+                if (M == 7.1 || M == 7.2 || M == 7.3 || M == 8)
                 {
                     feetGoUnder = global.coop_kboss_io_bp3;
                     UPPPspd = global.coop_kboss_io_bp4;
@@ -1879,7 +1925,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 {
                     DEAD = bk_dead;
                 }
-                scrCoopSyncBlafknoftRockPose();
+                if (first_pkt) { scrCoopSyncBlafknoftRockPose(); }
             }
             return instance_exists(inst) ? inst : noone;
 
