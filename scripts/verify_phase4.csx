@@ -839,6 +839,11 @@ if (!gmlBossDrvSimple_v.Contains("return -2") || !gmlBossKernel.Contains("new_ph
     throw new Exception("Regression: Fishyboss/Murk/BankkrentP1 op=1 -2 return, phase==4 sticky owner release, branch Boss room authority routing, rm_38_402 Slab sync, or HELLO _was_proto_ok toast dedup missing!");
 if (!gmlBossDrvHeavy.Contains("scrCoopSyncBlafknoftRockPose") || !gmlDrawBkHead.Contains("scrCoopSyncBlafknoftRockPose") || !gmlBossDrvHeavy.Contains("coop_bk_interp_t") || !gmlBossDrvHeavy.Contains("coop_bk_to_fx") || !gmlBossDrvHeavy.Contains("coop_bk_net_dir") || !gmlBossDrvHeavy.Contains("max(700, 944 - UPPP)"))
     throw new Exception("Regression: Blafknoft 2P direct 4-foot world-coord sync (coop_bk_to_fx / coop_bk_interp_t), coop_bk_net_dir, max(700, 944 - UPPP), or scrCoopSyncBlafknoftRockPose missing!");
+string gmlGumballFireStep0_v = DecompileSingle("gml_Object_objGumballFire_Step_0");
+string gmlGumballFireStep2_v = DecompileSingle("gml_Object_objGumballFire_Step_2");
+int remoteWumObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("obj_remote_wum"));
+if (!gmlGumballFireStep0_v.Contains("coop_owner") || (!gmlGumballFireStep0_v.Contains("obj_remote_wum") && !gmlGumballFireStep0_v.Contains($"case {remoteWumObjId}:")) || !gmlGumballFireStep2_v.Contains("coop_owner") || !gmlCoopCombat.Contains("mf.coop_owner = rw") || !gmlCoopCombat.Contains("mf_baz.coop_owner = rw"))
+    throw new Exception("Regression: objGumballFire coop_owner / obj_remote_wum binding hook or scrCoopCombat pkt=20 remote muzzle flash rw binding missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");

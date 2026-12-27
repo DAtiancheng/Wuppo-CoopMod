@@ -394,21 +394,27 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
         return 0;
     }
 
-    var shooter_av = noone;
+    var rw = noone;
     if (instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4)
     {
-        shooter_av = objCoopManager.slot_avatar[sender_pid];
+        var shooter_av = objCoopManager.slot_avatar[sender_pid];
         if (shooter_av != noone && shooter_av > 0 && instance_exists(shooter_av))
         {
-            shooter_av.img[4] = 4;
+            rw = shooter_av;
+            rw.img[4] = 4;
         }
     }
 
     var p_depth = 0;
-    if (instance_exists(objBobo))
+    if (rw != noone)
+    {
+        p_depth = rw.depth - 1;
+    }
+    else if (instance_exists(objBobo))
     {
         p_depth = objBobo.depth - 1;
     }
+    var _shot_ang = (rw != noone && variable_instance_exists(rw, "pd")) ? rw.pd : point_direction(0, 0, vx, vy);
 
     var inst = noone;
     if (ptype == 1 || ptype == 4)
@@ -437,6 +443,9 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
         var mf = instance_create_depth(px, py, p_depth - 1, objGumballFire);
         if (instance_exists(mf))
         {
+            mf.coop_owner = rw;
+            mf.BOBO = rw;
+            mf.ang = _shot_ang;
             if (ptype == 4)
             {
                 mf.image_blend = c_aqua;
@@ -467,7 +476,19 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
             inst.dmg = 0;
             inst.Hp = 1;
         }
-        instance_create_depth(px, py, p_depth - 1, objGumballFire);
+        var mf_baz = instance_create_depth(px, py, p_depth - 1, objGumballFire);
+        if (instance_exists(mf_baz))
+        {
+            mf_baz.coop_owner = rw;
+            mf_baz.BOBO = rw;
+            mf_baz.ang = _shot_ang;
+            if (((flags >> 4) & 15) > 0)
+            {
+                mf_baz.image_blend = c_orange;
+                mf_baz.xscale *= 1.3;
+                mf_baz.yscale *= 1.3;
+            }
+        }
         scrSound(13);
     }
     else if (ptype == 3)

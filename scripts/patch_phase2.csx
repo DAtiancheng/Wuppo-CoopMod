@@ -588,6 +588,16 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "t = instance_create(x, y, objBoboGumball);\n                if (instance_exists(t))\n                {\n                    if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote)\n                    {\n                        t.coop_is_remote = true;\n                    }"
     );
 
+    // Muzzle flash (objGumballFire) host binding for remote co-op avatars (obj_remote_wum)
+    group.QueueReplace(
+        "gml_Object_objGumballFire_Step_0",
+        "if (img < 4.4)\n{\n    img += imgspd;\n}\nif (img >= 4.5)\n{\n    instance_destroy();\n}\nvar _gf_host = variable_instance_exists(id, \"coop_owner\") ? coop_owner : BOBO;\nif (_gf_host != noone && instance_exists(_gf_host))\n{\n    switch (_gf_host.object_index)\n    {\n        case objBobo:\n            var heighergun = 4;\n            if (_gf_host.curItem == 42)\n            {\n                heighergun = 10;\n            }\n            x = _gf_host.newBulletX;\n            y = _gf_host.newBulletY;\n            break;\n        case obj_remote_wum:\n            if ((_gf_host.newBulletX != _gf_host.x || _gf_host.newBulletY != _gf_host.y) && point_distance(_gf_host.x, _gf_host.y, _gf_host.newBulletX, _gf_host.newBulletY) < 96)\n            {\n                x = _gf_host.newBulletX;\n                y = _gf_host.newBulletY;\n            }\n            else\n            {\n                x += (_gf_host.x - _gf_host.xprevious);\n                y += (_gf_host.y - _gf_host.yprevious);\n            }\n            break;\n        default:\n            x += (_gf_host.x - _gf_host.xprevious);\n            y += (_gf_host.y - _gf_host.yprevious);\n            break;\n    }\n    if (variable_instance_exists(_gf_host, \"pd\"))\n    {\n        ang = _gf_host.pd;\n    }\n}\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objGumballFire_Step_2",
+        "var _gf2_host = variable_instance_exists(id, \"coop_owner\") ? coop_owner : BOBO;\nif (_gf2_host != noone && instance_exists(_gf2_host) && _gf2_host.object_index == obj_remote_wum)\n{\n    if ((_gf2_host.newBulletX != _gf2_host.x || _gf2_host.newBulletY != _gf2_host.y) && point_distance(_gf2_host.x, _gf2_host.y, _gf2_host.newBulletX, _gf2_host.newBulletY) < 96)\n    {\n        x = _gf2_host.newBulletX + (_gf2_host.x - _gf2_host.xprevious);\n        y = _gf2_host.newBulletY + (_gf2_host.y - _gf2_host.yprevious);\n    }\n    else\n    {\n        x += (_gf2_host.x - _gf2_host.xprevious);\n        y += (_gf2_host.y - _gf2_host.yprevious);\n    }\n    if (variable_instance_exists(_gf2_host, \"pd\"))\n    {\n        ang = _gf2_host.pd;\n    }\n}\n"
+    );
+
     // Bucket / Ultrabucket water shot (objBoboBluswaterShot3)
     group.QueuePrepend(
         "gml_Object_objBoboBluswaterShot3_Alarm_0",
