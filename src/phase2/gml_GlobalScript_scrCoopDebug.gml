@@ -614,12 +614,49 @@ function scrCoopApplyPostBossWarpSetup()
     }
     if (room == rm_43_394 && !global.boss[13])
     {
-        if (instance_exists(objChefnaquer))
+        if (instance_exists(objBobo))
         {
-            with (objChefnaquer)
+            with (objBobo)
             {
-                special = -1;
-                NoMotion = false;
+                if (y > 272 && x > 136 && x < 412)
+                {
+                    x = 480;
+                    y = 255;
+                    xprevious = 480;
+                    yprevious = 255;
+                    xstart = 480;
+                    ystart = 255;
+                    wspeed = 0;
+                    vsp = 0;
+                    fhsp = 0;
+                    fvsp = 0;
+                }
+                col_w_water = false;
+                heath = 0;
+                if (variable_instance_exists(id, "heath_obj") && heath_obj != -1)
+                {
+                    if (instance_exists(heath_obj))
+                    {
+                        with (heath_obj) { instance_destroy(); }
+                    }
+                    heath_obj = -1;
+                }
+                if (variable_instance_exists(id, "braad_sound_snd") && braad_sound_snd != -1)
+                {
+                    audio_stop_sound(braad_sound_snd);
+                    scrSoundStop(braad_sound_snd);
+                    braad_sound_snd = -1;
+                }
+                audio_stop_sound(270);
+                if (!variable_global_exists("coop_downed") || !global.coop_downed)
+                {
+                    PARALYZED = 0;
+                }
+            }
+            if (instance_exists(objCamera))
+            {
+                objCamera.x = objBobo.x;
+                objCamera.y = objBobo.y;
             }
         }
         if (instance_exists(objBliekHandle))
@@ -629,33 +666,8 @@ function scrCoopApplyPostBossWarpSetup()
                 FnakkerUsable = false;
             }
         }
-        if (instance_exists(objChefnaquerDoor))
-        {
-            with (objChefnaquerDoor)
-            {
-                if (y < (ystart + sprite_height - 2))
-                {
-                    M = 1;
-                }
-            }
-        }
-        if (instance_exists(objChefnaquerIntroController))
-        {
-            with (objChefnaquerIntroController)
-            {
-                visible = false;
-                if (variable_instance_exists(id, "PARALYZE") && PARALYZE != -1 && instance_exists(PARALYZE))
-                {
-                    with (PARALYZE) { instance_destroy(); }
-                    PARALYZE = -1;
-                }
-                STAGE = 20;
-            }
-        }
-        if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
-        {
-            objBobo.PARALYZED = 0;
-        }
+        var _chef_warp_inst = instance_exists(objChefnaquer) ? instance_find(objChefnaquer, 0) : noone;
+        scrCoopCleanupChefnaquerIntroForCombat(_chef_warp_inst);
     }
     if (room == rm_42_402 && !global.boss[11])
     {
@@ -894,6 +906,7 @@ function scrCoopStopResidualRoomLoopSounds()
         {
             if (variable_instance_exists(id, "SOUND") && SOUND != -1)
             {
+                audio_stop_sound(SOUND);
                 scrSoundStop(SOUND);
                 SOUND = -1;
             }
@@ -901,12 +914,27 @@ function scrCoopStopResidualRoomLoopSounds()
             vsp = 0;
         }
     }
+    audio_stop_sound(106);
+    if (instance_exists(objDSbliekMovie2Controller))
+    {
+        with (objDSbliekMovie2Controller)
+        {
+            if (variable_instance_exists(id, "SCHUIF_SOUND") && SCHUIF_SOUND != -1)
+            {
+                audio_stop_sound(SCHUIF_SOUND);
+                scrSoundStop(SCHUIF_SOUND);
+                SCHUIF_SOUND = -1;
+            }
+        }
+    }
+    audio_stop_sound(316);
     if (instance_exists(objBliekdoor))
     {
         with (objBliekdoor)
         {
             if (variable_instance_exists(id, "SOUND") && SOUND != -1)
             {
+                audio_stop_sound(SOUND);
                 scrSoundStop(SOUND);
                 SOUND = -1;
             }
@@ -963,12 +991,50 @@ function scrCoopStopResidualRoomLoopSounds()
         {
             if (variable_instance_exists(id, "braad_sound_snd") && braad_sound_snd != -1)
             {
+                audio_stop_sound(braad_sound_snd);
                 scrSoundStop(braad_sound_snd);
+                braad_sound_snd = -1;
             }
+            audio_stop_sound(270);
             if (variable_instance_exists(id, "poison_sound_snd") && poison_sound_snd != -1)
             {
+                audio_stop_sound(poison_sound_snd);
                 scrSoundStop(poison_sound_snd);
+                poison_sound_snd = -1;
             }
+            audio_stop_sound(83);
+            if (variable_instance_exists(id, "buis_sound_snd") && buis_sound_snd != -1)
+            {
+                audio_stop_sound(buis_sound_snd);
+                scrSoundStop(buis_sound_snd);
+                buis_sound_snd = -1;
+            }
+            audio_stop_sound(473);
+            if (variable_instance_exists(id, "swim_sound1_id") && swim_sound1_id != -1 && audio_is_playing(swim_sound1_id))
+            {
+                audio_stop_sound(swim_sound1_id);
+            }
+            if (variable_instance_exists(id, "swim_sound2_id") && swim_sound2_id != -1 && audio_is_playing(swim_sound2_id))
+            {
+                audio_stop_sound(swim_sound2_id);
+            }
+            if (variable_instance_exists(id, "walking_sound_id") && walking_sound_id != -1 && audio_is_playing(walking_sound_id))
+            {
+                audio_stop_sound(walking_sound_id);
+            }
+            if (variable_instance_exists(id, "walking_sound2_id") && walking_sound2_id != -1 && audio_is_playing(walking_sound2_id))
+            {
+                audio_stop_sound(walking_sound2_id);
+            }
+            if (variable_instance_exists(id, "heath_obj") && heath_obj != -1)
+            {
+                if (instance_exists(heath_obj))
+                {
+                    with (heath_obj) { instance_destroy(); }
+                }
+                heath_obj = -1;
+            }
+            col_w_water = false;
             heath = 0;
             poison = 0;
         }
@@ -1775,6 +1841,7 @@ function scrCoopUpdateDebugHotkeys()
             scrCoopReviveLocalPlayer(1.0, false);
         }
         scrCancelAllDialoguesAndChoices();
+        scrCoopStopResidualRoomLoopSounds();
         scrCoopResetBossCamerasAndView();
         if (instance_exists(objBossHP))
         {

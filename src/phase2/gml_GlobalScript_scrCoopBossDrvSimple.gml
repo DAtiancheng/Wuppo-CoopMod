@@ -1149,6 +1149,10 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
                 {
                     TARGET = instance_exists(objBobo) ? objBobo.id : id;
                 }
+                if (alarm[0] <= 0)
+                {
+                    alarm[0] = 15;
+                }
                 scrFnakkerAnimations();
                 scrNPCbasicStepWepSwap();
             }
@@ -1228,12 +1232,19 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
             {
                 violent = ((fflags & 1) != 0);
                 free = ((fflags & 2) != 0) ? 1 : 0;
-                img[1] = round(global.coop_kboss_io_sub);
+                if (!variable_instance_exists(id, "img"))
+                {
+                    img[1] = 0;
+                }
                 dir = (global.coop_kboss_io_dir < 0) ? -1 : 1;
                 wspeed = global.coop_kboss_io_vx;
                 vsp = global.coop_kboss_io_vy;
                 var cmv = global.coop_kboss_io_bp1;
-                if (cmv == 3 || cmv == 3.5)
+                if (cmv == 2 || cmv == 32)
+                {
+                    cmv = 2.1;
+                }
+                else if (cmv == 3 || cmv == 3.5)
                 {
                     cmv = 3.1;
                 }
@@ -1282,7 +1293,10 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
                 }
                 move = cmv;
                 scale = global.coop_kboss_io_bp2;
-                duck = global.coop_kboss_io_bp3;
+                if (cmv != 1 && cmv != 2.1)
+                {
+                    duck = global.coop_kboss_io_bp3;
+                }
                 if (r_hp1 <= 0 && prev_hp1 > 0)
                 {
                     var _prev_rbk_cf = (variable_global_exists("coop_handling_remote_bosskill") && global.coop_handling_remote_bosskill);
@@ -2262,7 +2276,7 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
                 }
                 if (instance_exists(objFnakPelvin1))
                 {
-                    with (objFnakPelvin1) { alarm[1] = -1; }
+                    with (objFnakPelvin1) { alarmSet(1, -1); alarm[1] = -1; }
                 }
             }
             else if (rm_id == rm_45_398)
@@ -2445,7 +2459,7 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
                 }
                 if (instance_exists(objFnakPelvin1))
                 {
-                    with (objFnakPelvin1) { alarm[1] = -1; }
+                    with (objFnakPelvin1) { alarmSet(1, -1); alarm[1] = -1; }
                 }
                 if (room == rm_45_398 && instance_exists(objFnakkerDrumcirkelController))
                 {
@@ -2463,6 +2477,14 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
                     objBobo.PARALYZED = 0;
                 }
                 scrCoopForceClearNonSlabParFnaks();
+            }
+            if (room == rm_44_395 && b_obj != objFnakkerVriendenCreator)
+            {
+                if (global.music_event != 1 || global.music_event_song_playing != 667)
+                {
+                    scrMusicEvent(667);
+                }
+                return 5;
             }
             return 4;
 
@@ -2504,7 +2526,7 @@ function scrCoopBossDrv_FnakkerMiniBoss(arg0, arg1, arg2)
                 }
                 if (instance_exists(objFnakPelvin1))
                 {
-                    with (objFnakPelvin1) { alarm[1] = -1; }
+                    with (objFnakPelvin1) { alarmSet(1, -1); alarm[1] = -1; }
                 }
                 if (instance_exists(objBobo) && (!variable_global_exists("coop_downed") || !global.coop_downed))
                 {

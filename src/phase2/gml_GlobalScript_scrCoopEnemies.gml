@@ -1458,15 +1458,23 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
     if (instance_exists(rk))
     {
         rk.coop_is_remote = true;
-        rk.alarm[0] = -1;
+        with (rk)
+        {
+            alarmSet(0, -1);
+            alarm[0] = -1;
+        }
         if (obj_idx == objFnakiantRock)
         {
             rk.hsp = vx * 0.7;
             rk.vsp = vy;
             rk.grav = grav;
+            rk.speed = 0;
             rk.hspeed = 0;
             rk.vspeed = 0;
             rk.gravity = 0;
+            if (variable_instance_exists(rk, "d_hspeed")) { rk.d_hspeed = 0; }
+            if (variable_instance_exists(rk, "d_vspeed")) { rk.d_vspeed = 0; }
+            if (variable_instance_exists(rk, "d_gravity")) { rk.d_gravity = 0; }
         }
         else if (obj_idx == objBlioneSlash)
         {
@@ -1479,12 +1487,17 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
         }
         else if (obj_idx == objChefnaquerRock)
         {
-            rk.hsp = vx;
-            rk.vsp = vy;
+            var _chr_spdm = variable_instance_exists(rk, "spdm") ? max(1, rk.spdm) : 8;
+            rk.hsp = clamp(vx, -_chr_spdm, _chr_spdm);
+            rk.vsp = clamp(vy, -_chr_spdm, _chr_spdm);
             rk.grav = grav;
+            rk.speed = 0;
             rk.hspeed = 0;
             rk.vspeed = 0;
             rk.gravity = 0;
+            if (variable_instance_exists(rk, "d_hspeed")) { rk.d_hspeed = 0; }
+            if (variable_instance_exists(rk, "d_vspeed")) { rk.d_vspeed = 0; }
+            if (variable_instance_exists(rk, "d_gravity")) { rk.d_gravity = 0; }
         }
         else if (obj_idx == objFnakSlabRock)
         {

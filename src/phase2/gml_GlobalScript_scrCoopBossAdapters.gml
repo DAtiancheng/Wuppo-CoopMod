@@ -691,6 +691,33 @@ function scrCoopPreRoomChangeGuard(arg0)
         scrCoopLog("[ROOM_GUARD] Prevented #1337 elevator shaft clip rm_12_12 -> rm_12_13; rescued Bobo onto ground floor.");
         return true;
     }
+    if (instance_exists(objChefnaquerDoor))
+    {
+        with (objChefnaquerDoor)
+        {
+            if (variable_instance_exists(id, "SOUND") && SOUND != -1)
+            {
+                audio_stop_sound(SOUND);
+                scrSoundStop(SOUND);
+                SOUND = -1;
+            }
+            M = 0;
+            vsp = 0;
+        }
+    }
+    audio_stop_sound(106);
+    if (instance_exists(objDSbliekMovie2Controller))
+    {
+        with (objDSbliekMovie2Controller)
+        {
+            if (variable_instance_exists(id, "SCHUIF_SOUND") && SCHUIF_SOUND != -1)
+            {
+                audio_stop_sound(SCHUIF_SOUND);
+                scrSoundStop(SCHUIF_SOUND);
+                SCHUIF_SOUND = -1;
+            }
+        }
+    }
     return false;
 }
 function scrCoopDrawDarknessSupportLights()

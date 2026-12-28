@@ -645,6 +645,16 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "Hp[1] -= poison_dmg;\n            scrCoopSendPlayerHurt(poison_dmg, 0);"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Alarm_0",
+        "if (braad_sound_snd != -1)\n    {\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }",
+        "if (braad_sound_snd != -1)\n    {\n        audio_stop_sound(braad_sound_snd);\n        audio_stop_sound(270);\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Step_0",
+        "if (braad_sound_snd != -1)\n    {\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }",
+        "if (braad_sound_snd != -1)\n    {\n        audio_stop_sound(braad_sound_snd);\n        audio_stop_sound(270);\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDmg_Step_0",
         "var mult = 1 - (global.DELTA * 0.5);\nvar scalemult = 0.5;\nif (image_single == 1 || image_single == 10 || damage >= 10)\n{\n    mult = 0.66;\n}\nswitch (AnimationStyle)\n{\n    case 0:\n        mult = 1 - (global.DELTA * 0.5);\n        scalemult = 0.15;\n        break;\n    default:\n        scalemult = mult * 0.5;\n        break;\n}\nswitch (m)\n{\n    case 1:\n        grav *= (global.DELTA * mult);\n        if (scale < (scalemult * 1))\n        {\n            scale *= (1 + (0.1 * global.DELTA));\n            scale += (global.DELTA * scalemult * (global.DELTA * grav));\n        }\n        if (grav <= (global.DELTA * 0.01))\n        {\n            m = 2;\n            grav = 0;\n        }\n        image_angle += (global.DELTA * B);\n        break;\n    case 2:\n        scale -= (global.DELTA * (0.02 * grav));\n        hsp *= (1 - (0.1 * global.DELTA));\n        grav += (global.DELTA * (1.5 * scalemult * 0.08));\n        vsp += (global.DELTA * grav);\n        if (scale < (global.DELTA * 0.04))\n        {\n            instance_destroy();\n        }\n        break;\n}\nvsp *= (1 - (0.1 * global.DELTA));\ny += (global.DELTA * vsp);\nx += (global.DELTA * hsp);",
         "var _dmg_dt = clamp(global.DELTA, 0.05, 1.2);\nvar mult = 1 - (_dmg_dt * 0.5);\nvar scalemult = 0.5;\nif (image_single == 1 || image_single == 10 || damage >= 10)\n{\n    mult = 0.66;\n}\nswitch (AnimationStyle)\n{\n    case 0:\n        mult = 1 - (_dmg_dt * 0.5);\n        scalemult = 0.15;\n        break;\n    default:\n        scalemult = mult * 0.5;\n        break;\n}\nswitch (m)\n{\n    case 1:\n        grav *= (_dmg_dt * mult);\n        if (scale < (scalemult * 1))\n        {\n            scale *= (1 + (0.1 * _dmg_dt));\n            scale += (_dmg_dt * scalemult * (_dmg_dt * grav));\n        }\n        scale = min(scale, scalemult * 1.25);\n        if (grav <= (_dmg_dt * 0.01))\n        {\n            m = 2;\n            grav = 0;\n        }\n        image_angle += (_dmg_dt * B);\n        break;\n    case 2:\n        scale -= (_dmg_dt * (0.02 * grav));\n        hsp *= (1 - (0.1 * _dmg_dt));\n        grav += (_dmg_dt * (1.5 * scalemult * 0.08));\n        vsp += (_dmg_dt * grav);\n        if (scale < (_dmg_dt * 0.04))\n        {\n            instance_destroy();\n        }\n        break;\n}\nvsp *= (1 - (0.1 * _dmg_dt));\ny += (_dmg_dt * vsp);\nx += (_dmg_dt * hsp);"
@@ -970,12 +980,17 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objChefnaquerRock_Step_0",
         "if (objBobo.y > 288)",
-        "if (instance_exists(objBobo) && objBobo.y > 288)"
+        "if ((variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? (!scrCoopHasChefUpperPlatformPlayer(0)) : (instance_exists(objBobo) && objBobo.y > 288))"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objChefnaquerRock_Step_0",
         "if (objBobo.y < 288 || y >= 368)",
-        "if ((instance_exists(objBobo) && objBobo.y < 288) || y >= 368)"
+        "if (((variable_global_exists(\"coop_mode\") && global.coop_mode != 0) ? scrCoopHasChefUpperPlatformPlayer(0) : (instance_exists(objBobo) && objBobo.y < 288)) || y >= 368)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrFnakkerAnimations",
+        "alarmSet(0, 13);",
+        "alarmSet(0, 13);\n                        if (alarm[0] <= 12)\n                        {\n                            alarm[0] = 13;\n                        }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrFnakkerAnimations",
@@ -1373,6 +1388,15 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objChefnaquerController_Create_0",
         "with (objChefnaquerDoor)\n    {\n        M = 1;\n    }",
         "with (objChefnaquerDoor)\n    {\n        if (y < (ystart + sprite_height - 2))\n        {\n            M = 1;\n        }\n    }"
+    );
+    group.QueuePrepend(
+        "gml_Object_objChefnaquerDoor_Step_0",
+        "if ((M > 0 && y >= (ystart + sprite_height - 1)) || (M < 0 && y <= (ystart + 1)))\n{\n    y = (M > 0) ? (ystart + sprite_height) : ystart;\n    vsp = 0;\n    M = 0;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerDoor_Step_0",
+        "else if (SOUND != -1)\n{\n    scrSoundStop(SOUND);\n    SOUND = -1;\n}",
+        "else if (SOUND != -1)\n{\n    audio_stop_sound(SOUND);\n    audio_stop_sound(106);\n    scrSoundStop(SOUND);\n    SOUND = -1;\n}"
     );
     group.QueuePrepend(
         "gml_Object_objChefnaquerController_Alarm_0",

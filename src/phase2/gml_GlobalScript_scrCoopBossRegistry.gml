@@ -82,7 +82,7 @@ function scrCoopGetBossWarpEntry(arg0)
         case 10: rname = "rm_44_395"; label = "#14 FnakFriends(友人团)"; rx = 44; ry = 395; wx = 458; wy = 205; break;
         case 11: rname = "rm_42_402"; label = "#11 BibFnakkers(双煞)"; rx = 42; ry = 402; wx = 180; wy = 332; break;
         case 12: rname = "rm_45_398"; label = "#12 ChurchFnak(教堂)"; rx = 45; ry = 398; wx = 195; wy = 317; break;
-        case 13: rname = "rm_43_394"; label = "#13 Chefnaquer(大厨)"; rx = 43; ry = 394; wx = 275; wy = 341; break;
+        case 13: rname = "rm_43_394"; label = "#13 Chefnaquer(大厨)"; rx = 43; ry = 394; wx = 480; wy = 255; break;
         case 14: rname = "rm_39_402"; label = "#15 Bankkrent1(班克伦特1)"; rx = 39; ry = 402; wx = 510; wy = 317; break;
         case 15: rname = "rm_1002_8"; label = "#16 Bankkrent2(班克伦特2)"; rx = 1002; ry = 8; wx = 992; wy = 910; break;
     }
