@@ -618,19 +618,6 @@ function scrCoopApplyPostBossWarpSetup()
         {
             with (objBobo)
             {
-                if (y > 272 && x > 136 && x < 412)
-                {
-                    x = 480;
-                    y = 255;
-                    xprevious = 480;
-                    yprevious = 255;
-                    xstart = 480;
-                    ystart = 255;
-                    wspeed = 0;
-                    vsp = 0;
-                    fhsp = 0;
-                    fvsp = 0;
-                }
                 col_w_water = false;
                 heath = 0;
                 if (variable_instance_exists(id, "heath_obj") && heath_obj != -1)
@@ -652,11 +639,6 @@ function scrCoopApplyPostBossWarpSetup()
                 {
                     PARALYZED = 0;
                 }
-            }
-            if (instance_exists(objCamera))
-            {
-                objCamera.x = objBobo.x;
-                objCamera.y = objBobo.y;
             }
         }
         if (instance_exists(objBliekHandle))

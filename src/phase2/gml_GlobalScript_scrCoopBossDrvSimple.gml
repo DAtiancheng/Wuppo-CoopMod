@@ -975,9 +975,17 @@ function scrCoopCleanupChefnaquerIntroForCombat(arg0)
     {
         with (ch_target)
         {
+            if (y > 260)
+            {
+                y = 255;
+            }
             special = -1;
             NoMotion = false;
-            violent = true;
+            violent = scrCoopHasChefUpperPlatformPlayer(0);
+            if (!violent)
+            {
+                i_reflect_bullets = false;
+            }
             atkable = true;
         }
     }
@@ -1165,8 +1173,12 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
             }
             with (inst)
             {
+                if (y > 260)
+                {
+                    y = 255;
+                }
                 NoMotion = false;
-                violent = true;
+                violent = (instance_exists(objChefnaquerController) && objChefnaquerController.CF_STATE == 3) ? true : scrCoopHasChefUpperPlatformPlayer(0);
                 atkable = true;
                 if (move == 3 || move == 3.1 || move == 3.5)
                 {
