@@ -1483,7 +1483,7 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
             rk.hspeed = 0;
             rk.vspeed = 0;
             rk.gravity = 0;
-            scrSound(3);
+            scrSoundSpec(149);
         }
         else if (obj_idx == objChefnaquerRock)
         {

@@ -451,7 +451,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
                 mf.image_blend = c_aqua;
             }
         }
-        scrSound(13);
+        scrCoopPlayRemoteWeaponFireSfx(ptype);
     }
     else if (ptype == 2)
     {
@@ -489,7 +489,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
                 mf_baz.yscale *= 1.3;
             }
         }
-        scrSound(13);
+        scrCoopPlayRemoteWeaponFireSfx(ptype);
     }
     else if (ptype == 3)
     {
@@ -522,7 +522,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
             inst.image_blend = blend;
             inst.dmg = 0;
         }
-        scrSound(13);
+        scrCoopPlayRemoteWeaponFireSfx(ptype);
     }
     else if (ptype == 6)
     {
@@ -1555,8 +1555,42 @@ function scrCoopApplyRemotePlayerHurt(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
         }
         else
         {
-            scrSound(3);
+            scrSoundSpec(11, 0, 0.7);
         }
     }
     return 1;
+}
+
+function scrCoopPlayRemoteWeaponFireSfx(arg0)
+{
+    var _ptype = arg0;
+    var _tname = "item_gumbal";
+    if (_ptype == 2)
+    {
+        _tname = "item_gumbazooka";
+    }
+    else if (_ptype == 4)
+    {
+        _tname = "item_schokschot";
+    }
+    else if (_ptype == 5)
+    {
+        _tname = "item_krantshot";
+    }
+    global.lastsoundvolume = 1;
+    global.lastsoundpitch = 1;
+    var _tsnd = scrThomas(_tname);
+    var _sid = audio_play_sound(_tsnd, 15, false);
+    audio_sound_gain(_sid, audio_sound_get_gain(_sid) * global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);
+    audio_sound_pitch(_sid, global.lastsoundpitch);
+    if (_ptype == 2)
+    {
+        global.lastsoundvolume = 1;
+        global.lastsoundpitch = 1;
+        var _tsnd2 = scrThomas("item_gumbazooka2");
+        var _sid2 = audio_play_sound(_tsnd2, 15, false);
+        audio_sound_gain(_sid2, audio_sound_get_gain(_sid2) * global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);
+        audio_sound_pitch(_sid2, global.lastsoundpitch);
+    }
+    return _sid;
 }

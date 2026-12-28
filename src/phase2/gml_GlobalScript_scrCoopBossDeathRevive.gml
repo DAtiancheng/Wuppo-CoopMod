@@ -571,7 +571,14 @@ function scrCoopHandlePlayerDownedPacket(arg0, arg1)
                 rpc.image_blend = av.col[1];
             }
             scrParticle(px, py, 10, 4);
-            scrSound(9);
+            if (instance_exists(objBobo))
+            {
+                with (objBobo) { scrSound(9); }
+            }
+            else
+            {
+                scrSoundSpec(272);
+            }
         }
     }
     if (is_down != 0 && rm_id == scrCoopGetActualRoom() && (scrCoopAmIRoomAuthority(rm_id) || scrCoopAmIBossAuthority(rm_id)))

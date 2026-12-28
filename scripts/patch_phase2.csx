@@ -645,41 +645,6 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "if (braad_sound_snd != -1)\n    {\n        audio_stop_sound(braad_sound_snd);\n        audio_stop_sound(270);\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrAllSounds",
-        "return rtrnsnd;",
-        "if (room == rm_43_394) { global.coop_rm43_last_allsnd_str = str; }\n    return rtrnsnd;"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrSound",
-        "var sndID = audio_play_sound(SND, 15, arg[1]);",
-        "var sndID = audio_play_sound(SND, 15, arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSound\", object_index, SND, arg[1], variable_global_exists(\"coop_rm43_last_allsnd_str\") ? global.coop_rm43_last_allsnd_str : \"\"); }"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrSoundSpec",
-        "var sndID = audio_play_sound(arg[0], arg[3], arg[1]);",
-        "var sndID = audio_play_sound(arg[0], arg[3], arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpec\", object_index, arg[0], arg[1], \"\"); }"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrSoundSpecDist",
-        "scrSoundGain(tSND, vol * arg[1], 0);",
-        "scrSoundGain(tSND, vol * arg[1], 0);\n        if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecDist\", object_index, arg[0], 0, \"\"); }"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrSoundSpecPitch",
-        "sndID = audio_play_sound(arg[0], 15, arg[1]);",
-        "sndID = audio_play_sound(arg[0], 15, arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecPitch\", object_index, arg[0], arg[1], \"\"); }"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrSoundSpecPitch1",
-        "sndID = audio_play_sound(arg[0], 15, arg[1]);",
-        "sndID = audio_play_sound(arg[0], 15, arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecPitch1\", object_index, arg[0], arg[1], \"\"); }"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_GlobalScript_scrSoundSpecControlled",
-        "if (arg[3] == -1)\n    {\n        arg[3] = 1;\n    }",
-        "if (arg[3] == -1)\n    {\n        arg[3] = 1;\n    }\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecCtrl\", object_index, arg[1], arg[2], \"slot=\" + string(arg[0])); }"
-    );
-    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDmg_Step_0",
         "var mult = 1 - (global.DELTA * 0.5);\nvar scalemult = 0.5;\nif (image_single == 1 || image_single == 10 || damage >= 10)\n{\n    mult = 0.66;\n}\nswitch (AnimationStyle)\n{\n    case 0:\n        mult = 1 - (global.DELTA * 0.5);\n        scalemult = 0.15;\n        break;\n    default:\n        scalemult = mult * 0.5;\n        break;\n}\nswitch (m)\n{\n    case 1:\n        grav *= (global.DELTA * mult);\n        if (scale < (scalemult * 1))\n        {\n            scale *= (1 + (0.1 * global.DELTA));\n            scale += (global.DELTA * scalemult * (global.DELTA * grav));\n        }\n        if (grav <= (global.DELTA * 0.01))\n        {\n            m = 2;\n            grav = 0;\n        }\n        image_angle += (global.DELTA * B);\n        break;\n    case 2:\n        scale -= (global.DELTA * (0.02 * grav));\n        hsp *= (1 - (0.1 * global.DELTA));\n        grav += (global.DELTA * (1.5 * scalemult * 0.08));\n        vsp += (global.DELTA * grav);\n        if (scale < (global.DELTA * 0.04))\n        {\n            instance_destroy();\n        }\n        break;\n}\nvsp *= (1 - (0.1 * global.DELTA));\ny += (global.DELTA * vsp);\nx += (global.DELTA * hsp);",
         "var _dmg_dt = clamp(global.DELTA, 0.05, 1.2);\nvar mult = 1 - (_dmg_dt * 0.5);\nvar scalemult = 0.5;\nif (image_single == 1 || image_single == 10 || damage >= 10)\n{\n    mult = 0.66;\n}\nswitch (AnimationStyle)\n{\n    case 0:\n        mult = 1 - (_dmg_dt * 0.5);\n        scalemult = 0.15;\n        break;\n    default:\n        scalemult = mult * 0.5;\n        break;\n}\nswitch (m)\n{\n    case 1:\n        grav *= (_dmg_dt * mult);\n        if (scale < (scalemult * 1))\n        {\n            scale *= (1 + (0.1 * _dmg_dt));\n            scale += (_dmg_dt * scalemult * (_dmg_dt * grav));\n        }\n        scale = min(scale, scalemult * 1.25);\n        if (grav <= (_dmg_dt * 0.01))\n        {\n            m = 2;\n            grav = 0;\n        }\n        image_angle += (_dmg_dt * B);\n        break;\n    case 2:\n        scale -= (_dmg_dt * (0.02 * grav));\n        hsp *= (1 - (0.1 * _dmg_dt));\n        grav += (_dmg_dt * (1.5 * scalemult * 0.08));\n        vsp += (_dmg_dt * grav);\n        if (scale < (_dmg_dt * 0.04))\n        {\n            instance_destroy();\n        }\n        break;\n}\nvsp *= (1 - (0.1 * _dmg_dt));\ny += (_dmg_dt * vsp);\nx += (_dmg_dt * hsp);"
