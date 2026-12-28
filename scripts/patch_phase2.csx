@@ -989,8 +989,8 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrFnakkerAnimations",
-        "alarmSet(0, 13);",
-        "alarmSet(0, 13);\n                        if (alarm[0] <= 12)\n                        {\n                            alarm[0] = 13;\n                        }"
+        "var ss = scrSoundSpecDist(51, random_range(0.7, 1));\n                    scrSoundPitch(ss, random_range(0.5, 0.9));",
+        "if (!variable_instance_exists(id, \"coop_fnak_step_ms\") || current_time >= coop_fnak_step_ms)\n                    {\n                        coop_fnak_step_ms = current_time + 220;\n                        var ss = scrSoundSpecDist(51, random_range(0.7, 1));\n                        scrSoundPitch(ss, random_range(0.5, 0.9));\n                    }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrFnakkerAnimations",

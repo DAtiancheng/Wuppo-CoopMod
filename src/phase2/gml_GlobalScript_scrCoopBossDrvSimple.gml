@@ -1157,10 +1157,6 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
                 {
                     TARGET = instance_exists(objBobo) ? objBobo.id : id;
                 }
-                if (alarm[0] <= 0)
-                {
-                    alarm[0] = 15;
-                }
                 scrFnakkerAnimations();
                 scrNPCbasicStepWepSwap();
             }

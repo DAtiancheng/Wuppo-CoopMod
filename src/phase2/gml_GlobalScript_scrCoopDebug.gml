@@ -1067,6 +1067,15 @@ function scrCoopDebugWarpBossRoom(arg0)
     }
     scrCancelAllDialoguesAndChoices();
     scrCoopStopResidualRoomLoopSounds();
+    audio_stop_all();
+    if (instance_exists(objMusic))
+    {
+        with (objMusic)
+        {
+            CHANGE_ODIO_GROUP[0] = true;
+            CHANGE_ODIO_GROUP[1] = true;
+        }
+    }
     scrMusicEvent(-1);
     scrResetKillAllPersistentObjects();
     scrCoopResetBossCamerasAndView();
@@ -1353,6 +1362,15 @@ function scrCoopTeleportToPeer(arg0)
     }
     scrCancelAllDialoguesAndChoices();
     scrCoopStopResidualRoomLoopSounds();
+    audio_stop_all();
+    if (instance_exists(objMusic))
+    {
+        with (objMusic)
+        {
+            CHANGE_ODIO_GROUP[0] = true;
+            CHANGE_ODIO_GROUP[1] = true;
+        }
+    }
     scrMusicEvent(-1);
     scrResetKillAllPersistentObjects();
     scrCoopResetBossCamerasAndView();
@@ -1824,6 +1842,16 @@ function scrCoopUpdateDebugHotkeys()
         }
         scrCancelAllDialoguesAndChoices();
         scrCoopStopResidualRoomLoopSounds();
+        audio_stop_all();
+        if (instance_exists(objMusic))
+        {
+            with (objMusic)
+            {
+                CHANGE_ODIO_GROUP[0] = true;
+                CHANGE_ODIO_GROUP[1] = true;
+            }
+        }
+        scrMusicEvent(-1);
         scrCoopResetBossCamerasAndView();
         if (instance_exists(objBossHP))
         {
