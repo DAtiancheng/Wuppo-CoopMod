@@ -1453,6 +1453,10 @@ function scrCoopSendPlayerHurt(arg0, arg1)
 
     var dmg_val = clamp(round(arg0), 1, 9999);
     var hurt_style = clamp(round(arg1), 0, 10);
+    if (hurt_style == 2)
+    {
+        return 0;
+    }
     var bx = 0;
     var by = 0;
     var cur_hp1 = 0;
@@ -1522,6 +1526,10 @@ function scrCoopApplyRemotePlayerHurt(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
             av.alarm[5] = max(av.alarm[5], 25);
         }
     }
+    if (hurt_style == 2)
+    {
+        return 1;
+    }
 
     var d = scrDmg(dmg_val, 1, spawn_x, spawn_y, got_id);
     if (hurt_style == 0)
@@ -1530,11 +1538,25 @@ function scrCoopApplyRemotePlayerHurt(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
         {
             d.AnimationStyle = 0;
         }
-        scrSound(22);
+        if (instance_exists(objBobo))
+        {
+            with (objBobo) { scrSound(22); }
+        }
+        else
+        {
+            scrSoundSpec(202, 0, 0.8);
+        }
     }
     else
     {
-        scrSound(3);
+        if (instance_exists(objBobo))
+        {
+            with (objBobo) { scrSound(3); }
+        }
+        else
+        {
+            scrSound(3);
+        }
     }
     return 1;
 }

@@ -38,3 +38,7 @@ if (global.coop_mode != 0)
         wuppo_steam_poll();
     }
 }
+if (room == rm_43_394)
+{
+    scrCoopAuditRm43ActiveAudioTick();
+}

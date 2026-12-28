@@ -636,16 +636,6 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBobo_Alarm_0",
-        "Hp[1] -= heath_dmg;",
-        "Hp[1] -= heath_dmg;\n            scrCoopSendPlayerHurt(heath_dmg, 0);"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_Object_objBobo_Alarm_0",
-        "Hp[1] -= poison_dmg;",
-        "Hp[1] -= poison_dmg;\n            scrCoopSendPlayerHurt(poison_dmg, 0);"
-    );
-    group.QueueTrimmedLinesFindReplace(
-        "gml_Object_objBobo_Alarm_0",
         "if (braad_sound_snd != -1)\n    {\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }",
         "if (braad_sound_snd != -1)\n    {\n        audio_stop_sound(braad_sound_snd);\n        audio_stop_sound(270);\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }"
     );
@@ -653,6 +643,41 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "gml_Object_objBobo_Step_0",
         "if (braad_sound_snd != -1)\n    {\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }",
         "if (braad_sound_snd != -1)\n    {\n        audio_stop_sound(braad_sound_snd);\n        audio_stop_sound(270);\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrAllSounds",
+        "return rtrnsnd;",
+        "if (room == rm_43_394) { global.coop_rm43_last_allsnd_str = str; }\n    return rtrnsnd;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSound",
+        "var sndID = audio_play_sound(SND, 15, arg[1]);",
+        "var sndID = audio_play_sound(SND, 15, arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSound\", object_index, SND, arg[1], variable_global_exists(\"coop_rm43_last_allsnd_str\") ? global.coop_rm43_last_allsnd_str : \"\"); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpec",
+        "var sndID = audio_play_sound(arg[0], arg[3], arg[1]);",
+        "var sndID = audio_play_sound(arg[0], arg[3], arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpec\", object_index, arg[0], arg[1], \"\"); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecDist",
+        "scrSoundGain(tSND, vol * arg[1], 0);",
+        "scrSoundGain(tSND, vol * arg[1], 0);\n        if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecDist\", object_index, arg[0], 0, \"\"); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecPitch",
+        "sndID = audio_play_sound(arg[0], 15, arg[1]);",
+        "sndID = audio_play_sound(arg[0], 15, arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecPitch\", object_index, arg[0], arg[1], \"\"); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecPitch1",
+        "sndID = audio_play_sound(arg[0], 15, arg[1]);",
+        "sndID = audio_play_sound(arg[0], 15, arg[1]);\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecPitch1\", object_index, arg[0], arg[1], \"\"); }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecControlled",
+        "if (arg[3] == -1)\n    {\n        arg[3] = 1;\n    }",
+        "if (arg[3] == -1)\n    {\n        arg[3] = 1;\n    }\n    if (room == rm_43_394) { scrCoopRecordRm43SfxFire(\"scrSoundSpecCtrl\", object_index, arg[1], arg[2], \"slot=\" + string(arg[0])); }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDmg_Step_0",
