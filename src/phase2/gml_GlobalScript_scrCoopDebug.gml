@@ -875,6 +875,107 @@ function scrCoopResetRoomBossFlag(arg0)
     return reset_tag;
 }
 
+function scrCoopStopResidualRoomLoopSounds()
+{
+    if (instance_exists(objFnakkerDrumcirkelController))
+    {
+        with (objFnakkerDrumcirkelController)
+        {
+            if (variable_instance_exists(id, "SFDC_SAMPLE") && SFDC_SAMPLE != -1 && scrSoundIsPlaying(SFDC_SAMPLE))
+            {
+                scrSoundStop(SFDC_SAMPLE);
+            }
+            SFDC_SAMPLE = -1;
+        }
+    }
+    if (instance_exists(objChefnaquerDoor))
+    {
+        with (objChefnaquerDoor)
+        {
+            if (variable_instance_exists(id, "SOUND") && SOUND != -1)
+            {
+                scrSoundStop(SOUND);
+                SOUND = -1;
+            }
+            M = 0;
+            vsp = 0;
+        }
+    }
+    if (instance_exists(objBliekdoor))
+    {
+        with (objBliekdoor)
+        {
+            if (variable_instance_exists(id, "SOUND") && SOUND != -1)
+            {
+                scrSoundStop(SOUND);
+                SOUND = -1;
+            }
+        }
+    }
+    if (instance_exists(objDustboss))
+    {
+        with (objDustboss)
+        {
+            scrSoundStop(2);
+            scrSoundStop(0);
+        }
+    }
+    if (instance_exists(objKnevis))
+    {
+        with (objKnevis)
+        {
+            scrSoundStop(3);
+        }
+    }
+    if (instance_exists(objKnevisSuckin))
+    {
+        with (objKnevisSuckin)
+        {
+            scrSoundStop(0);
+        }
+    }
+    if (instance_exists(objBankkrentBossController))
+    {
+        with (objBankkrentBossController)
+        {
+            if (variable_instance_exists(id, "SOUND_BASH") && SOUND_BASH != -1)
+            {
+                scrSoundStop(SOUND_BASH);
+            }
+            scrSoundStop(1);
+        }
+    }
+    if (instance_exists(objBankkrentDefinitiveController))
+    {
+        with (objBankkrentDefinitiveController)
+        {
+            scrSoundStop(372);
+            scrSoundStop(315);
+            if (variable_instance_exists(id, "sound_id") && sound_id != -1)
+            {
+                scrSoundStop(sound_id);
+            }
+        }
+    }
+    if (instance_exists(objBobo))
+    {
+        with (objBobo)
+        {
+            if (variable_instance_exists(id, "braad_sound_snd") && braad_sound_snd != -1)
+            {
+                scrSoundStop(braad_sound_snd);
+            }
+            if (variable_instance_exists(id, "poison_sound_snd") && poison_sound_snd != -1)
+            {
+                scrSoundStop(poison_sound_snd);
+            }
+            heath = 0;
+            poison = 0;
+        }
+    }
+    return 1;
+}
+
 function scrCoopDebugWarpBossRoom(arg0)
 {
     if (!instance_exists(objCoopManager))
@@ -917,6 +1018,7 @@ function scrCoopDebugWarpBossRoom(arg0)
         scrCoopReviveLocalPlayer(1.0, false);
     }
     scrCancelAllDialoguesAndChoices();
+    scrCoopStopResidualRoomLoopSounds();
     scrMusicEvent(-1);
     scrResetKillAllPersistentObjects();
     scrCoopResetBossCamerasAndView();
@@ -1202,6 +1304,7 @@ function scrCoopTeleportToPeer(arg0)
         scrCoopReviveLocalPlayer(1.0, false);
     }
     scrCancelAllDialoguesAndChoices();
+    scrCoopStopResidualRoomLoopSounds();
     scrMusicEvent(-1);
     scrResetKillAllPersistentObjects();
     scrCoopResetBossCamerasAndView();

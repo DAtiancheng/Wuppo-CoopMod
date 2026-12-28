@@ -685,6 +685,10 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
 void ApplyRegularEnemyHooks(CodeImportGroup group)
 {
     // Combat Fnakkers (objFnakker1, objFnakFrank1, objFnakiant1 via inheritance, objFnakled1, objFnakSlab1, objFnakSlab2)
+    group.QueueAppend(
+        "gml_Object_objFnakker1_Create_0",
+        "\nA = 0;\nspecial_ani_prog = 0;\nholdup = 0;\n"
+    );
     foreach (string fnakStep in new[] {
         "gml_Object_objFnakker1_Step_0",
         "gml_Object_objFnakFrank1_Step_0",
@@ -1353,7 +1357,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objChefnaquer_Step_0",
         "if (objBobo.y <= 261)",
-        "if ((instance_exists(TARGET) ? TARGET.y : objBobo.y) <= 261)"
+        "if (violent && ((TARGET != noone && TARGET > 0 && instance_exists(TARGET)) ? TARGET.y : objBobo.y) <= 261)"
     );
     group.QueuePrepend("gml_Object_objChefnaquer_Alarm_4", "if (scrCoopIsBossPuppet()) { exit; }\n");
     group.QueuePrepend(
@@ -1364,6 +1368,44 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objChefnaquer_Destroy_0",
         "if (objBobo.y <= 261)",
         "if (instance_exists(objBobo) && objBobo.y <= 261)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Create_0",
+        "with (objChefnaquerDoor)\n    {\n        M = 1;\n    }",
+        "with (objChefnaquerDoor)\n    {\n        if (y < (ystart + sprite_height - 2))\n        {\n            M = 1;\n        }\n    }"
+    );
+    group.QueuePrepend(
+        "gml_Object_objChefnaquerController_Alarm_0",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom())) { exit; }\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objChefnaquerController_Alarm_1",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom())) { exit; }\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "if (collision_point(objBobo.x, objBobo.bbox_bottom, objWaterBlock, false, true))",
+        "if (instance_exists(objBobo) && collision_point(objBobo.x, objBobo.bbox_bottom, objWaterBlock, false, true))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "if (objBobo.col_w_water)\n{\n    if (objBobo.heath < 1)\n    {\n        objBobo.heath += 0.01;\n        if (objBobo.heath > 1)\n        {\n            objBobo.heath = 1;\n        }\n    }\n}\nif (instance_exists(objChefnaquer))",
+        "if (instance_exists(objBobo) && objBobo.col_w_water)\n{\n    if (objBobo.heath < 1)\n    {\n        objBobo.heath += 0.01;\n        if (objBobo.heath > 1)\n        {\n            objBobo.heath = 1;\n        }\n    }\n}\nif (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && instance_exists(objChefnaquer) && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n{\n    exit;\n}\nif (instance_exists(objChefnaquer))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "if (objBobo.y > 290)\n                {\n                    if (objBobo.x < 254)\n                    {\n                        if (x < objBobo.x)\n                        {\n                            dir = 1;\n                            scrFnakGoToOtherSidePose();\n                        }\n                    }\n                    else if (objBobo.x > 302)\n                    {\n                        if (x > objBobo.x)\n                        {\n                            dir = -1;\n                            scrFnakGoToOtherSidePose();\n                        }\n                    }\n                }\n                else\n                {\n                    if (x < 128 && x < objBobo.x)\n                    {\n                        dir = -1;\n                        scrFnakGoToOtherSidePose();\n                    }\n                    if (x > 480 && x > objBobo.x)\n                    {\n                        dir = 1;\n                        scrFnakGoToOtherSidePose();\n                    }",
+        "var _cf3_t = (TARGET != noone && TARGET > 0 && instance_exists(TARGET)) ? TARGET : objBobo;\n                var _cf3_tx = instance_exists(_cf3_t) ? _cf3_t.x : x;\n                var _cf3_ty = instance_exists(_cf3_t) ? _cf3_t.y : y;\n                if (_cf3_ty > 290)\n                {\n                    if (_cf3_tx < 254)\n                    {\n                        if (x < _cf3_tx)\n                        {\n                            dir = 1;\n                            scrFnakGoToOtherSidePose();\n                        }\n                    }\n                    else if (_cf3_tx > 302)\n                    {\n                        if (x > _cf3_tx)\n                        {\n                            dir = -1;\n                            scrFnakGoToOtherSidePose();\n                        }\n                    }\n                }\n                else\n                {\n                    if (x < 128 && x < _cf3_tx)\n                    {\n                        dir = -1;\n                        scrFnakGoToOtherSidePose();\n                    }\n                    if (x > 480 && x > _cf3_tx)\n                    {\n                        dir = 1;\n                        scrFnakGoToOtherSidePose();\n                    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "if (objBobo.y > 284 && CF_STATE != 3)",
+        "if (!scrCoopHasChefUpperPlatformPlayer(0) && CF_STATE != 3)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "else if (!objBobo.free)",
+        "else if (scrCoopHasChefUpperPlatformPlayer(1) || (CF_STATE == 3 && scrCoopHasChefUpperPlatformPlayer(2)))"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objChefnaquerController_Step_0",
@@ -1875,12 +1917,25 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
 
     // --- Fnakker Friends / Church MiniBoss Wave Controller (rm_44_395 / rm_45_398) ---
     group.QueuePrepend(
+        "gml_Object_objFnakPelvin1_Alarm_1",
+        "if (room == rm_44_395 && (instance_exists(objAllFnakkersAreAMiniBossController) || (instance_exists(objFnakkerVriendenCreator) && objFnakkerVriendenCreator.STAGE >= 4)))\n{\n    exit;\n}\n"
+    );
+    group.QueuePrepend(
+        "gml_Object_objFnakkerVriendenCreator_Step_0",
+        "if (room == rm_44_395 && instance_exists(objAllFnakkersAreAMiniBossController) && STAGE < 4)\n{\n    STAGE = 4;\n}\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFnakkerVriendenCreator_Step_0",
+        "else if (STAGE == 2.5)",
+        "else if (STAGE == 2.5 && !instance_exists(objAllFnakkersAreAMiniBossController))"
+    );
+    group.QueuePrepend(
         "gml_Object_objAllFnakkersAreAMiniBossController_Create_0",
         "if (instance_number(objAllFnakkersAreAMiniBossController) > 1) { instance_destroy(); exit; }\n"
     );
     group.QueuePrepend(
         "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",
-        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n{\n    with (parFnak) { if (object_index != objFnakSlab1 && object_index != objFnakSlab2) { violent = true; } }\n    exit;\n}\n"
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(scrCoopGetActualRoom()))\n{\n    if (Hp[1] > 0 && (global.music_event != 1 || global.music_event_song_playing != 667))\n    {\n        scrMusicEvent(667);\n    }\n    with (parFnak) { if (object_index != objFnakSlab1 && object_index != objFnakSlab2) { violent = true; } }\n    exit;\n}\n"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objAllFnakkersAreAMiniBossController_Step_0",

@@ -844,6 +844,20 @@ string gmlGumballFireStep2_v = DecompileSingle("gml_Object_objGumballFire_Step_2
 int remoteWumObjId = Data.GameObjects.IndexOf(Data.GameObjects.ByName("obj_remote_wum"));
 if (!gmlGumballFireStep0_v.Contains("coop_owner") || (!gmlGumballFireStep0_v.Contains("obj_remote_wum") && !gmlGumballFireStep0_v.Contains($"case {remoteWumObjId}:")) || !gmlGumballFireStep2_v.Contains("coop_owner") || !gmlCoopCombat.Contains("mf.coop_owner = rw") || !gmlCoopCombat.Contains("mf_baz.coop_owner = rw"))
     throw new Exception("Regression: objGumballFire coop_owner / obj_remote_wum binding hook or scrCoopCombat pkt=20 remote muzzle flash rw binding missing!");
+string gmlFnak1Create_v = DecompileSingle("gml_Object_objFnakker1_Create_0");
+string gmlPelvinAlarm1_v = DecompileSingle("gml_Object_objFnakPelvin1_Alarm_1");
+string gmlVriendenStep_v = DecompileSingle("gml_Object_objFnakkerVriendenCreator_Step_0");
+string gmlAfcStep_v = DecompileSingle("gml_Object_objAllFnakkersAreAMiniBossController_Step_0");
+string gmlChefCtrlCreate_v = DecompileSingle("gml_Object_objChefnaquerController_Create_0");
+string gmlChefCtrlAlarm0_v = DecompileSingle("gml_Object_objChefnaquerController_Alarm_0");
+string gmlChefCtrlAlarm1_v = DecompileSingle("gml_Object_objChefnaquerController_Alarm_1");
+string gmlChefStep_v = DecompileSingle("gml_Object_objChefnaquer_Step_0");
+if (!gmlFnak1Create_v.Contains("A = 0") || !gmlFnak1Create_v.Contains("holdup = 0") || !gmlBossDrvSimple_v.Contains("A = 15") || !gmlBossDrvSimple_v.Contains("cmv == 33"))
+    throw new Exception("Regression: objFnakker1_Create_0 A=0/holdup=0 init or scrCoopBossDrv_Chefnaquer case 6 single-frame move & A init missing!");
+if (!gmlPelvinAlarm1_v.Contains("STAGE >= 4") || !gmlVriendenStep_v.Contains("STAGE = 4") || !gmlAfcStep_v.Contains("667") || !gmlBossDrvSimple_v.Contains("music_event_song_playing != 667"))
+    throw new Exception("Regression: rm_44_395 Fnakker Friends Pelvin Alarm_1 / STAGE>=4 rollback guard or track 667 music recovery missing!");
+if (!gmlChefCtrlCreate_v.Contains("sprite_height") || !gmlChefCtrlCreate_v.Contains("- 2") || !gmlChefCtrlAlarm0_v.Contains("scrCoopAmIBossAuthority") || !gmlChefCtrlAlarm1_v.Contains("scrCoopAmIBossAuthority") || !gmlChefCtrlStep.Contains("scrCoopAmIBossAuthority") || !gmlChefCtrlStep.Contains("scrCoopHasChefUpperPlatformPlayer") || !gmlChefStep_v.Contains("violent") || !gmlChefStep_v.Contains("TARGET.y") || !gmlCoopDebug.Contains("scrCoopStopResidualRoomLoopSounds"))
+    throw new Exception("Regression: ChefnaquerController co-op authority/door/upper-platform guards, objChefnaquer_Step_0 violent&& boundary guard, or residual room loop sound cleanup missing!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
