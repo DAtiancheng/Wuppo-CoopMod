@@ -1950,11 +1950,19 @@ function scrCoopSendClientHello()
         {
             exit;
         }
+        var _hello_pver = scrCoopProtocolVersion();
+        var _hello_name = global.coop_nickname;
+        if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_at_legacy_probe_active") && global.coop_at_legacy_probe_active)
+        {
+            global.coop_at_legacy_probe_active = false;
+            _hello_pver = 1;
+            _hello_name = "OldV1";
+        }
         buffer_seek(tx_buf, buffer_seek_start, 0);
         buffer_write(tx_buf, buffer_u16, 22352);
         buffer_write(tx_buf, buffer_u8, 1);
-        buffer_write(tx_buf, buffer_u8, scrCoopProtocolVersion());
-        buffer_write(tx_buf, buffer_string, global.coop_nickname);
+        buffer_write(tx_buf, buffer_u8, _hello_pver);
+        buffer_write(tx_buf, buffer_string, _hello_name);
         buffer_write(tx_buf, buffer_u8, global.coop_color_idx);
         buffer_write(tx_buf, buffer_s16, scrCoopGetActualRoom());
         network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
@@ -2421,7 +2429,8 @@ function scrCoopSendStateTick()
             buffer_write(tx_buf, buffer_u32, local_seq);
             scrCoopWriteLocalBoboBlock(tx_buf);
             var sz = buffer_tell(tx_buf);
-            if (udp_sock >= 0 && (client_udp_ready || local_seq <= 15 || (local_seq mod 15) == 0))
+            var _allow_udp_c = (!variable_global_exists("coop_autotest_suppress_udp") || !global.coop_autotest_suppress_udp);
+            if (_allow_udp_c && udp_sock >= 0 && (client_udp_ready || local_seq <= 15 || (local_seq mod 15) == 0))
             {
                 network_send_udp(udp_sock, target_ip, target_port, tx_buf, sz);
             }
@@ -2450,11 +2459,12 @@ function scrCoopSendStateTick()
             {
                 exit;
             }
+            var _allow_udp_h = (!variable_global_exists("coop_autotest_suppress_udp") || !global.coop_autotest_suppress_udp);
             for (var c = 2; c <= 4; c += 1)
             {
                 if (slot_active[c] && slot_proto_ok[c])
                 {
-                    if (udp_sock >= 0 && slot_udp_port[c] > 0 && string_length(slot_udp_ip[c]) > 0 && (slot_udp_verified[c] || slot_last_seq[c] <= 15 || (local_seq mod 15) == 0))
+                    if (_allow_udp_h && udp_sock >= 0 && slot_udp_port[c] > 0 && string_length(slot_udp_ip[c]) > 0 && (slot_udp_verified[c] || slot_last_seq[c] <= 15 || (local_seq mod 15) == 0))
                     {
                         network_send_udp(udp_sock, slot_udp_ip[c], slot_udp_port[c], tx_buf, sz);
                     }
@@ -2859,6 +2869,11 @@ function scrCoopAsyncNetwork()
                 }
                 else if (who == 254)
                 {
+                    if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_autotest_active") && global.coop_autotest_active)
+                    {
+                        global.coop_at_legacy_probe_kicked = true;
+                        scrCoopLog("[Client] Received version-mismatch kick pkt=7 who=254");
+                    }
                     scrCoopDisconnect(scrCoopText("联机协议版本不匹配，请与房主更新至同一版 MOD!", "Protocol version mismatch! Please update MOD to match Host."));
                 }
                 else

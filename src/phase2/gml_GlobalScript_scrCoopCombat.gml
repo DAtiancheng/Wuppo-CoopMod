@@ -298,6 +298,10 @@ function scrCoopEnsureAtkDummy()
 
 function scrCoopSendProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
 {
+    if (variable_global_exists("coop_spawning_remote_proj") && global.coop_spawning_remote_proj)
+    {
+        return 0;
+    }
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0)
     {
         return 0;
@@ -417,6 +421,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
     var _shot_ang = (rw != noone && variable_instance_exists(rw, "pd")) ? rw.pd : point_direction(0, 0, vx, vy);
 
     var inst = noone;
+    global.coop_spawning_remote_proj = true;
     if (ptype == 1 || ptype == 4)
     {
         var obj_to_make = (ptype == 4) ? objBoboShockball : objBoboGumball;
@@ -530,7 +535,6 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
         if (instance_exists(inst))
         {
             inst.coop_is_remote = true;
-            inst.alarm[0] = -1;
             inst.image_angle = vx;
             inst.dmg = 0;
             if (shooter_av != noone && shooter_av > 0 && instance_exists(shooter_av))
@@ -551,6 +555,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
         }
         scrCoopPlayRemoteWeaponFireSfx(ptype);
     }
+    global.coop_spawning_remote_proj = false;
     if (inst != noone && instance_exists(inst) && instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4)
     {
         if (!objCoopManager.slot_in_boss[sender_pid] && !objCoopManager.slot_boss_ready[sender_pid])

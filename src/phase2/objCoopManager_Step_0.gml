@@ -283,6 +283,17 @@ if (global.coop_mode != 0)
             scrCoopBroadcastHostEnvLighting(_cur_etime, _cur_eflags);
         }
     }
+    else if (global.coop_mode == 2 && client_tcp_connected && !scrCoopIsInTitleScreen())
+    {
+        if (host_env_raining_valid)
+        {
+            global.it_is_raining = host_env_raining;
+        }
+    }
+    else
+    {
+        host_env_raining_valid = false;
+    }
 
     ping_tick += 1;
     if (ping_tick >= 90)

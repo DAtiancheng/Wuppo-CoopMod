@@ -906,7 +906,7 @@ namespace WuppoCoop
                 "  • 同路由器局域网、本机双开 (127.0.0.1:25777) 或虚拟局域网 (Radmin / Tailscale) 均可直接在面板输入 IP:25777 点击【加入房间】。\r\n\r\n" +
                 "【3. 核心联机特性】\r\n" +
                 "  • F8（或 Esc -> 在线联机）：随时管理房间、邀请 Steam 好友、调整 Boss 血量动态倍率与角色配色。\r\n" +
-                "  • Esc 暂停地图：右上角查看联机状态与延迟，区域小地图实时显示队友位置；Boss 战倒地观战可由队友贴身救援，团灭统一回档。";
+                "  • Esc 暂停地图：右上角查看联机状态与延迟，区域小地图实时显示队友位置；Boss 战倒地观战自动移交控怪权、击败 Boss 自动起身，团灭统一回档。";
             txtGuide.SelectionStart = 0;
             txtGuide.SelectionLength = 0;
             guideCard.Controls.Add(txtGuide);

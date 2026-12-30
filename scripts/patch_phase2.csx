@@ -645,6 +645,11 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "gml_Object_objBoboKrantShot_Alarm_0",
         "\nif (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n{\n    scrCoopSendProjectile(5, x, y, Tx, Ty, 0.5, image_blend, sprite_index, image_xscale, 0);\n}\n"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBoboKrantShot_Step_0",
+        "dmg = 2 + round(2 * image_index) + irandom(2);",
+        "dmg = (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) ? 0 : (2 + round(2 * image_index) + irandom(2));"
+    );
     group.QueueAppend(
         "gml_Object_objBoboPopoATK_Create_0",
         "\nif (!variable_instance_exists(id, \"coop_is_remote\") || !coop_is_remote)\n{\n    scrCoopSendProjectile(6, x, y, image_angle, 0, 0, image_blend, sprite_index, image_xscale, 0);\n}\n"

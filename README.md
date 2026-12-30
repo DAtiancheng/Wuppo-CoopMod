@@ -10,7 +10,7 @@ Steam 正版《Wuppo: Definitive Edition》（v1.0.65）2~4 人在线联机 MOD 
 - **2~4 人 TCP + UDP 双通道联机**：协议 `v2` 双向版本握手校验；64 字节量化角色状态块（`pkt=10` 76B / `pkt=11` `8 + 65*N` B）；UDP 双向连通探活与自动 TCP 回退；1.5s 应用层心跳与 18s 死连接幽灵槽位自动清理。
 - **全流程 Boss 与小怪协同（17/17 套 V2 微内核驱动 · 20 场战斗全覆盖）**：
   - 基于 Strangler Fig V2 微内核架构（`scrCoopBossKernel` + `Simple` / `Medium` / `Heavy` 共 `17/17` 套专用 V2 驱动，旧 V1 分支已净删），覆盖全部 **16 场主线 Boss**（含最终 Boss 班克伦特一、二阶段 `rm_39_402` / `rm_1002_8`、弗纳克友人团 `rm_44_395` 与教堂鼓圈波次战 `rm_45_398`）+ **东侧副战场沼跃鱼 (`rm_22_12`)** + **主厨后分支石板双煞 (`rm_38_402`)** + **布拉姆切磋战 (`rm_11_8` / `objBramFight`)** + **梦境哈夫特 (`rm_dream` / `objHarft`)** 共 **20 场战斗**。
-  - 按房间进入顺位自动选举并动态移交 `RoomAuthority` / `BossAuthority`；支持 Boss 动态血量倍率、跨存档击败同步（`pkt=39`）、倒地观战、贴身救援与全队阵亡统一回档；内置零白名单实时音频并发限流与声音雷达护耳保护。
+  - 按房间进入顺位自动选举并动态移交 `RoomAuthority` / `BossAuthority`；支持 Boss 动态血量倍率、跨存档击败同步（`pkt=39`）、Boss 战倒地观战（V2 粘性控怪防状态跳变，离房或掉线自动移交控怪权）、存活队友击败 Boss 自动 45% 血起身与全队阵亡统一回档；内置零白名单实时音频并发限流与声音雷达护耳保护。
 - **沉浸式 UI 与菜单输入隔离**：
   - 联机下 `ESC` 为不冻结世界实时暂停；右上角联机状态栏仅在 `ESC` 地图主界面显示，平时零常驻遮挡，进退房与断线提供 3 秒右上角轻提示。
   - 打开 `ESC` / `F8` 菜单期间自动隐藏底层 NPC 对话气泡/选项框并施加关闭后 3 帧输入冷却锁，杜绝点击穿透。
@@ -24,7 +24,7 @@ Steam 正版《Wuppo: Definitive Edition》（v1.0.65）2~4 人在线联机 MOD 
 - `scripts/patch_phase2.csx`：UndertaleModCli 自动化注入与原版钩子补丁脚本
 - `scripts/verify_phase4.csx`：全量反编译语法、函数包裹与永久基建门禁校验脚本
 - `scripts/build_portable_mod.ps1`：一键全量编译、差分自检、合成高清图标并打包 `release/Wuppo联机MOD_免安装绿色版.zip`
-- `scripts/run_dual_autotest.ps1`：20 场 Boss/支线双开无人值守 `PATROL` 实机巡检与声音雷达（`BUZZ` / `BGM_RESTART` / `EXC`）审计脚本（存档只读隔离）
+- `scripts/run_dual_autotest.ps1`：双开无人值守自动化实机回归套件（支持 `-Mode PATROL` 20 场 Boss 巡检、`-Mode CORE` 10 大非 Boss 核心机制与网络边界回归、`-Mode FULL` 30 项全工程总回归；全程存档只读隔离与声音雷达审计）
 - `stage_dual_boss.ps1`：开发测试一键双开自动建房直连并就位指定 Boss 门前（`STAGE` 备战模式）
 - `apply_patch.ps1`：开发期直接刷写本机 Steam 目录 `data.win`（支持 `-EnableDebugHotkeys` 开启调试热键）
 - `backup/`：原版 `data.win.vanilla` 与 `data.win.sha256` 基准校验
@@ -41,8 +41,10 @@ tools\utmt-cli\UndertaleModCli.exe load build\patched_data.win --scripts scripts
 # 3. 刷入本机 Steam 目录进行双开开发测试（开启 F3/F4/F6/F7 调试热键与自动化总开关）
 powershell -NoProfile -ExecutionPolicy Bypass -File apply_patch.ps1 -EnableDebugHotkeys
 
-# 4. 无人值守双开实机巡检全部 20 场 Boss/支线战斗（支持传 "ALL"、1..20 编号或逗号房间列表，存档只读零写入）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dual_autotest.ps1 -Boss "ALL" -TimeoutSec 780
+# 4. 无人值守双开实机回归（CORE 10 项非 Boss 核心机制 / PATROL 20 场 Boss 巡检 / FULL 30 项全量总回归，存档只读零写入）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dual_autotest.ps1 -Mode CORE -TimeoutSec 240
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dual_autotest.ps1 -Mode PATROL -Boss "ALL" -TimeoutSec 780
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dual_autotest.ps1 -Mode FULL
 
 # 5. 一键双开自动组队并就位指定 Boss 面前进行人工试玩（如 rm_9_13 / rm_11_8_bram / rm_dream）
 powershell -NoProfile -ExecutionPolicy Bypass -File stage_dual_boss.ps1 -Boss "rm_dream"
@@ -68,7 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File stage_dual_boss.ps1 -Boss "r
 | `pkt=32` | Peer -> Auth (TCP) | 请求当前房间完整敌怪与 Boss 状态补推 `ReqRoomSync` |
 | `pkt=33 / 34` | BossAuth -> 同房 (UDP/TCP) | Boss V2 权威状态快照 `BossSnapshot`（`bkind 1..17`）与 Boss 弹幕 `BossProj` |
 | `pkt=35` | 同房转发 (TCP) | Boss 开战唤醒与封门同步 `BossTrigger` |
-| `pkt=36 / 37 / 38` | 同房转发 (TCP) | Boss 战玩家倒地观战 `Downed`、队友救援复活 `Revive`、全员团灭回档 `PartyWipe` |
+| `pkt=36 / 37 / 38` | 同房转发 (TCP) | Boss 战倒地观战 `Downed`（`pkt=36`，自动移交控怪权且击败 Boss 自动 45% 血起身）、预留复活包 `Revive`（`pkt=37`）、全员团灭统一回档 `PartyWipe`（`pkt=38`） |
 | `pkt=39` | 同房转发 (TCP) | Boss 击败跨存档结算 `BossDefeated`（`bossid == -2` 表示布拉姆切磋战败收场） |
 | `pkt=40` | 同房转发 (TCP) | 开发构建调试热键 `F3` 秒杀同步（受本地 `coop_debug_hotkeys` 双重门控） |
 

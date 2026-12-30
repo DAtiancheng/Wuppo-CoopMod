@@ -1000,5 +1000,18 @@ int objDSstartDreamId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objD
 if ((!gmlMgrOther4.Contains("rm_dream") && !gmlMgrOther4.Contains($"{rmDreamId_v}")) || (!gmlMgrOther4.Contains("objDreamBossController") && !gmlMgrOther4.Contains($"{objDreamCtrlId_v}")) || (!gmlMgrOther4.Contains("objDSstartDream") && !gmlMgrOther4.Contains($"{objDSstartDreamId_v}")) || !gmlMgrOther4.Contains("camera_set_view_pos"))
     throw new Exception("Regression: objCoopManager_Other_4 official release rm_dream teleport initialization fallback (view0=(0,0), hidden objBobo, objDreamBossController auto-spawn) missing!");
 
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: CORE 10-Suite Non-Boss Automated Regression & Doc Accuracy Gate
+if (!gmlCoopDebug.Contains("scrCoopAutoTestTickCoreMode") || !gmlCoopDebug.Contains("[AUTOTEST_CORE_RESULT]") || !gmlCoopDebug.Contains("CORE_01") || !gmlCoopDebug.Contains("CORE_10") || !gmlCoopCore.Contains("coop_autotest_suppress_udp"))
+    throw new Exception("Regression: CORE 10-suite non-Boss dual-instance autotest state machine (scrCoopAutoTestTickCoreMode / CORE_01..CORE_10 / coop_autotest_suppress_udp) missing!");
+string modRootVerify = @"c:\Antigravity\Wuppo-CoopMod";
+string readmeDocText = File.ReadAllText(Path.Combine(modRootVerify, "README.md"));
+string buildPs1Text = File.ReadAllText(Path.Combine(modRootVerify, "scripts", "build_portable_mod.ps1"));
+string launcherCsText = File.ReadAllText(Path.Combine(modRootVerify, "src", "launcher", "WuppoCoopLauncher.cs"));
+string autotestPs1Text = File.ReadAllText(Path.Combine(modRootVerify, "scripts", "run_dual_autotest.ps1"));
+if (readmeDocText.Contains("贴身救援") || buildPs1Text.Contains("贴身可救援") || buildPs1Text.Contains("贴身救援") || launcherCsText.Contains("贴身救援") || !readmeDocText.Contains("预留"))
+    throw new Exception("Regression: stale '贴身救援' text returned in README.md / build_portable_mod.ps1 / WuppoCoopLauncher.cs or pkt=37 reserved note missing!");
+if (!autotestPs1Text.Contains("\"PATROL\"") || !autotestPs1Text.Contains("\"CORE\"") || !autotestPs1Text.Contains("\"FULL\"") || !autotestPs1Text.Contains("[AUTOTEST_PRECHECK]"))
+    throw new Exception("Regression: scripts/run_dual_autotest.ps1 missing -Mode PATROL/CORE/FULL or [AUTOTEST_PRECHECK] port-shift & legacy-protocol precheck!");
+
 Console.WriteLine("[Verify-P4] Verified Phase 2C Finale BossKernel + BossDrvSimple + BossDrvMedium + BossDrvHeavy (17/17 Bosses V2=true, V1 Boss branches net-deleted, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

@@ -120,6 +120,26 @@ function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
             if (instance_exists(objCoopManager))
             {
                 objCoopManager.last_env_sync_rm = room;
+                objCoopManager.host_env_raining = _h_rain;
+                objCoopManager.host_env_raining_valid = true;
+            }
+            if (instance_exists(objThunderStorm))
+            {
+                with (objThunderStorm)
+                {
+                    var _wx1 = (cloud_x[0] + X) - (global.room_x * 700);
+                    var _wx2 = (cloud_x[2] + 1210 + X) - (global.room_x * 700);
+                    var _local_cloud_here = (RAIN && _wx1 < 450 && _wx2 > 450);
+                    if (_h_rain && !_local_cloud_here)
+                    {
+                        RAIN = true;
+                        X = (global.room_x * 700) - 900;
+                    }
+                    else if (!_h_rain && _local_cloud_here)
+                    {
+                        X = (global.room_x * 700) + 2500;
+                    }
+                }
             }
             var _lock_local_boss_sky = (instance_exists(objBossHP) && (room == rm_19_12 || room == rm_39_402) && instance_exists(objCoopManager) && objCoopManager.slot_room[1] != room);
             if (!_lock_local_boss_sky && (_first_env || !variable_global_exists("Time") || abs(angle_difference(global.Time * 0.5, host_time * 0.5)) > 4))
