@@ -50,7 +50,7 @@ function scrCoopClassifyLogLevel(arg0)
     {
         return 0;
     }
-    if (string_pos("[Host]", s) == 1 || string_pos("[Join]", s) == 1 || string_pos("[Client]", s) == 1 || string_pos("[Coop]", s) == 1 || string_pos("[Steam]", s) == 1)
+    if (string_pos("[Host]", s) == 1 || string_pos("[Join]", s) == 1 || string_pos("[Client]", s) == 1 || string_pos("[Coop]", s) == 1 || string_pos("[Steam]", s) == 1 || string_pos("[AUTOTEST_", s) == 1)
     {
         return 1;
     }
@@ -192,6 +192,11 @@ function scrCoopSwitchRoleLog(arg0, arg1)
 
 function scrCoopOnException(arg0)
 {
+    if (!variable_global_exists("coop_ar_exc_cnt"))
+    {
+        global.coop_ar_exc_cnt = 0;
+    }
+    global.coop_ar_exc_cnt += 1;
     var ex = arg0;
     var msg = "[UNHANDLED_EXCEPTION] ";
     if (is_struct(ex))
@@ -272,6 +277,10 @@ function scrCoopIsChinese()
 
 function scrCoopZeroUnfocusedInput()
 {
+    if (variable_global_exists("coop_autotest_patrol_active") && global.coop_autotest_patrol_active)
+    {
+        return 0;
+    }
     if (variable_global_exists("coop_mode") && global.coop_mode != 0 && !window_has_focus())
     {
         global.pressL = false;
@@ -449,10 +458,8 @@ function scrCoopLoadConfig()
     global.coop_boss_scale_mode = 1;
     global.coop_steam_public = false;
     global.coop_nick_customized = false;
-    if (!variable_global_exists("coop_debug_hotkeys"))
-    {
-        global.coop_debug_hotkeys = false;
-    }
+    var _allow_dbg_hk = scrCoopIsDebugHotkeysAllowed();
+    global.coop_debug_hotkeys = _allow_dbg_hk;
     if (!variable_global_exists("coop_log_level"))
     {
         global.coop_log_level = 1;
@@ -477,7 +484,14 @@ function scrCoopLoadConfig()
         global.coop_boss_scale_mode = clamp(round(real(ini_read_real("coop", "boss_hp_scale", 1))), 0, 2);
         global.coop_steam_public = (round(real(ini_read_real("coop", "steam_public", 0))) != 0);
         global.coop_nick_customized = (round(real(ini_read_real("coop", "nick_custom", 0))) != 0);
-        global.coop_debug_hotkeys = (round(real(ini_read_real("coop", "debug_hotkeys", 0))) != 0);
+        if (_allow_dbg_hk)
+        {
+            global.coop_debug_hotkeys = (round(real(ini_read_real("coop", "debug_hotkeys_dev", 1))) != 0);
+        }
+        else
+        {
+            global.coop_debug_hotkeys = false;
+        }
         global.coop_log_level = clamp(round(real(ini_read_real("coop", "log_level", 1))), 0, 2);
         ini_close();
     }
@@ -506,6 +520,10 @@ function scrCoopLoadConfig()
 
 function scrCoopSaveConfig()
 {
+    if (variable_global_exists("coop_autotest_active") && global.coop_autotest_active)
+    {
+        return 0;
+    }
     var cfg = scrCoopConfigPath();
     ini_open(cfg);
     ini_write_string("coop", "nickname", global.coop_nickname);
@@ -515,7 +533,10 @@ function scrCoopSaveConfig()
     ini_write_real("coop", "boss_hp_scale", global.coop_boss_scale_mode);
     ini_write_real("coop", "steam_public", (variable_global_exists("coop_steam_public") && global.coop_steam_public) ? 1 : 0);
     ini_write_real("coop", "nick_custom", (variable_global_exists("coop_nick_customized") && global.coop_nick_customized) ? 1 : 0);
-    ini_write_real("coop", "debug_hotkeys", (variable_global_exists("coop_debug_hotkeys") && global.coop_debug_hotkeys) ? 1 : 0);
+    if (scrCoopIsDebugHotkeysAllowed())
+    {
+        ini_write_real("coop", "debug_hotkeys_dev", (variable_global_exists("coop_debug_hotkeys") && global.coop_debug_hotkeys) ? 1 : 0);
+    }
     ini_write_real("coop", "log_level", variable_global_exists("coop_log_level") ? clamp(round(global.coop_log_level), 0, 2) : 1);
     ini_close();
 }
@@ -837,6 +858,23 @@ function scrCoopTriggerSteamInvite()
 
 function scrCoopSteamTick()
 {
+    if (global.coop_mode == 0 && (!variable_global_exists("coop_steam_joining") || !global.coop_steam_joining) && !instance_exists(objCoopMenu))
+    {
+        if (instance_exists(objCoopManager))
+        {
+            objCoopManager.steam_idle_poll_tick += 1;
+            if (objCoopManager.steam_idle_poll_tick < 15)
+            {
+                return 0;
+            }
+            objCoopManager.steam_idle_poll_tick = 0;
+        }
+    }
+    else if (instance_exists(objCoopManager))
+    {
+        objCoopManager.steam_idle_poll_tick = 0;
+    }
+
     wuppo_steam_poll();
     scrCoopSyncSteamAutoNickname();
 
@@ -1004,6 +1042,11 @@ function scrCoopDisconnectExt(arg0, arg1)
         global.coop_actual_host_port = global.coop_host_port;
         global.coop_mode = 0;
         global.coop_local_pid = 0;
+        scrCoopRestoreLocalDifficulty();
+        host_diff_valid = 0;
+        last_tx_diff_valid = -1;
+        last_tx_diff_style = -999;
+        last_tx_diff_val = -999;
         if (variable_global_exists("coop_downed") && global.coop_downed)
         {
             scrCoopReviveLocalPlayer(0.5, false);
@@ -1013,6 +1056,7 @@ function scrCoopDisconnectExt(arg0, arg1)
         client_connecting = false;
         client_tcp_connected = false;
         client_udp_ready = false;
+        client_host_udp_ip = "";
         udp_rx_watchdog = 0;
         local_seq = 1;
         host_last_seq = 0;
@@ -1122,6 +1166,11 @@ function scrCoopSoftReturnToTitleScreen()
             swimming = false;
             col_w_water = false;
             PARALYZED = 0;
+            hitable = 1;
+            image_alpha = 1;
+            alarm[5] = -1;
+            move = 0;
+            mask_index = sprBoboMask;
             Hp[2] = 100;
             Hp[1] = 100;
             Hp[3] = 0;
@@ -1213,6 +1262,10 @@ function scrCoopHostUpdateSlotRoom(arg0, arg1)
         {
             if (slot_room[pid] != new_rm || (new_rm >= 0 && slot_room_seq[pid] <= 0))
             {
+                if (slot_room[pid] != new_rm)
+                {
+                    slot_in_boss[pid] = false;
+                }
                 slot_room[pid] = new_rm;
                 if (new_rm >= 0)
                 {
@@ -1305,6 +1358,18 @@ function scrCoopBroadcastRoster()
                 buffer_write(tx_buf, buffer_u32, slot_room_seq[i]);
             }
         }
+        var _h_dvalid = (!scrCoopIsInTitleScreen()) ? 1 : 0;
+        var _h_dstyle = variable_global_exists("difficulty_style") ? clamp(round(global.difficulty_style), 0, 3) : 1;
+        var _h_ddiff = variable_global_exists("difficulty") ? clamp(round(global.difficulty), 1, 99) : 3;
+        host_diff_valid = _h_dvalid;
+        host_difficulty_style = _h_dstyle;
+        host_difficulty = _h_ddiff;
+        last_tx_diff_valid = _h_dvalid;
+        last_tx_diff_style = _h_dstyle;
+        last_tx_diff_val = _h_ddiff;
+        buffer_write(tx_buf, buffer_u8, _h_dvalid);
+        buffer_write(tx_buf, buffer_u8, _h_dstyle);
+        buffer_write(tx_buf, buffer_u8, _h_ddiff);
         var sz = buffer_tell(tx_buf);
         scrCoopSendTxBufToRoomPeers(-1, false);
         if (variable_global_exists("coop_steam_transport") && global.coop_steam_transport)
@@ -1465,7 +1530,7 @@ function scrCoopStartHost()
         {
             scrCoopLogLevel("[Host] Preferred port " + string(base_port) + " busy -> auto-bound port " + string(actual_port), 1);
         }
-        if (scrCoopSteamIsReady())
+        if (scrCoopSteamIsReady() && (!variable_global_exists("coop_autotest_force_lan") || !global.coop_autotest_force_lan))
         {
             if (wuppo_steam_host_start(actual_port, global.coop_steam_public ? 1 : 0, global.coop_nickname, string(scrCoopProtocolVersion())) > 0.5)
             {
@@ -1582,6 +1647,80 @@ function scrCoopIsValidHostAddress(arg0)
         }
     }
     return true;
+}
+
+function scrCoopIsNumericIpv4(arg0)
+{
+    var s = string(arg0);
+    var slen = string_length(s);
+    if (slen < 7 || slen > 15 || !scrCoopIsValidHostAddress(s))
+    {
+        return false;
+    }
+    for (var i = 1; i <= slen; i += 1)
+    {
+        var ch = string_char_at(s, i);
+        var c = ord(ch);
+        if (ch != "." && (c < 48 || c > 57))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+function scrCoopVerifyPeerPacketOrigin(arg0, arg1)
+{
+    var n_id = arg0;
+    var s_pid = arg1;
+    if (!instance_exists(objCoopManager) || s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    {
+        return false;
+    }
+    with (objCoopManager)
+    {
+        if (global.coop_mode == 1)
+        {
+            if (s_pid < 2 || s_pid > 4 || !slot_active[s_pid] || !slot_proto_ok[s_pid])
+            {
+                return false;
+            }
+            if (n_id == slot_tcp_sock[s_pid] && n_id >= 0)
+            {
+                return true;
+            }
+            if (n_id == udp_sock && udp_sock >= 0 && slot_udp_port[s_pid] > 0 && string_length(slot_udp_ip[s_pid]) > 0)
+            {
+                var rx_ip = string(ds_map_find_value(async_load, "ip"));
+                var rx_port = round(real(ds_map_find_value(async_load, "port")));
+                return (rx_port == slot_udp_port[s_pid] && rx_ip == slot_udp_ip[s_pid]);
+            }
+            return false;
+        }
+        else if (global.coop_mode == 2)
+        {
+            if (n_id == tcp_client && tcp_client >= 0 && client_tcp_connected)
+            {
+                return true;
+            }
+            if (n_id == udp_sock && udp_sock >= 0)
+            {
+                var rx_ip2 = string(ds_map_find_value(async_load, "ip"));
+                var rx_port2 = round(real(ds_map_find_value(async_load, "port")));
+                if (rx_port2 != target_port)
+                {
+                    return false;
+                }
+                if (string_length(client_host_udp_ip) > 0)
+                {
+                    return (rx_ip2 == client_host_udp_ip);
+                }
+                return (rx_ip2 == target_ip);
+            }
+            return false;
+        }
+    }
+    return false;
 }
 
 function scrCoopParseJoinAddr(arg0)
@@ -1712,6 +1851,7 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
             exit;
         }
         udp_sock = -1;
+        local_udp_port = -1;
         for (var offset = 1; offset <= 80; offset += 1)
         {
             var try_p = tport + offset;
@@ -1726,11 +1866,30 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
                 break;
             }
         }
+        if (udp_sock < 0)
+        {
+            for (var r_try = 0; r_try < 16; r_try += 1)
+            {
+                var rnd_p = irandom_range(30000, 62000);
+                udp_sock = network_create_socket_ext(network_socket_udp, rnd_p);
+                if (udp_sock >= 0)
+                {
+                    local_udp_port = rnd_p;
+                    scrCoopLogLevel("[Join] Sequential UDP ports busy -> bound fallback UDP port " + string(rnd_p), 1);
+                    break;
+                }
+            }
+            if (udp_sock < 0)
+            {
+                scrCoopLogLevel("[Join] All UDP port binds failed -> running pure 30Hz TCP fallback", 1);
+            }
+        }
         global.coop_mode = 2;
         global.coop_local_pid = 0;
         client_connecting = true;
         client_tcp_connected = false;
         client_udp_ready = false;
+        client_host_udp_ip = scrCoopIsNumericIpv4(tip) ? tip : "";
         connect_timer = via_steam ? 660 : 330;
         udp_rx_watchdog = 0;
         local_seq = 1;
@@ -1830,6 +1989,7 @@ function scrCoopSendRoomChange(arg0)
             {
                 slot_room[global.coop_local_pid] = cur_rm;
                 slot_room_seq[global.coop_local_pid] = 0;
+                slot_in_boss[global.coop_local_pid] = false;
             }
             buffer_seek(tx_buf, buffer_seek_start, 0);
             buffer_write(tx_buf, buffer_u16, 22352);
@@ -2069,6 +2229,10 @@ function scrCoopReadToAvatar(arg0, arg1)
         }
         else
         {
+            if (slot_room[pid] != r_room)
+            {
+                slot_in_boss[pid] = false;
+            }
             slot_room[pid] = r_room;
         }
         slot_last_seen[pid] = current_time;
@@ -2257,11 +2421,11 @@ function scrCoopSendStateTick()
             buffer_write(tx_buf, buffer_u32, local_seq);
             scrCoopWriteLocalBoboBlock(tx_buf);
             var sz = buffer_tell(tx_buf);
-            if (udp_sock >= 0)
+            if (udp_sock >= 0 && (client_udp_ready || local_seq <= 15 || (local_seq mod 15) == 0))
             {
                 network_send_udp(udp_sock, target_ip, target_port, tx_buf, sz);
             }
-            if (!client_udp_ready && tcp_client >= 0 && (local_seq mod 2) == 0)
+            if (!client_udp_ready && tcp_client >= 0)
             {
                 network_send_packet(tcp_client, tx_buf, sz);
             }
@@ -2290,11 +2454,11 @@ function scrCoopSendStateTick()
             {
                 if (slot_active[c] && slot_proto_ok[c])
                 {
-                    if (udp_sock >= 0 && slot_udp_port[c] > 0 && string_length(slot_udp_ip[c]) > 0)
+                    if (udp_sock >= 0 && slot_udp_port[c] > 0 && string_length(slot_udp_ip[c]) > 0 && (slot_udp_verified[c] || slot_last_seq[c] <= 15 || (local_seq mod 15) == 0))
                     {
                         network_send_udp(udp_sock, slot_udp_ip[c], slot_udp_port[c], tx_buf, sz);
                     }
-                    if (!slot_udp_verified[c] && slot_tcp_sock[c] >= 0 && (local_seq mod 2) == 0)
+                    if (!slot_udp_verified[c] && slot_tcp_sock[c] >= 0)
                     {
                         network_send_packet(slot_tcp_sock[c], tx_buf, sz);
                     }
@@ -2357,6 +2521,12 @@ function scrCoopAsyncNetwork()
             buffer_write(tx_buf, buffer_u32, slot_token[free_pid]);
             buffer_write(tx_buf, buffer_u8, global.coop_boss_scale_mode);
             buffer_write(tx_buf, buffer_u8, scrCoopProtocolVersion());
+            var _w_dvalid = (!scrCoopIsInTitleScreen()) ? 1 : 0;
+            var _w_dstyle = variable_global_exists("difficulty_style") ? clamp(round(global.difficulty_style), 0, 3) : 1;
+            var _w_ddiff = variable_global_exists("difficulty") ? clamp(round(global.difficulty), 1, 99) : 3;
+            buffer_write(tx_buf, buffer_u8, _w_dvalid);
+            buffer_write(tx_buf, buffer_u8, _w_dstyle);
+            buffer_write(tx_buf, buffer_u8, _w_ddiff);
             network_send_packet(sock, tx_buf, buffer_tell(tx_buf));
 
             global.coop_status_msg = scrCoopText("玩家 P" + string(free_pid) + " 正在握手...", "Player P" + string(free_pid) + " handshaking...");
@@ -2436,7 +2606,10 @@ function scrCoopAsyncNetwork()
         }
         if (global.coop_mode == 2)
         {
-            host_last_seen = current_time;
+            if (n_id == tcp_client || (n_id == udp_sock && round(real(ds_map_find_value(async_load, "port"))) == target_port))
+            {
+                host_last_seen = current_time;
+            }
         }
         else if (global.coop_mode == 1 && n_id != udp_sock)
         {
@@ -2510,6 +2683,15 @@ function scrCoopAsyncNetwork()
                 scrCoopDisconnect(scrCoopText("联机协议版本不匹配 (房主 v" + string(host_pver) + " / 本地 v" + string(scrCoopProtocolVersion()) + ")，请双方更新至同一版 MOD!", "Protocol mismatch (Host v" + string(host_pver) + " / Local v" + string(scrCoopProtocolVersion()) + ")! Update MOD on both sides."));
                 exit;
             }
+            var _rx_dvalid = 0;
+            var _rx_dstyle = 1;
+            var _rx_ddiff = 3;
+            if (bsize >= 13)
+            {
+                _rx_dvalid = buffer_read(buf, buffer_u8);
+                _rx_dstyle = buffer_read(buf, buffer_u8);
+                _rx_ddiff = buffer_read(buf, buffer_u8);
+            }
             client_connecting = false;
             client_tcp_connected = true;
             client_udp_ready = false;
@@ -2523,6 +2705,7 @@ function scrCoopAsyncNetwork()
             scrCoopSwitchRoleLog(2, my_pid);
             client_token = my_tok;
             host_boss_scale_mode = host_bscale;
+            scrCoopApplyHostDifficulty(_rx_dvalid, _rx_dstyle, _rx_ddiff);
             slot_active[my_pid] = true;
             slot_name[my_pid] = global.coop_nickname;
             slot_color_idx[my_pid] = global.coop_color_idx;
@@ -2548,6 +2731,10 @@ function scrCoopAsyncNetwork()
                     var rm = buffer_read(buf, buffer_s16);
                     var pg = buffer_read(buf, buffer_u16);
                     var rseq = buffer_read(buf, buffer_u32);
+                    if (slot_room[i] != rm)
+                    {
+                        slot_in_boss[i] = false;
+                    }
                     slot_active[i] = true;
                     slot_name[i] = nm;
                     slot_color_idx[i] = ci;
@@ -2577,6 +2764,13 @@ function scrCoopAsyncNetwork()
                         scrCoopShowNetToast(scrCoopText(old_nm + " 已离开房间", old_nm + " left"), 1);
                     }
                 }
+            }
+            if ((buffer_tell(buf) + 3) <= bsize)
+            {
+                var _r_dvalid = buffer_read(buf, buffer_u8);
+                var _r_dstyle = buffer_read(buf, buffer_u8);
+                var _r_ddiff = buffer_read(buf, buffer_u8);
+                scrCoopApplyHostDifficulty(_r_dvalid, _r_dstyle, _r_ddiff);
             }
             client_roster_init = true;
             var _my_cur_rm = scrCoopGetActualRoom();
@@ -2739,8 +2933,29 @@ function scrCoopAsyncNetwork()
             }
             if (n_id == udp_sock)
             {
+                var _h_uip = string(ds_map_find_value(async_load, "ip"));
+                var _h_uport = round(real(ds_map_find_value(async_load, "port")));
+                if (_h_uport != target_port)
+                {
+                    exit;
+                }
+                if (string_length(client_host_udp_ip) > 0)
+                {
+                    if (_h_uip != client_host_udp_ip)
+                    {
+                        exit;
+                    }
+                }
+                else if (string_length(_h_uip) > 0)
+                {
+                    client_host_udp_ip = _h_uip;
+                }
                 client_udp_ready = true;
                 udp_rx_watchdog = 0;
+            }
+            else if (n_id != tcp_client)
+            {
+                exit;
             }
             if (seq > host_last_seq || (host_last_seq - seq) > 10000)
             {
@@ -2763,7 +2978,9 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 20)
         {
+            if (bsize < 37) { exit; }
             var s_pid = buffer_read(buf, buffer_u8);
+            if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid)) { exit; }
             var rm_id = buffer_read(buf, buffer_s16);
             var ptype = buffer_read(buf, buffer_u8);
             var px = buffer_read(buf, buffer_f32);
@@ -2783,7 +3000,9 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 21)
         {
+            if (bsize < 39) { exit; }
             var s_pid = buffer_read(buf, buffer_u8);
+            if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid)) { exit; }
             var rm_id = buffer_read(buf, buffer_s16);
             var obj_idx = buffer_read(buf, buffer_u16);
             var tx = buffer_read(buf, buffer_f32);
@@ -2803,7 +3022,9 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 22)
         {
+            if (bsize < 16) { exit; }
             var s_pid = buffer_read(buf, buffer_u8);
+            if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid)) { exit; }
             var rm_id = buffer_read(buf, buffer_s16);
             var b_obj = buffer_read(buf, buffer_u16);
             var auth_hp1 = buffer_read(buf, buffer_f32);
@@ -2816,7 +3037,9 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 23)
         {
+            if (bsize < 21) { exit; }
             var s_pid = buffer_read(buf, buffer_u8);
+            if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid)) { exit; }
             var rm_id = buffer_read(buf, buffer_s16);
             var px = buffer_read(buf, buffer_f32);
             var py = buffer_read(buf, buffer_f32);
@@ -2844,7 +3067,7 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 33)
         {
-            scrCoopHandleBossSnapshotPacket(buf, bsize);
+            scrCoopHandleBossSnapshotPacket(n_id, buf, bsize);
         }
         else if (pkt == 34)
         {
@@ -2875,6 +3098,173 @@ function scrCoopAsyncNetwork()
             scrCoopHandleDebugInstaKillPacket(buf, bsize);
         }
     }
+}
+
+function scrCoopGetDifficultyName(arg0)
+{
+    switch (round(arg0))
+    {
+        case 0: return scrCoopText("简单", "Easy");
+        case 2: return scrCoopText("困难", "Hard");
+        case 3: return scrCoopText("疯狂", "Insane");
+        default: return scrCoopText("普通", "Normal");
+    }
+}
+
+function scrCoopSyncBankkrentDifficultyVars()
+{
+    var _ds = variable_global_exists("difficulty_style") ? global.difficulty_style : 1;
+    var _dv = variable_global_exists("difficulty") ? global.difficulty : 3;
+    global.bankkrent_definitive_difficulty = clamp(_ds, 0, 2);
+    if (instance_exists(objBankkrentDefinitiveController))
+    {
+        with (objBankkrentDefinitiveController)
+        {
+            coop_orig_single_hp2 = 50 + (200 * _dv);
+            if (!ACTIVE && !INIT && !instance_exists(objBossHP))
+            {
+                Hp[2] = coop_orig_single_hp2;
+                Hp[1] = Hp[2];
+                coop_base_hp2 = coop_orig_single_hp2;
+                coop_applied_mult = 1.0;
+            }
+            dmg_burn = round(6.75) * _dv;
+            dmg_bbstomp = round(9 * _dv);
+            dmg_bulga = round(13 * _dv);
+            dmg_roam = round(7.5 * _dv);
+            dmg_fredrick = round(3 * _dv);
+            dmg_blafknoft = round(5.25 * _dv);
+            dmg_minikrent = round(6.75 * _dv);
+        }
+    }
+    scrHPdispCooldownIni();
+}
+
+function scrCoopApplyHostDifficulty(arg0, arg1, arg2)
+{
+    var is_valid = (arg0 != 0);
+    var h_style = clamp(round(arg1), 0, 3);
+    var h_diff = clamp(round(arg2), 1, 99);
+    if (!instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    with (objCoopManager)
+    {
+        host_diff_valid = is_valid ? 1 : 0;
+        if (is_valid)
+        {
+            host_difficulty_style = h_style;
+            host_difficulty = h_diff;
+        }
+        if (global.coop_mode != 2 || !is_valid)
+        {
+            return 0;
+        }
+        if (!has_saved_local_diff)
+        {
+            saved_local_difficulty_style = variable_global_exists("difficulty_style") ? global.difficulty_style : 1;
+            saved_local_difficulty = variable_global_exists("difficulty") ? global.difficulty : 3;
+            saved_local_bankkrent_diff = variable_global_exists("bankkrent_definitive_difficulty") ? global.bankkrent_definitive_difficulty : clamp(saved_local_difficulty_style, 0, 2);
+            has_saved_local_diff = true;
+            scrCoopLog("[DiffSync] Backed up client local difficulty: style=" + string(saved_local_difficulty_style) + " diff=" + string(saved_local_difficulty));
+        }
+        var _changed = (!variable_global_exists("difficulty_style") || global.difficulty_style != h_style || !variable_global_exists("difficulty") || global.difficulty != h_diff);
+        global.difficulty_style = h_style;
+        global.difficulty = h_diff;
+        scrCoopSyncBankkrentDifficultyVars();
+        if (_changed)
+        {
+            scrCoopLog("[DiffSync] Applied Host difficulty in memory: style=" + string(h_style) + " (" + scrCoopGetDifficultyName(h_style) + ") diff=" + string(h_diff) + " (local save protected as style=" + string(saved_local_difficulty_style) + ")");
+        }
+    }
+    return 1;
+}
+
+function scrCoopRestoreLocalDifficulty()
+{
+    if (!instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    with (objCoopManager)
+    {
+        if (!has_saved_local_diff)
+        {
+            return 0;
+        }
+        var _rs = saved_local_difficulty_style;
+        var _rd = saved_local_difficulty;
+        var _rb = saved_local_bankkrent_diff;
+        has_saved_local_diff = false;
+        global.difficulty_style = _rs;
+        global.difficulty = _rd;
+        scrCoopSyncBankkrentDifficultyVars();
+        global.bankkrent_definitive_difficulty = _rb;
+        scrCoopLog("[DiffSync] Restored client local difficulty: style=" + string(_rs) + " (" + scrCoopGetDifficultyName(_rs) + ") diff=" + string(_rd));
+    }
+    return 1;
+}
+
+function scrCoopOnLocalDifficultyLoaded()
+{
+    if (!instance_exists(objCoopManager))
+    {
+        return 0;
+    }
+    var _loaded_style = variable_global_exists("difficulty_style") ? global.difficulty_style : 1;
+    var _loaded_diff = variable_global_exists("difficulty") ? global.difficulty : 3;
+    var _loaded_bk = clamp(_loaded_style, 0, 2);
+    with (objCoopManager)
+    {
+        saved_local_difficulty_style = _loaded_style;
+        saved_local_difficulty = _loaded_diff;
+        saved_local_bankkrent_diff = _loaded_bk;
+        if (global.coop_mode == 2 && host_diff_valid)
+        {
+            has_saved_local_diff = true;
+            global.difficulty_style = host_difficulty_style;
+            global.difficulty = host_difficulty;
+            scrCoopSyncBankkrentDifficultyVars();
+            scrCoopLog("[DiffSync] Client loaded local save (native style=" + string(_loaded_style) + ", diff=" + string(_loaded_diff) + ") -> re-applied Host difficulty style=" + string(host_difficulty_style) + " diff=" + string(host_difficulty));
+        }
+        else if (global.coop_mode == 1)
+        {
+            has_saved_local_diff = false;
+            host_diff_valid = 1;
+            host_difficulty_style = _loaded_style;
+            host_difficulty = _loaded_diff;
+            last_tx_diff_valid = 1;
+            last_tx_diff_style = _loaded_style;
+            last_tx_diff_val = _loaded_diff;
+            scrCoopSyncBankkrentDifficultyVars();
+            scrCoopLog("[DiffSync] Host loaded save (style=" + string(_loaded_style) + ", diff=" + string(_loaded_diff) + ") -> broadcasting to peers");
+            scrCoopBroadcastRoster();
+        }
+        else
+        {
+            has_saved_local_diff = false;
+        }
+    }
+    return 1;
+}
+
+function scrCoopGetSaveDifficultyStyle()
+{
+    if (variable_global_exists("coop_mode") && global.coop_mode == 2 && instance_exists(objCoopManager) && objCoopManager.has_saved_local_diff)
+    {
+        return objCoopManager.saved_local_difficulty_style;
+    }
+    return variable_global_exists("difficulty_style") ? global.difficulty_style : 1;
+}
+
+function scrCoopGetSaveDifficulty()
+{
+    if (variable_global_exists("coop_mode") && global.coop_mode == 2 && instance_exists(objCoopManager) && objCoopManager.has_saved_local_diff)
+    {
+        return objCoopManager.saved_local_difficulty;
+    }
+    return variable_global_exists("difficulty") ? global.difficulty : 3;
 }
 
 scrCoopBootLogInit();

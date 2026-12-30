@@ -29,6 +29,10 @@
 
 #define GM_EXPORT __declspec(dllexport)
 
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET 0x9800000CU
+#endif
+
 #define WUPPO_APP_ID 400630ULL
 
 /* Steamworks Constants */
@@ -326,6 +330,11 @@ static char     g_proto_ver[16] = "2";
 static uint64_t g_call_create_lobby = 0;
 static int      g_host_state = HOST_STATE_IDLE;
 static DWORD    g_last_member_sweep_tick = 0;
+static uint64_t g_meta_synced_lobby = 0;
+static int      g_meta_synced_count = -1;
+static uint16_t g_meta_synced_port  = 0;
+static char     g_meta_synced_name[64] = "";
+static char     g_meta_synced_proto[16] = "";
 static HostSteamPeer g_peers[MAX_STEAM_PEERS];
 
 /* Client proxy state */
@@ -381,9 +390,12 @@ static void configure_nonblocking_tcp(SOCKET s) {
 static void configure_nonblocking_udp(SOCKET s) {
     u_long nb = 1;
     int buf_sz = 262144;
+    BOOL conn_reset = FALSE;
+    DWORD bytes_ret = 0;
     ioctlsocket(s, FIONBIO, &nb);
     setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char*)&buf_sz, sizeof(buf_sz));
     setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char*)&buf_sz, sizeof(buf_sz));
+    WSAIoctl(s, SIO_UDP_CONNRESET, &conn_reset, sizeof(conn_reset), NULL, 0, &bytes_ret, NULL, NULL);
 }
 
 static uint64_t parse_lobby_uint64(const char* s) {
@@ -434,6 +446,24 @@ static int is_user_in_current_lobby(uint64_t user_id) {
     return 0;
 }
 
+static int is_remote_allowed_for_host(uint64_t user_id) {
+    if (!g_steam_ok || g_role != ROLE_HOST || g_current_lobby == 0) return 0;
+    if (user_id == 0 || user_id == g_my_steam_id) return 0;
+    if (is_user_in_current_lobby(user_id)) return 1;
+    if (!g_lobby_public) {
+        void* fr = S.ctx_friends;
+        if (fr && S.HasFriend(fr, user_id, k_EFriendFlagImmediate)) {
+            return 1;
+        }
+        return 0;
+    }
+    int active_peers = 0;
+    for (int i = 0; i < MAX_STEAM_PEERS; i++) {
+        if (g_peers[i].active) active_peers++;
+    }
+    return (active_peers < 4) ? 1 : 0;
+}
+
 static void send_p2p_ctrl(uint64_t remote_id, uint8_t cmd, uint32_t nonce) {
     if (!g_steam_ok || remote_id == 0) return;
     void* net = S.ctx_networking;
@@ -449,6 +479,16 @@ static void send_p2p_ctrl(uint64_t remote_id, uint8_t cmd, uint32_t nonce) {
 
 static void update_host_lobby_and_rp(void) {
     if (!g_steam_ok || g_role != ROLE_HOST || g_current_lobby == 0) return;
+    int lobby_changed = (g_meta_synced_lobby != g_current_lobby);
+    int count_changed = (lobby_changed || g_meta_synced_count != g_online_count);
+    int port_changed  = (lobby_changed || g_meta_synced_port != g_host_port);
+    int name_changed  = (lobby_changed || strcmp(g_meta_synced_name, g_host_name) != 0);
+    int proto_changed = (lobby_changed || strcmp(g_meta_synced_proto, g_proto_ver) != 0);
+
+    if (!count_changed && !port_changed && !name_changed && !proto_changed) {
+        return;
+    }
+
     void* mm = S.ctx_matchmaking;
     void* fr = S.ctx_friends;
     char num_buf[16];
@@ -457,24 +497,42 @@ static void update_host_lobby_and_rp(void) {
     char connect_buf[64];
     char status_buf[96];
 
-    snprintf(num_buf, sizeof(num_buf), "%d", g_online_count);
-    snprintf(port_buf, sizeof(port_buf), "%u", (unsigned)g_host_port);
-    snprintf(my_id_buf, sizeof(my_id_buf), "%llu", (unsigned long long)g_my_steam_id);
     if (mm) {
-        S.SetLobbyData(mm, g_current_lobby, "wuppo_coop_proto", g_proto_ver);
-        S.SetLobbyData(mm, g_current_lobby, "host_name", g_host_name);
-        S.SetLobbyData(mm, g_current_lobby, "slots_used", num_buf);
-        S.SetLobbyData(mm, g_current_lobby, "host_port", port_buf);
-        if (g_my_steam_id != 0) {
+        if (proto_changed) {
+            S.SetLobbyData(mm, g_current_lobby, "wuppo_coop_proto", g_proto_ver);
+        }
+        if (name_changed) {
+            S.SetLobbyData(mm, g_current_lobby, "host_name", g_host_name);
+        }
+        if (count_changed) {
+            snprintf(num_buf, sizeof(num_buf), "%d", g_online_count);
+            S.SetLobbyData(mm, g_current_lobby, "slots_used", num_buf);
+        }
+        if (port_changed) {
+            snprintf(port_buf, sizeof(port_buf), "%u", (unsigned)g_host_port);
+            S.SetLobbyData(mm, g_current_lobby, "host_port", port_buf);
+        }
+        if (lobby_changed && g_my_steam_id != 0) {
+            snprintf(my_id_buf, sizeof(my_id_buf), "%llu", (unsigned long long)g_my_steam_id);
             S.SetLobbyData(mm, g_current_lobby, "host_steam_id", my_id_buf);
         }
     }
     if (fr) {
-        snprintf(connect_buf, sizeof(connect_buf), "+connect_lobby %llu", (unsigned long long)g_current_lobby);
-        snprintf(status_buf, sizeof(status_buf), "Wuppo 在线联机 (%d/4)", g_online_count);
-        S.SetRichPresence(fr, "connect", connect_buf);
-        S.SetRichPresence(fr, "status", status_buf);
+        if (lobby_changed) {
+            snprintf(connect_buf, sizeof(connect_buf), "+connect_lobby %llu", (unsigned long long)g_current_lobby);
+            S.SetRichPresence(fr, "connect", connect_buf);
+        }
+        if (count_changed) {
+            snprintf(status_buf, sizeof(status_buf), "Wuppo 在线联机 (%d/4)", g_online_count);
+            S.SetRichPresence(fr, "status", status_buf);
+        }
     }
+
+    g_meta_synced_lobby = g_current_lobby;
+    g_meta_synced_count = g_online_count;
+    g_meta_synced_port  = g_host_port;
+    snprintf(g_meta_synced_name, sizeof(g_meta_synced_name), "%s", g_host_name);
+    snprintf(g_meta_synced_proto, sizeof(g_meta_synced_proto), "%s", g_proto_ver);
 }
 
 static void destroy_host_peer(HostSteamPeer* p, int notify_remote, int close_p2p) {
@@ -515,6 +573,7 @@ static HostSteamPeer* ensure_host_peer(uint64_t steam_id, uint32_t nonce) {
             return existing;
         }
     }
+    if (!is_remote_allowed_for_host(steam_id)) return NULL;
 
     int free_idx = -1;
     for (int i = 0; i < MAX_STEAM_PEERS; i++) {
@@ -642,6 +701,11 @@ static void leave_session_internal(void) {
     g_cli_sent_connect = 0;
     g_cli_tcp_accepted = 0;
     g_cli_tcp_out_len = 0;
+    g_meta_synced_lobby = 0;
+    g_meta_synced_count = -1;
+    g_meta_synced_port  = 0;
+    g_meta_synced_name[0] = '\0';
+    g_meta_synced_proto[0] = '\0';
 }
 
 /* ============================================================================
@@ -677,8 +741,7 @@ static void __attribute__((thiscall)) cb_p2p_req_run(void* self, void* pvParam) 
 
     int allow = 0;
     if (g_role == ROLE_HOST && g_current_lobby != 0) {
-        /* Accept lobby members (or peers racing slightly ahead of LobbyDataUpdate) */
-        allow = 1;
+        allow = is_remote_allowed_for_host(rid);
     } else if (g_role == ROLE_CLIENT && rid == g_host_steam_id) {
         allow = 1;
     }
@@ -876,8 +939,10 @@ static void pump_host_bridge(void) {
             uint32_t nonce = 0;
             memcpy(&nonce, g_io_buf + 4, 4);
             if (cmd == CTRL_CMD_CONNECT) {
-                S.AcceptP2PSessionWithUser(net, r_id);
-                ensure_host_peer(r_id, nonce);
+                if (is_remote_allowed_for_host(r_id)) {
+                    S.AcceptP2PSessionWithUser(net, r_id);
+                    ensure_host_peer(r_id, nonce);
+                }
             } else if (cmd == CTRL_CMD_DISCONNECT) {
                 HostSteamPeer* p = find_host_peer(r_id);
                 if (p && (nonce == 0 || p->nonce == 0 || p->nonce == nonce)) {
@@ -938,7 +1003,7 @@ static void pump_host_bridge(void) {
             int in_lob = is_user_in_current_lobby(p->steam_id);
             if (in_lob) {
                 p->seen_in_lobby = 1;
-            } else if (p->seen_in_lobby || (now - p->created_tick) > 10000) {
+            } else if (p->seen_in_lobby || (now - p->created_tick) > 5000) {
                 /* Peer left the Steam Lobby! Close local sockets so Host GML drops slot immediately */
                 destroy_host_peer(p, 0, 1);
                 continue;
@@ -984,7 +1049,8 @@ static void pump_host_bridge(void) {
                 int n = recv(p->tcp_sock, (char*)(chunk_pkt + 4), P2P_TCP_CHUNK_MAX, 0);
                 if (n > 0) {
                     memcpy(chunk_pkt, &p->nonce, 4);
-                    if (!S.SendP2PPacket(net, p->steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP)) {
+                    if (!S.SendP2PPacket(net, p->steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliableWithBuffer, P2P_CH_TCP) &&
+                        !S.SendP2PPacket(net, p->steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP)) {
                         peer_closed = 1;
                         break;
                     }
@@ -1016,6 +1082,7 @@ static void pump_host_bridge(void) {
                     int send_mode = (n > 1150) ? k_EP2PSendReliable : k_EP2PSendUnreliableNoDelay;
                     S.SendP2PPacket(net, p->steam_id, g_io_buf, (uint32_t)n, send_mode, P2P_CH_UDP);
                 } else {
+                    if (n == SOCKET_ERROR && WSAGetLastError() == WSAECONNRESET) continue;
                     break;
                 }
             }
@@ -1106,7 +1173,8 @@ static void pump_client_bridge(void) {
                 int n = recv(g_cli_tcp_sock, (char*)(chunk_pkt + 4), P2P_TCP_CHUNK_MAX, 0);
                 if (n > 0) {
                     memcpy(chunk_pkt, &g_cli_nonce, 4);
-                    if (!S.SendP2PPacket(net, g_host_steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP)) {
+                    if (!S.SendP2PPacket(net, g_host_steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliableWithBuffer, P2P_CH_TCP) &&
+                        !S.SendP2PPacket(net, g_host_steam_id, chunk_pkt, (uint32_t)(4 + n), k_EP2PSendReliable, P2P_CH_TCP)) {
                         close_sock(&g_cli_tcp_sock);
                         g_cli_tcp_out_len = 0;
                         break;
@@ -1139,6 +1207,7 @@ static void pump_client_bridge(void) {
                 int send_mode = (n > 1150) ? k_EP2PSendReliable : k_EP2PSendUnreliableNoDelay;
                 S.SendP2PPacket(net, g_host_steam_id, g_io_buf, (uint32_t)n, send_mode, P2P_CH_UDP);
             } else {
+                if (n == SOCKET_ERROR && WSAGetLastError() == WSAECONNRESET) continue;
                 break;
             }
         }

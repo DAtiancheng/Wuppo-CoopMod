@@ -22,7 +22,10 @@ cursor_blink = 0;
 lobby_search_state = "idle";
 lobby_cnt = 0;
 lobby_sel = 0;
-for (var _li = 0; _li < 16; _li += 1)
+lobby_scroll = 0;
+prev_curx = global.CursorXgui;
+prev_cury = global.CursorYgui;
+for (var _li = 0; _li < 32; _li += 1)
 {
     lobby_id_arr[_li] = "";
     lobby_friend_arr[_li] = 0;

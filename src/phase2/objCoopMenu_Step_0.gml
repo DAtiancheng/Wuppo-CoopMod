@@ -1,5 +1,8 @@
-scrCoopMenuStep();
+if (scrCoopDebugMenuTeleportStep())
+{
+    exit;
+}
 if (instance_exists(id))
 {
-    scrCoopDebugMenuTeleportStep();
+    scrCoopMenuStep();
 }

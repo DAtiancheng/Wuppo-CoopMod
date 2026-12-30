@@ -357,7 +357,7 @@ function scrCoopParseSteamLobbiesSnapshot()
     lobby_search_state = string_copy(raw, 1, nl - 1);
     var rest = string_copy(raw, nl + 1, slen - nl);
 
-    while (string_length(rest) > 0 && lobby_cnt < 16)
+    while (string_length(rest) > 0 && lobby_cnt < 32)
     {
         var next_nl = string_pos("\n", rest);
         var line = "";
@@ -422,9 +422,15 @@ function scrCoopParseSteamLobbiesSnapshot()
         }
     }
 
-    if (lobby_sel >= max(1, min(5, lobby_cnt)) && lobby_sel != 5)
+    var max_scroll = max(0, lobby_cnt - 5);
+    lobby_scroll = clamp(lobby_scroll, 0, max_scroll);
+    if (lobby_cnt <= 0)
     {
-        lobby_sel = max(0, min(5, lobby_cnt) - 1);
+        lobby_sel = -1;
+    }
+    else if (lobby_sel >= lobby_cnt)
+    {
+        lobby_sel = lobby_cnt - 1;
     }
     return lobby_cnt;
 }
@@ -501,24 +507,93 @@ function scrCoopMenuStep()
             exit;
         }
 
-        var vis_cnt = min(5, lobby_cnt);
+        var max_scroll = max(0, lobby_cnt - 5);
+        lobby_scroll = clamp(lobby_scroll, 0, max_scroll);
+        var vis_cnt = min(5, max(0, lobby_cnt - lobby_scroll));
+        var m_active = (m_click || curx != prev_curx || cury != prev_cury);
+        prev_curx = curx;
+        prev_cury = cury;
+
+        var wheel_step = 0;
+        if (window_has_focus())
+        {
+            if (mouse_wheel_down() || keyboard_check_pressed(vk_pagedown))
+            {
+                wheel_step = 1;
+            }
+            else if (mouse_wheel_up() || keyboard_check_pressed(vk_pageup))
+            {
+                wheel_step = -1;
+            }
+        }
+        if (wheel_step != 0 && max_scroll > 0)
+        {
+            var next_sc = clamp(lobby_scroll + wheel_step, 0, max_scroll);
+            if (next_sc != lobby_scroll)
+            {
+                lobby_scroll = next_sc;
+                vis_cnt = min(5, max(0, lobby_cnt - lobby_scroll));
+                if (lobby_sel >= 0)
+                {
+                    lobby_sel = clamp(lobby_sel, lobby_scroll, min(lobby_cnt - 1, lobby_scroll + vis_cnt - 1));
+                }
+                scrSound(2);
+            }
+        }
+
         if (tpressD)
         {
-            if (vis_cnt <= 0) { lobby_sel = 5; }
-            else if (lobby_sel < (vis_cnt - 1)) { lobby_sel += 1; }
-            else if (lobby_sel == (vis_cnt - 1)) { lobby_sel = 5; }
-            else { lobby_sel = 0; }
+            if (lobby_cnt <= 0)
+            {
+                lobby_sel = -1;
+            }
+            else if (lobby_sel < 0)
+            {
+                lobby_sel = 0;
+                lobby_scroll = 0;
+            }
+            else if (lobby_sel < (lobby_cnt - 1))
+            {
+                lobby_sel += 1;
+                if (lobby_sel >= (lobby_scroll + 5))
+                {
+                    lobby_scroll = clamp(lobby_sel - 4, 0, max_scroll);
+                }
+            }
+            else
+            {
+                lobby_sel = -1;
+            }
+            vis_cnt = min(5, max(0, lobby_cnt - lobby_scroll));
             scrSound(2);
         }
         if (tpressU)
         {
-            if (vis_cnt <= 0) { lobby_sel = 5; }
-            else if (lobby_sel == 5) { lobby_sel = vis_cnt - 1; }
-            else if (lobby_sel > 0) { lobby_sel -= 1; }
-            else { lobby_sel = 5; }
+            if (lobby_cnt <= 0)
+            {
+                lobby_sel = -1;
+            }
+            else if (lobby_sel < 0)
+            {
+                lobby_sel = lobby_cnt - 1;
+                lobby_scroll = max_scroll;
+            }
+            else if (lobby_sel > 0)
+            {
+                lobby_sel -= 1;
+                if (lobby_sel < lobby_scroll)
+                {
+                    lobby_scroll = lobby_sel;
+                }
+            }
+            else
+            {
+                lobby_sel = -1;
+            }
+            vis_cnt = min(5, max(0, lobby_cnt - lobby_scroll));
             scrSound(2);
         }
-        if (lobby_sel == 5)
+        if (lobby_sel < 0)
         {
             if (tpressR) { sel_sub = 1; scrSound(2); }
             if (tpressL) { sel_sub = 0; scrSound(2); }
@@ -527,26 +602,38 @@ function scrCoopMenuStep()
         var lb_start_y = y + 50;
         var lb_row_h = 35;
         var lb_bot_y = y + 238;
-        if (curx >= (x + 18) && curx <= (x + panel_w - 18))
+        if (m_click && max_scroll > 0 && curx >= (x + panel_w - 15) && curx <= (x + panel_w - 4) && cury >= lb_start_y && cury <= (lb_start_y + 168))
+        {
+            var sc_ratio = clamp((cury - lb_start_y) / 168, 0, 1);
+            lobby_scroll = clamp(round(sc_ratio * max_scroll), 0, max_scroll);
+            vis_cnt = min(5, max(0, lobby_cnt - lobby_scroll));
+            if (lobby_sel >= 0)
+            {
+                lobby_sel = clamp(lobby_sel, lobby_scroll, min(lobby_cnt - 1, lobby_scroll + vis_cnt - 1));
+            }
+            scrSound(2);
+            exit;
+        }
+        if (m_active && curx >= (x + 18) && curx <= (x + panel_w - 16))
         {
             for (var lr = 0; lr < vis_cnt; lr += 1)
             {
                 var lry = lb_start_y + (lr * lb_row_h);
                 if (cury >= lry && cury < (lry + 28))
                 {
-                    lobby_sel = lr;
+                    lobby_sel = lobby_scroll + lr;
                 }
             }
             if (cury >= lb_bot_y && cury <= (lb_bot_y + 28))
             {
-                lobby_sel = 5;
+                lobby_sel = -1;
                 sel_sub = (curx < (x + (panel_w * 0.5))) ? 0 : 1;
             }
         }
 
         if ((m_click || gp_confirm) && ui_time > 2)
         {
-            if (lobby_sel >= 0 && lobby_sel < vis_cnt)
+            if (lobby_sel >= 0 && lobby_sel < lobby_cnt)
             {
                 var pick_ver = lobby_ver_arr[lobby_sel];
                 var my_ver = string(scrCoopProtocolVersion());
@@ -580,10 +667,12 @@ function scrCoopMenuStep()
                     }
                 }
             }
-            else if (lobby_sel == 5)
+            else if (lobby_sel < 0)
             {
                 if (sel_sub == 0)
                 {
+                    lobby_scroll = 0;
+                    lobby_sel = 0;
                     wuppo_steam_search_lobbies(string(scrCoopProtocolVersion()));
                     scrCoopParseSteamLobbiesSnapshot();
                     scrSound(2);
@@ -712,6 +801,7 @@ function scrCoopMenuStep()
     var start_y = y + 104;
     var row_h = 23;
     hover_part = 0;
+    var m_hit_form = false;
 
     if (curx >= start_x && curx <= (x + panel_w - 18))
     {
@@ -720,6 +810,7 @@ function scrCoopMenuStep()
             var ry = start_y + (r * row_h);
             if (cury >= ry && cury < (ry + 21))
             {
+                m_hit_form = true;
                 sel_row = r;
                 if (r == 0 || r == 1 || r == 2)
                 {
@@ -738,6 +829,7 @@ function scrCoopMenuStep()
         var bot_y = start_y + (6 * row_h) + 4;
         if (cury >= bot_y && cury <= (bot_y + 28))
         {
+            m_hit_form = true;
             sel_row = 6;
             if (curx < (x + (panel_w * 0.5)))
             {
@@ -812,7 +904,7 @@ function scrCoopMenuStep()
         }
     }
 
-    if ((m_click || gp_confirm) && ui_time > 2)
+    if (((m_click && m_hit_form) || gp_confirm) && ui_time > 2)
     {
         var act_part = hover_part;
         if (gp_confirm)
@@ -857,8 +949,11 @@ function scrCoopMenuStep()
                 else if (global.coop_mode == 0 && (!variable_global_exists("coop_steam_joining") || !global.coop_steam_joining))
                 {
                     sub_page = 1;
+                    lobby_scroll = 0;
                     lobby_sel = 0;
                     sel_sub = 1;
+                    prev_curx = curx;
+                    prev_cury = cury;
                     wuppo_steam_search_lobbies(string(scrCoopProtocolVersion()));
                     scrCoopParseSteamLobbiesSnapshot();
                     scrSound(3);
@@ -991,11 +1086,22 @@ function scrCoopMenuDraw()
     if (sub_page == 1)
     {
         scrCoopDrawText(start_x + 12, y + 16, scrCoopText("STEAM 在线房间列表", "STEAM CO-OP LOBBIES"), fa_left, 16777215, 0.95);
+        var max_scroll_d = max(0, lobby_cnt - 5);
+        lobby_scroll = clamp(lobby_scroll, 0, max_scroll_d);
+        var vis_cnt = min(5, max(0, lobby_cnt - lobby_scroll));
         var st_badge = scrCoopText("搜索中...", "SEARCHING...");
         var st_col = make_colour_rgb(255, 225, 115);
         if (lobby_search_state == "done")
         {
-            st_badge = scrCoopText("找到 " + string(lobby_cnt) + " 个房间", string(lobby_cnt) + " FOUND");
+            if (lobby_cnt > 5)
+            {
+                var rng_str = " (" + string(lobby_scroll + 1) + "-" + string(lobby_scroll + vis_cnt) + ")";
+                st_badge = scrCoopText("找到 " + string(lobby_cnt) + " 个房间" + rng_str, string(lobby_cnt) + " FOUND" + rng_str);
+            }
+            else
+            {
+                st_badge = scrCoopText("找到 " + string(lobby_cnt) + " 个房间", string(lobby_cnt) + " FOUND");
+            }
             st_col = make_colour_rgb(130, 255, 175);
         }
         else if (lobby_search_state == "failed")
@@ -1005,7 +1111,6 @@ function scrCoopMenuDraw()
         }
         scrCoopDrawText(x + panel_w - 22, y + 16, st_badge, fa_right, st_col, 0.82);
 
-        var vis_cnt = min(5, lobby_cnt);
         var lb_start_y = y + 50;
         var lb_row_h = 35;
         var lb_tile_x = x + 18;
@@ -1025,13 +1130,14 @@ function scrCoopMenuDraw()
         {
             for (var lr = 0; lr < vis_cnt; lr += 1)
             {
+                var li = lobby_scroll + lr;
                 var lry = lb_start_y + (lr * lb_row_h);
-                var l_sel = (lobby_sel == lr);
+                var l_sel = (lobby_sel == li);
                 scrShaderHighlight(true, l_sel ? 0.72 : 1);
                 draw_sprite_stretched(sprOpDE_tile, 0, lb_tile_x, lry, 246, 26);
                 scrShaderHighlight(false, false);
 
-                var f_kind = lobby_friend_arr[lr];
+                var f_kind = lobby_friend_arr[li];
                 var tag_txt = scrCoopText("【公开】", "[Public] ");
                 var tag_col = make_colour_rgb(155, 225, 255);
                 if (f_kind == 2)
@@ -1044,57 +1150,94 @@ function scrCoopMenuDraw()
                     tag_txt = scrCoopText("【好友】", "[Friend] ");
                     tag_col = make_colour_rgb(130, 255, 175);
                 }
-                var h_nm = scrCoopTruncateVisual(lobby_name_arr[lr], 14);
-                var cnt_txt = string(lobby_mem_arr[lr]) + "/" + string(lobby_max_arr[lr]);
+                var h_nm = scrCoopTruncateVisual(lobby_name_arr[li], 14);
+                var cnt_txt = string(lobby_mem_arr[li]) + "/" + string(lobby_max_arr[li]);
                 scrCoopDrawText(lb_tile_x + 8, lry + 6, tag_txt + h_nm, fa_left, tag_col, 0.80);
                 scrCoopDrawText(lb_tile_x + 238, lry + 6, cnt_txt, fa_right, make_colour_rgb(255, 240, 175), 0.78);
 
-                draw_sprite_stretched(sprOpDE_button, l_sel ? 1 : 0, x + panel_w - 91, lry + 1, 74, 25);
-                scrCoopDrawText(x + panel_w - 54, lry + 6, scrCoopText("加入", "Join"), fa_center, 16777215, 0.82);
+                draw_sprite_stretched(sprOpDE_button, l_sel ? 1 : 0, x + panel_w - 93, lry + 1, 74, 25);
+                scrCoopDrawText(x + panel_w - 56, lry + 6, scrCoopText("加入", "Join"), fa_center, 16777215, 0.82);
+            }
+            if (max_scroll_d > 0)
+            {
+                var sb_x1 = x + panel_w - 13;
+                var sb_x2 = x + panel_w - 9;
+                var sb_y1 = lb_start_y + 1;
+                var sb_h = 165;
+                draw_set_alpha_optimalised(0.32);
+                draw_set_kolor_optimalised(0);
+                scrDrawRectangle(sb_x1, sb_y1, sb_x2, sb_y1 + sb_h, false);
+                var thumb_h = max(22, round(sb_h * (5 / lobby_cnt)));
+                var thumb_y = sb_y1 + round((sb_h - thumb_h) * (lobby_scroll / max_scroll_d));
+                draw_set_alpha_optimalised(0.88);
+                draw_set_kolor_optimalised(make_colour_rgb(185, 235, 255));
+                scrDrawRectangle(sb_x1, thumb_y, sb_x2, thumb_y + thumb_h, false);
+                draw_set_alpha_optimalised(1);
+                draw_set_kolor_optimalised(16777215);
             }
         }
 
         var lb_bot_y = y + 238;
-        var ref_hot = (lobby_sel == 5 && sel_sub == 0);
-        var ret_hot = (lobby_sel == 5 && sel_sub == 1);
+        var ref_hot = (lobby_sel < 0 && sel_sub == 0);
+        var ret_hot = (lobby_sel < 0 && sel_sub == 1);
         draw_sprite_stretched(sprOpDE_button, ref_hot ? 1 : 0, lb_tile_x + 12, lb_bot_y, 140, 25);
         scrCoopDrawText(lb_tile_x + 82, lb_bot_y + 5, scrCoopText("刷新列表", "Refresh"), fa_center, 16777215, 0.85);
 
         draw_sprite_stretched(sprOpDE_button, ret_hot ? 1 : 0, lb_tile_x + 172, lb_bot_y, 140, 25);
         scrCoopDrawText(lb_tile_x + 242, lb_bot_y + 5, scrCoopText("返回上页", "Back"), fa_center, 16777215, 0.85);
 
-        scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 19, scrCoopText("按 ESC 返回上一页", "Press ESC to go back"), fa_center, 11579568, 0.68);
+        var lb_foot_hint = (max_scroll_d > 0)
+            ? scrCoopText("滚轮 / 方向键翻页 · 按 ESC 返回上一页", "Scroll wheel / Arrows · Press ESC to go back")
+            : scrCoopText("按 ESC 返回上一页", "Press ESC to go back");
+        scrCoopDrawText(x + (panel_w * 0.5), y + panel_h - 19, lb_foot_hint, fa_center, 11579568, 0.68);
         exit;
     }
 
     scrCoopDrawText(start_x + 12, y + 16, scrCoopText("WUPPO 在线联机", "WUPPO ONLINE CO-OP"), fa_left, 16777215, 0.95);
 
+    var _hdr_diff_sfx = "";
+    if (instance_exists(objCoopManager))
+    {
+        if (global.coop_mode == 2 && objCoopManager.host_diff_valid)
+        {
+            _hdr_diff_sfx = scrCoopText(" · 难度:" + scrCoopGetDifficultyName(objCoopManager.host_difficulty_style), " · " + scrCoopGetDifficultyName(objCoopManager.host_difficulty_style));
+        }
+        else if (global.coop_mode == 1 && !scrCoopIsInTitleScreen())
+        {
+            var _hd_cur = variable_global_exists("difficulty_style") ? clamp(round(global.difficulty_style), 0, 3) : 1;
+            _hdr_diff_sfx = scrCoopText(" · 难度:" + scrCoopGetDifficultyName(_hd_cur), " · " + scrCoopGetDifficultyName(_hd_cur));
+        }
+    }
+
     var badge_str = scrCoopText("未连接", "OFFLINE");
     var badge_col = 12632256;
+    var badge_sc = (string_length(_hdr_diff_sfx) > 0) ? 0.78 : 0.85;
     if (variable_global_exists("coop_steam_joining") && global.coop_steam_joining)
     {
         badge_str = scrCoopText("连接中...", "JOINING...");
         badge_col = make_colour_rgb(255, 225, 110);
+        badge_sc = 0.85;
     }
     else if (global.coop_mode == 1)
     {
-        badge_str = scrCoopText("房主 P1 " + string(scrCoopOnlineCount()) + "/4", "HOST P1 " + string(scrCoopOnlineCount()) + "/4");
+        badge_str = scrCoopText("房主 P1 " + string(scrCoopOnlineCount()) + "/4", "HOST P1 " + string(scrCoopOnlineCount()) + "/4") + _hdr_diff_sfx;
         badge_col = make_colour_rgb(120, 255, 160);
     }
     else if (global.coop_mode == 2)
     {
         if (global.coop_local_pid >= 2)
         {
-            badge_str = scrCoopText("客机 P" + string(global.coop_local_pid), "CLIENT P" + string(global.coop_local_pid));
+            badge_str = scrCoopText("客机 P" + string(global.coop_local_pid), "CLIENT P" + string(global.coop_local_pid)) + _hdr_diff_sfx;
             badge_col = make_colour_rgb(110, 220, 255);
         }
         else
         {
             badge_str = scrCoopText("连接中...", "CONNECTING");
             badge_col = make_colour_rgb(255, 225, 110);
+            badge_sc = 0.85;
         }
     }
-    scrCoopDrawText(x + panel_w - 22, y + 16, badge_str, fa_right, badge_col, 0.85);
+    scrCoopDrawText(x + panel_w - 22, y + 16, badge_str, fa_right, badge_col, badge_sc);
 
     draw_set_alpha_optimalised(0.38);
     draw_set_kolor_optimalised(0);
@@ -1111,7 +1254,8 @@ function scrCoopMenuDraw()
         scrDrawRectangle(x + 180, y + 63, x + 181, y + 97, false);
         draw_set_alpha_optimalised(1);
 
-        scrCoopDrawText(x + 22, y + 45, scrCoopTruncateVisual(global.coop_status_msg, 46), fa_left, make_colour_rgb(255, 240, 175), 0.74);
+        var _has_tp_btn = (!scrCoopIsInTitleScreen() && scrCoopFindPrimaryTeleportPeer() > 0);
+        scrCoopDrawText(x + 22, y + 45, scrCoopTruncateVisual(global.coop_status_msg, _has_tp_btn ? 27 : 46), fa_left, make_colour_rgb(255, 240, 175), 0.74);
 
         var my_rm = scrCoopGetActualRoom();
         var cell_idx = 0;

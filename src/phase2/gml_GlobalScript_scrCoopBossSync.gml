@@ -298,20 +298,35 @@ function scrCoopBossSyncTick()
     }
     return scrCoopSendBossSnapshotNow(use_tcp, use_tcp ? 1 : 0);
 }
-function scrCoopHandleBossSnapshotPacket(arg0, arg1)
+function scrCoopHandleBossSnapshotPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
 
-    if (bsize >= 12)
+    if (bsize != 93)
     {
-        var _pk33_rm = buffer_peek(buf, 4, buffer_s16);
-        var _pk33_obj = buffer_peek(buf, 10, buffer_u16);
-        var _pk33_kind = scrCoopBossResolveKindByObject(_pk33_rm, _pk33_obj);
-        if (scrCoopBossIsKindV2(_pk33_kind))
-        {
-            return scrCoopBossKernelHandleSnapshotPacket(buf, bsize, _pk33_kind);
-        }
+        return 0;
+    }
+    var _pk33_pid = buffer_peek(buf, 3, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, _pk33_pid))
+    {
+        return 0;
+    }
+    var _pk33_rm = buffer_peek(buf, 4, buffer_s16);
+    if (_pk33_rm < 0 || !room_exists(_pk33_rm))
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1 && instance_exists(objCoopManager) && objCoopManager.slot_room[_pk33_pid] != _pk33_rm)
+    {
+        return 0;
+    }
+    var _pk33_obj = buffer_peek(buf, 10, buffer_u16);
+    var _pk33_kind = scrCoopBossResolveKindByObject(_pk33_rm, _pk33_obj);
+    if (scrCoopBossIsKindV2(_pk33_kind))
+    {
+        return scrCoopBossKernelHandleSnapshotPacket(buf, bsize, _pk33_kind);
     }
     return 0;
 }
@@ -583,7 +598,7 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
             _bsl.image_angle = vy;
             with (_bsl) { scrEnemyDMG(objSpierBlione); }
         }
-        scrSound(149);
+        scrSoundSpec(149);
         return 1;
     }
     if (obj_idx == objSpierBlioneThrowStick)
@@ -708,6 +723,25 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
     if (instance_exists(bp))
     {
         var _use_grav = grav;
+        var _bk_from_wave = false;
+        if (obj_idx == objBKbigRock && _use_grav > 5)
+        {
+            _bk_from_wave = true;
+            if (_use_grav > 15)
+            {
+                _use_grav -= 20;
+            }
+            else
+            {
+                _use_grav -= 10;
+                bp.image_xscale *= 0.33;
+                bp.image_yscale *= 0.33;
+                bp.dmg = ceil(bp.dmg * 0.2);
+                bp.maxHspd *= 0.81;
+                bp.maxVspd *= 0.68;
+                bp.Hp[1] *= 0.33;
+            }
+        }
         if (obj_idx == objKCSpitIce && _use_grav < -5)
         {
             _use_grav += 10;
@@ -728,6 +762,24 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
         if (obj_idx == objFishyBossBlop)
         {
             scrSoundSpec(118);
+        }
+        else if (obj_idx == objBKbigRock)
+        {
+            if (!_bk_from_wave)
+            {
+                var _bk_now_ms = current_time;
+                if (!variable_global_exists("coop_bpsfx_ms_bk_blaf") || (_bk_now_ms - global.coop_bpsfx_ms_bk_blaf) < 0 || (_bk_now_ms - global.coop_bpsfx_ms_bk_blaf) >= 80)
+                {
+                    global.coop_bpsfx_ms_bk_blaf = _bk_now_ms;
+                    if (instance_exists(objBlafknoft))
+                    {
+                        with (objBlafknoft)
+                        {
+                            scrSound(0);
+                        }
+                    }
+                }
+            }
         }
         else if (obj_idx == objDustbossatk2 && instance_exists(objDustboss))
         {

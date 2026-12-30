@@ -85,6 +85,10 @@ function scrCoopGetBossWarpEntry(arg0)
         case 13: rname = "rm_43_394"; label = "#13 Chefnaquer(大厨)"; rx = 43; ry = 394; wx = 275; wy = 341; break;
         case 14: rname = "rm_39_402"; label = "#15 Bankkrent1(班克伦特1)"; rx = 39; ry = 402; wx = 510; wy = 317; break;
         case 15: rname = "rm_1002_8"; label = "#16 Bankkrent2(班克伦特2)"; rx = 1002; ry = 8; wx = 992; wy = 910; break;
+        case 16: rname = "rm_22_12"; label = "#17 FishybossEast(东侧沼跃鱼)"; rx = 22; ry = 12; wx = 352; wy = 398; break;
+        case 17: rname = "rm_38_402"; label = "#18 BibFnakkersAlt(主厨后双煞)"; rx = 38; ry = 402; wx = 180; wy = 332; break;
+        case 18: rname = "rm_11_8_bram"; label = "#19 BramFight(布拉姆切磋)"; rx = 11; ry = 8; wx = 330; wy = 389; break;
+        case 19: rname = "rm_dream"; label = "#20 Harft(梦境哈夫特)"; rx = 1111111; ry = 10591025; wx = 32; wy = 32; break;
     }
     var entry;
     entry[0] = rname;
@@ -465,6 +469,10 @@ function scrCoopIsLocalBossPrereqMet(arg0, arg1)
     }
     if (b_obj == objVerminCreator)
     {
+        if (variable_global_exists("coop_mode") && global.coop_mode != 0 && rm_id == rm_24_399)
+        {
+            return true;
+        }
         if (!instance_exists(objVerminCreator) && !instance_exists(objTubias) && global.boss[9] == 0 && !instance_exists(objBossHP))
         {
             return false;
@@ -617,7 +625,20 @@ function scrCoopEnsureBossHPForInstance(arg0, arg1, arg2, arg3)
             var _want_hp1 = max(0, cur_hp1);
             if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "LightHP"))
             {
-                scrBossInitialize(_want_hp2, _want_hp1, LightHP);
+                global.CurrentWorld = 98;
+                var _lhp_max = (variable_instance_exists(id, "LightHP_max") && LightHP_max > 0) ? LightHP_max : LightHP;
+                scrBossInitialize(_want_hp2, _want_hp1, _lhp_max);
+                if (instance_exists(objBossHP))
+                {
+                    var _cur_lhp0 = round(LightHP);
+                    with (objBossHP)
+                    {
+                        double_bar = true;
+                        col2 = 65535;
+                        HpMax2 = _lhp_max;
+                        HpCur2 = _cur_lhp0;
+                    }
+                }
             }
             else
             {
@@ -629,7 +650,14 @@ function scrCoopEnsureBossHPForInstance(arg0, arg1, arg2, arg3)
                 Hp[1] = _want_hp1;
             }
             var _ens_mult = max(1.0, scrCoopGetBossHpMultiplier());
-            coop_base_hp2 = max(1, round(_want_hp2 / _ens_mult));
+            if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0)
+            {
+                coop_base_hp2 = coop_orig_single_hp2;
+            }
+            else
+            {
+                coop_base_hp2 = max(1, round(_want_hp2 / _ens_mult));
+            }
             coop_applied_mult = _ens_mult;
             if (object_index == objKnevis && !instance_exists(objBossCameraV2) && instance_exists(objCamera))
             {

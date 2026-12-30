@@ -36,6 +36,14 @@ if (debug_pending_warp_rm >= 0 && room == debug_pending_warp_rm)
     scrCoopApplyPostBossWarpSetup();
 }
 scrCoopUpdateDebugHotkeys();
+scrCoopTickAudioRadarHeartbeat();
+win_caption_tick += 1;
+if (win_caption_tick >= 30)
+{
+    win_caption_tick = 0;
+    scrCoopSyncDebugWindowCaption();
+}
+scrCoopAutoTestTick();
 
 if (instance_exists(objTitleScreen) && instance_exists(objIntroLogo2))
 {
@@ -152,6 +160,35 @@ else if (global.coop_mode == 1)
 if (global.coop_mode != 0)
 {
     scrCoopUpdateDownedAndRevive();
+    if (instance_exists(objBobo) && !scrCoopIsInTitleScreen() && objBobo.DEAD == 0 && objBobo.visible && (!variable_global_exists("coop_downed") || !global.coop_downed) && !instance_exists(objDSboboInvincibleEffect) && !instance_exists(objDSblarbEffect) && !instance_exists(objDemoPortal))
+    {
+        if (objBobo.hitable == 0 && objBobo.alarm[5] <= 0)
+        {
+            bobo_hitable_heal_ticks += 1;
+            if (bobo_hitable_heal_ticks >= 4)
+            {
+                bobo_hitable_heal_ticks = 0;
+                objBobo.hitable = 1;
+                objBobo.image_alpha = 1;
+                if (objBobo.mask_index == sprNothing)
+                {
+                    objBobo.mask_index = sprBoboMask;
+                }
+                if (objBobo.move == 4)
+                {
+                    objBobo.move = 0;
+                }
+            }
+        }
+        else
+        {
+            bobo_hitable_heal_ticks = 0;
+        }
+    }
+    else
+    {
+        bobo_hitable_heal_ticks = 0;
+    }
 
     if (phase_merge_cd > 0)
     {
@@ -211,6 +248,24 @@ if (global.coop_mode != 0)
     {
         boss_sync_tick = 0;
         scrCoopUpdateDynamicBossScaling();
+    }
+
+    if (global.coop_mode == 1)
+    {
+        var _cur_dvalid = (!scrCoopIsInTitleScreen()) ? 1 : 0;
+        var _cur_dstyle = variable_global_exists("difficulty_style") ? clamp(round(global.difficulty_style), 0, 3) : 1;
+        var _cur_ddiff = variable_global_exists("difficulty") ? clamp(round(global.difficulty), 1, 99) : 3;
+        if (_cur_dvalid != last_tx_diff_valid || (_cur_dvalid == 1 && (_cur_dstyle != last_tx_diff_style || _cur_ddiff != last_tx_diff_val)))
+        {
+            scrCoopBroadcastRoster();
+        }
+    }
+    else if (global.coop_mode == 2 && client_tcp_connected && host_diff_valid && !scrCoopIsInTitleScreen())
+    {
+        if (!has_saved_local_diff || !variable_global_exists("difficulty_style") || global.difficulty_style != host_difficulty_style || !variable_global_exists("difficulty") || global.difficulty != host_difficulty)
+        {
+            scrCoopApplyHostDifficulty(1, host_difficulty_style, host_difficulty);
+        }
     }
 
     if (global.coop_mode == 1 && !scrCoopIsInTitleScreen())

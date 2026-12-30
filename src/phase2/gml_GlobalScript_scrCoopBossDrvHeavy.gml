@@ -181,8 +181,132 @@ function scrCoopEnsureBlafknoftBossHP(arg0, arg1)
     return _ens_ok;
 }
 
+function scrCoopCanPlayBlafknoftSfx(arg0, arg1)
+{
+    var _snd = clamp(round(arg0), 0, 20);
+    var _cd_ms = max(0, arg1);
+    var _now = current_time;
+    if (!variable_instance_exists(id, "coop_bk_sfx_ms"))
+    {
+        for (var _si = 0; _si <= 20; _si += 1)
+        {
+            coop_bk_sfx_ms[_si] = -99999;
+        }
+    }
+    if (_cd_ms > 0 && (_now - coop_bk_sfx_ms[_snd]) >= 0 && (_now - coop_bk_sfx_ms[_snd]) < _cd_ms)
+    {
+        return false;
+    }
+    coop_bk_sfx_ms[_snd] = _now;
+    return true;
+}
+
+function scrCoopAllowWaveWallSfx14()
+{
+    var _now = current_time;
+    if (variable_global_exists("coop_bk_wave_s14_ms") && (_now - global.coop_bk_wave_s14_ms) >= 0 && (_now - global.coop_bk_wave_s14_ms) < 180)
+    {
+        return false;
+    }
+    global.coop_bk_wave_s14_ms = _now;
+    return true;
+}
+
+function scrCoopHasBlafknoftRightDoor()
+{
+    if (!instance_exists(objBKrockdoor))
+    {
+        return false;
+    }
+    var _has_rd = false;
+    with (objBKrockdoor)
+    {
+        if (x > 1000)
+        {
+            _has_rd = true;
+        }
+    }
+    return _has_rd;
+}
+
+function scrCoopEnsureBlafknoftBattleBgm(arg0)
+{
+    var _bk_inst = arg0;
+    if (room != rm_9_13 || _bk_inst == noone || !instance_exists(_bk_inst))
+    {
+        return 0;
+    }
+    with (_bk_inst)
+    {
+        if (INTRODUCTION && !DEAD && (!variable_instance_exists(id, "coop_bk_imploded") || !coop_bk_imploded) && (!variable_instance_exists(id, "coop_bk_finishing_sink") || !coop_bk_finishing_sink) && instance_exists(objBossHP) && (!instance_exists(objBKrock) || objBKrock.Hp[1] > 0))
+        {
+            if (!variable_instance_exists(id, "coop_bk_intro_ms"))
+            {
+                coop_bk_intro_ms = current_time;
+            }
+            if (variable_instance_exists(id, "coop_bk_bgm_cd") && coop_bk_bgm_cd > 0)
+            {
+                coop_bk_bgm_cd -= 1;
+            }
+            var _el_intro = current_time - coop_bk_intro_ms;
+            var _ready_main_762 = false;
+            if (!scrCoopIsBossPuppet())
+            {
+                _ready_main_762 = (scrCoopHasBlafknoftRightDoor() || _el_intro >= 6800);
+            }
+            else
+            {
+                var _played_764 = (variable_instance_exists(id, "coop_bk_intro_played") && coop_bk_intro_played);
+                if (_played_764)
+                {
+                    var _intro_alive = audio_is_playing(764) || (variable_instance_exists(id, "coop_bk_intro_snd") && coop_bk_intro_snd != -1 && audio_is_playing(coop_bk_intro_snd));
+                    _ready_main_762 = (_el_intro >= 5950 || (_el_intro >= 1200 && !_intro_alive));
+                }
+                else
+                {
+                    _ready_main_762 = true;
+                }
+            }
+            if (_ready_main_762)
+            {
+                var _m762_ok = (global.music_event == 1 && global.music_event_song_playing == 762 && global.music_event_id != -1 && audio_is_playing(global.music_event_id));
+                if (!_m762_ok)
+                {
+                    if (!variable_instance_exists(id, "coop_bk_bgm_cd") || coop_bk_bgm_cd <= 0)
+                    {
+                        coop_bk_bgm_cd = 30;
+                        if (audio_is_playing(764))
+                        {
+                            audio_stop_sound(764);
+                        }
+                        if (variable_instance_exists(id, "coop_bk_intro_snd") && coop_bk_intro_snd != -1 && audio_is_playing(coop_bk_intro_snd))
+                        {
+                            audio_stop_sound(coop_bk_intro_snd);
+                        }
+                        scrMusicEvent(762);
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+
 function scrCoopTriggerBlafknoftImplodeLoot()
 {
+    if (audio_is_playing(764))
+    {
+        audio_stop_sound(764);
+    }
+    if (global.music_event_song_playing != 763)
+    {
+        var _bk_tpos = (global.music_event == 1 && global.music_event_id != -1 && audio_is_playing(global.music_event_id)) ? audio_sound_get_track_position(global.music_event_id) : 0;
+        scrMusicEvent(763);
+        if (global.music_event_id != -1 && _bk_tpos > 0)
+        {
+            audio_sound_set_track_position(global.music_event_id, _bk_tpos);
+        }
+    }
     if (!instance_exists(objBlafknoft))
     {
         return 0;
@@ -232,8 +356,22 @@ function scrCoopTriggerBlafknoftImplodeLoot()
         }
         scrShakeScreen(4);
         scrScreenFlash(16777215, 0.02, 0.1, 0);
-        scrSound(6);
-        scrSound(16);
+        if (instance_exists(objBKrock))
+        {
+            with (instance_find(objBKrock, 0))
+            {
+                scrSound(6);
+                scrSound(16);
+            }
+        }
+        else if (instance_exists(objBlafknoft))
+        {
+            with (instance_find(objBlafknoft, 0))
+            {
+                scrSound(6);
+                scrSound(16);
+            }
+        }
     }
     return 1;
 }
@@ -608,6 +746,10 @@ function scrCoopTickBlafknoftImplode()
 function scrCoopFinalizeBlafknoftVictory(arg0)
 {
     var trigger_local_bosskill = arg0;
+    if (audio_is_playing(764))
+    {
+        audio_stop_sound(764);
+    }
     global.boss[4] = 1;
     global.RVAR[4] = true;
     global.RVAR[69] = global.playtimeS;
@@ -667,6 +809,10 @@ function scrCoopFinalizeBlafknoftVictory(arg0)
             }
         }
     }
+    if (!trigger_local_bosskill)
+    {
+        scrMusicEvent(-1);
+    }
     if (!instance_exists(objDSblafknoftImplode))
     {
         global.game_speed = 1;
@@ -715,7 +861,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             {
                 return noone;
             }
-            if (bk.INTRODUCTION || bk.STARTED || bk.DEAD || bk.M != 7.2 || instance_exists(objBossHP) || instance_exists(objBKrockdoor) || (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase >= 2))
+            if (bk.INTRODUCTION || bk.STARTED || bk.DEAD || bk.M != 7.2 || instance_exists(objBossHP) || scrCoopHasBlafknoftRightDoor() || (global.coop_kboss_room == rm_9_13 && global.coop_kboss_phase >= 2))
             {
                 return bk;
             }
@@ -726,6 +872,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             {
                 return 0;
             }
+            scrCoopEnsureBlafknoftBattleBgm(inst);
             var _need_dead_timeout = false;
             with (inst)
             {
@@ -853,7 +1000,19 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                     if (_max_cw < _min_arc) { _min_arc = _max_cw; }
                                 }
                             }
-                            if (_fcnt == 4 && ((_max_fy - _min_fy) > 620 || _max_fdist > 620 || (!_any_stepping && _min_arc > 0.34)))
+                            var _need_bk_foot_snap = false;
+                            if (_fcnt == 4)
+                            {
+                                if (_any_stepping)
+                                {
+                                    _need_bk_foot_snap = ((_max_fy - _min_fy) > 540 || _max_fdist > 500);
+                                }
+                                else
+                                {
+                                    _need_bk_foot_snap = ((_max_fy - _min_fy) > 400 || _max_fdist > 370 || _min_arc > 0.34);
+                                }
+                            }
+                            if (_need_bk_foot_snap)
                             {
                                 scrCoopSnapBlafknoftFeetCohesive(false);
                                 if (M == 1 || M == 2)
@@ -862,6 +1021,78 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                                     if (instance_exists(foot[FootTurn]))
                                     {
                                         foot[FootTurn].M = 0;
+                                    }
+                                }
+                            }
+                        }
+                        else if (M == 4 || M == 4.1)
+                        {
+                            var _j_foff;
+                            _j_foff[1] = 100;
+                            _j_foff[2] = 36;
+                            _j_foff[3] = -36;
+                            _j_foff[4] = -100;
+                            for (var _jfi = 1; _jfi <= 4; _jfi += 1)
+                            {
+                                if (instance_exists(foot[_jfi]))
+                                {
+                                    var _jf = foot[_jfi];
+                                    if (_jf.M == 1 || point_distance(x, y, _jf.x, _jf.y) > 240)
+                                    {
+                                        var _j_ang = ((ANGLE mod 360) + 360) mod 360;
+                                        var _j_tx = x + lengthdir_x(_j_foff[_jfi], _j_ang) + lengthdir_x(54, _j_ang - 90);
+                                        var _j_ty = y + lengthdir_y(_j_foff[_jfi], _j_ang) + lengthdir_y(54, _j_ang - 90);
+                                        if (instance_exists(objBKpath))
+                                        {
+                                            var _j_pp = path_get_nearest_pos(objBKpath.mypath, _j_tx, _j_ty);
+                                            var _j_px = path_get_x(objBKpath.mypath, _j_pp);
+                                            var _j_py = path_get_y(objBKpath.mypath, _j_pp);
+                                            if (point_distance(x, y, _j_px, _j_py) <= 235)
+                                            {
+                                                _j_tx = _j_px;
+                                                _j_ty = _j_py;
+                                            }
+                                        }
+                                        with (_jf)
+                                        {
+                                            if (instance_exists(TARGET) && instance_exists(objBKpath))
+                                            {
+                                                with (TARGET)
+                                                {
+                                                    scrBK_ConnectToPath(_j_tx, _j_ty);
+                                                    image_angle = 90 + scrBK_pathAngle();
+                                                    path_position = path_get_nearest_pos(objBKpath.mypath, x, y);
+                                                    pOsition = path_position;
+                                                    SetStep = 0;
+                                                }
+                                                if (point_distance(other.x, other.y, TARGET.x, TARGET.y) <= 235)
+                                                {
+                                                    x = TARGET.x;
+                                                    y = TARGET.y;
+                                                    ANGLE = TARGET.image_angle;
+                                                }
+                                                else
+                                                {
+                                                    x = _j_tx;
+                                                    y = _j_ty;
+                                                    ANGLE = _j_ang;
+                                                }
+                                            }
+                                            else
+                                            {
+                                                x = _j_tx;
+                                                y = _j_ty;
+                                                ANGLE = _j_ang;
+                                            }
+                                            oldX = x;
+                                            oldY = y;
+                                            targX = x;
+                                            targY = y;
+                                            oldAng = ANGLE;
+                                            targAng = ANGLE;
+                                            M = 2;
+                                            PROG = 0;
+                                        }
                                     }
                                 }
                             }
@@ -918,6 +1149,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             {
                 return 0;
             }
+            scrCoopEnsureBlafknoftBattleBgm(inst);
             var _finish_sink_done = false;
             with (inst)
             {
@@ -925,6 +1157,10 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 d_vspeed = 0;
                 d_gravity = 0;
                 if (variable_instance_exists(id, "coop_bk_net_dir")) { dir = coop_bk_net_dir; }
+                if (!DEAD && alarm[0] <= 0)
+                {
+                    alarmSet(0, (prepBlaf > 0) ? 6 : 8);
+                }
 
                 if (variable_instance_exists(id, "coop_bk_finishing_sink") && coop_bk_finishing_sink)
                 {
@@ -1039,6 +1275,16 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                             var _fad = angle_difference(coop_bk_to_fang[_fi], coop_bk_from_fang[_fi]);
                             _ft.ANGLE = (abs(_fad) > 130) ? coop_bk_to_fang[_fi] : (coop_bk_from_fang[_fi] + (_fad * _it));
                             _ft.image_angle = 0;
+                            var _is_step_ft3 = (_fi == _step_fid_cur && _can_step_m);
+                            var _max_body_d3 = _is_step_ft3 ? 420 : 320;
+                            var _clamp_body_d3 = _is_step_ft3 ? 360 : 240;
+                            var _f_body_d = point_distance(x, y, _ft.x, _ft.y);
+                            if (_f_body_d > _max_body_d3)
+                            {
+                                var _f_bdir = point_direction(x, y, _ft.x, _ft.y);
+                                _ft.x = x + lengthdir_x(_clamp_body_d3, _f_bdir);
+                                _ft.y = y + lengthdir_y(_clamp_body_d3, _f_bdir);
+                            }
                             if (_fi == _step_fid_cur && _can_step_m)
                             {
                                 _ft.M = 1;
@@ -1186,7 +1432,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 if (CheckAlarm(0) <= 0) { alarmSet(0, 8); }
                 if (CheckAlarm(10) <= 0) { alarmSet(10, 80); }
                 if (!DEAD && CheckAlarm(9) <= 0) { alarmSet(9, 150); }
-                if (!DEAD && INTRODUCTION && !instance_exists(objBKrockdoor) && CheckAlarm(3) <= 0)
+                if (!DEAD && INTRODUCTION && !scrCoopHasBlafknoftRightDoor() && CheckAlarm(3) <= 0)
                 {
                     alarmSet(3, 120);
                 }
@@ -1343,6 +1589,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     }
                 }
             }
+            scrCoopEnsureBlafknoftBattleBgm(inst);
             return 1;
 
         case 5:
@@ -1398,7 +1645,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 if (_bk_dead) { _ff = _ff | 4; }
                 if (variable_instance_exists(id, "readyforEND") && readyforEND) { _ff = _ff | 8; }
                 if (variable_instance_exists(id, "ANGRY") && ANGRY) { _ff = _ff | 16; }
-                if (instance_exists(objBKrockdoor)) { _ff = _ff | 32; }
+                if (scrCoopHasBlafknoftRightDoor()) { _ff = _ff | 32; }
                 if (variable_instance_exists(id, "prepBlaf") && prepBlaf > 0) { _ff = _ff | 64; }
                 _ff = _ff | ((_rock_img & 7) << 8);
                 _ff = _ff | ((_step_fid & 7) << 11);
@@ -1535,6 +1782,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
 
                 var prev_m = M;
                 var was_dead = DEAD;
+                var was_prep = (prepBlaf > 0);
                 var _rx_x = global.coop_kboss_io_x;
                 var _rx_y = global.coop_kboss_io_y;
                 var _rx_bkm = scrCoopSnapBlafknoftMode(global.coop_kboss_io_bp1);
@@ -1578,7 +1826,10 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     y = coop_bk_render_y;
                 }
 
-                var _snap_all = (first_pkt || !variable_instance_exists(id, "coop_bk_pose_inited") || !coop_bk_pose_inited || point_distance(x, y, _rx_x, _rx_y) > 520);
+                var _can_step_m6 = (M == 0 || M == 1 || M == 2);
+                var _step_fid_cur6 = (_can_step_m6 && coop_net_step_fid >= 1 && coop_net_step_fid <= 4) ? coop_net_step_fid : 0;
+                var _mode_jump_snap = (((prev_m == 5 || prev_m == 5.1 || prev_m == 8 || prev_m == 7.3) && M >= 9) || ((M == 5 || M == 5.1) && prev_m < 4));
+                var _snap_all = (first_pkt || !variable_instance_exists(id, "coop_bk_pose_inited") || !coop_bk_pose_inited || point_distance(x, y, _rx_x, _rx_y) > 520 || _mode_jump_snap);
                 if (_snap_all)
                 {
                     x = _rx_x;
@@ -1603,6 +1854,15 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     coop_bk_to_ma2 = _rx_ma2;
                     for (var _sfi = 1; _sfi <= 4; _sfi += 1)
                     {
+                        var _s_is_step6 = (_sfi == _step_fid_cur6 && _can_step_m6);
+                        var _s_max_d6 = _s_is_step6 ? 420 : 320;
+                        var _s_clamp_d6 = _s_is_step6 ? 360 : 240;
+                        if (point_distance(_rx_x, _rx_y, coop_bk_to_fx[_sfi], coop_bk_to_fy[_sfi]) > _s_max_d6)
+                        {
+                            var _s_cdir6 = point_direction(_rx_x, _rx_y, coop_bk_to_fx[_sfi], coop_bk_to_fy[_sfi]);
+                            coop_bk_to_fx[_sfi] = _rx_x + lengthdir_x(_s_clamp_d6, _s_cdir6);
+                            coop_bk_to_fy[_sfi] = _rx_y + lengthdir_y(_s_clamp_d6, _s_cdir6);
+                        }
                         coop_bk_from_fx[_sfi] = coop_bk_to_fx[_sfi];
                         coop_bk_from_fy[_sfi] = coop_bk_to_fy[_sfi];
                         coop_bk_from_fang[_sfi] = coop_bk_to_fang[_sfi];
@@ -1637,11 +1897,34 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     coop_bk_from_ma2 = mouthAng2;
                     for (var _ffi = 1; _ffi <= 4; _ffi += 1)
                     {
+                        var _f_is_step6 = (_ffi == _step_fid_cur6 && _can_step_m6);
+                        var _f_max_d6 = _f_is_step6 ? 420 : 320;
+                        var _f_clamp_d6 = _f_is_step6 ? 360 : 240;
                         if (instance_exists(foot[_ffi]))
                         {
-                            coop_bk_from_fx[_ffi] = foot[_ffi].x;
-                            coop_bk_from_fy[_ffi] = foot[_ffi].y;
-                            coop_bk_from_fang[_ffi] = foot[_ffi].ANGLE;
+                            var _f_step_d = point_distance(foot[_ffi].x, foot[_ffi].y, coop_bk_to_fx[_ffi], coop_bk_to_fy[_ffi]);
+                            var _f_t_body_d = point_distance(_rx_x, _rx_y, coop_bk_to_fx[_ffi], coop_bk_to_fy[_ffi]);
+                            if (_f_step_d > 340 || _f_t_body_d > _f_max_d6)
+                            {
+                                if (_f_t_body_d > _f_max_d6)
+                                {
+                                    var _f_cdir6 = point_direction(_rx_x, _rx_y, coop_bk_to_fx[_ffi], coop_bk_to_fy[_ffi]);
+                                    coop_bk_to_fx[_ffi] = _rx_x + lengthdir_x(_f_clamp_d6, _f_cdir6);
+                                    coop_bk_to_fy[_ffi] = _rx_y + lengthdir_y(_f_clamp_d6, _f_cdir6);
+                                }
+                                coop_bk_from_fx[_ffi] = coop_bk_to_fx[_ffi];
+                                coop_bk_from_fy[_ffi] = coop_bk_to_fy[_ffi];
+                                coop_bk_from_fang[_ffi] = coop_bk_to_fang[_ffi];
+                                foot[_ffi].x = coop_bk_to_fx[_ffi];
+                                foot[_ffi].y = coop_bk_to_fy[_ffi];
+                                foot[_ffi].ANGLE = coop_bk_to_fang[_ffi];
+                            }
+                            else
+                            {
+                                coop_bk_from_fx[_ffi] = foot[_ffi].x;
+                                coop_bk_from_fy[_ffi] = foot[_ffi].y;
+                                coop_bk_from_fang[_ffi] = foot[_ffi].ANGLE;
+                            }
                         }
                         else
                         {
@@ -1663,6 +1946,13 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 readyforEND = bk_ready_end;
                 ANGRY = bk_angry ? 1 : 0;
                 prepBlaf = bk_prep ? max(prepBlaf, 2) : 0;
+                if (!was_prep && bk_prep && !bk_dead)
+                {
+                    if (!scrSoundIsPlaying(5) && scrCoopCanPlayBlafknoftSfx(5, 300))
+                    {
+                        scrSound(5);
+                    }
+                }
                 if (bk_fturn >= 1 && bk_fturn <= 4)
                 {
                     FootTurn = bk_fturn;
@@ -1671,14 +1961,17 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 d_vspeed = 0;
                 d_gravity = 0;
 
+                var _rock_just_spawned6 = false;
                 if (!bk_dead && !instance_exists(objBKrock))
                 {
                     instance_create(x, y, objBKrock);
+                    _rock_just_spawned6 = true;
                 }
                 if (instance_exists(objBKrock))
                 {
                     with (objBKrock)
                     {
+                        var _prev_rimg = clamp(round(image_index), 0, 4);
                         if (r_hp2 > 0)
                         {
                             Hp[2] = r_hp2;
@@ -1692,6 +1985,14 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                         {
                             Hp[1] = max(0, r_hp1);
                             image_index = r_rock_img;
+                            if (!_rock_just_spawned6 && Hp[1] > 0 && image_index > _prev_rimg)
+                            {
+                                if (scrCoopCanPlayBlafknoftSfx(6, 200))
+                                {
+                                    scrSound(6);
+                                }
+                                AngShake2 = max(AngShake2, 2);
+                            }
                         }
                     }
                 }
@@ -1702,9 +2003,23 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     if (!INTRODUCTION)
                     {
                         INTRODUCTION = true;
-                        scrMusic(764, false);
+                        if (bk_door || scrCoopHasBlafknoftRightDoor())
+                        {
+                            coop_bk_intro_played = false;
+                            coop_bk_intro_ms = current_time - 7000;
+                        }
+                        else if (!variable_instance_exists(id, "coop_bk_intro_played") || !coop_bk_intro_played)
+                        {
+                            coop_bk_intro_played = true;
+                            coop_bk_intro_ms = current_time;
+                            if (!audio_is_playing(764) && (global.music_event != 1 || global.music_event_song_playing != 762))
+                            {
+                                coop_bk_intro_snd = scrMusic(764, false);
+                            }
+                        }
                     }
                     scrCoopEnsureBlafknoftBossHP(r_hp1, r_hp2);
+                    scrCoopEnsureBlafknoftBattleBgm(id);
                     if (!instance_exists(objBossCameraV2) && instance_exists(objCamera))
                     {
                         scrBossCameraCreate();
@@ -1739,9 +2054,45 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     }
                 }
 
-                if (bk_door && !bk_dead && !instance_exists(objBKrockdoor))
+                if (bk_door && !bk_dead && !scrCoopHasBlafknoftRightDoor())
                 {
                     instance_create(1360, 544, objBKrockdoor);
+                    if (scrCoopCanPlayBlafknoftSfx(14, 500))
+                    {
+                        scrSound(14);
+                    }
+                    scrShakeScreen(3);
+                }
+
+                if ((prev_m == 7.2 || prev_m == 7.3) && M == 8 && !bk_dead)
+                {
+                    if (scrCoopCanPlayBlafknoftSfx(4, 450))
+                    {
+                        scrSound(4);
+                    }
+                }
+                if (prev_m == 5 && M == 5.1 && !bk_dead)
+                {
+                    if (scrCoopCanPlayBlafknoftSfx(9, 300))
+                    {
+                        scrSound(9);
+                    }
+                    repeat (26)
+                    {
+                        scrParticle((_rx_x - (0.5 * sprite_width)) + random(sprite_width), _rx_y + 334 + random(40), 26, 1);
+                    }
+                    repeat (22)
+                    {
+                        scrParticle((_rx_x - (0.5 * sprite_width)) + random(sprite_width), (_rx_y + 314) - random(50), 27, 1);
+                    }
+                    scrShakeScreen(5);
+                }
+                if (prev_m != 7 && prev_m != 7.1 && prev_m != 7.2 && prev_m != 7.3 && M == 7)
+                {
+                    if (scrCoopCanPlayBlafknoftSfx(3, 500))
+                    {
+                        scrSound(3);
+                    }
                 }
 
                 if (prev_m >= 5 && prev_m < 6 && M >= 9 && !bk_dead)
@@ -1749,8 +2100,19 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     var _slam_it = instance_create(_rx_x, _rx_y + 60, objBKhurtfoot);
                     _slam_it.image_xscale = 50;
                     _slam_it.image_yscale = 20;
-                    scrSound(1);
+                    if (scrCoopCanPlayBlafknoftSfx(1, 350))
+                    {
+                        scrSound(1);
+                    }
                     scrShakeScreen(4);
+                }
+                else if (prev_m < 9 && !(prev_m >= 5 && prev_m < 6) && M >= 9 && !bk_dead)
+                {
+                    if (scrCoopCanPlayBlafknoftSfx(1, 350))
+                    {
+                        scrSound(1);
+                    }
+                    scrShakeScreen(3);
                 }
 
                 if (bk_dead && !was_dead)
@@ -1790,15 +2152,37 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             {
                 with (objBlafknoft)
                 {
+                    var was_intro = INTRODUCTION;
+                    var was_m72 = (M == 7.2);
                     if (!INTRODUCTION)
                     {
                         INTRODUCTION = true;
-                        scrMusic(764, false);
+                        if (scrCoopHasBlafknoftRightDoor())
+                        {
+                            coop_bk_intro_played = false;
+                            coop_bk_intro_ms = current_time - 7000;
+                        }
+                        else if (!variable_instance_exists(id, "coop_bk_intro_played") || !coop_bk_intro_played)
+                        {
+                            coop_bk_intro_played = true;
+                            coop_bk_intro_ms = current_time;
+                            if (!audio_is_playing(764) && (global.music_event != 1 || global.music_event_song_playing != 762))
+                            {
+                                coop_bk_intro_snd = scrMusic(764, false);
+                            }
+                        }
                     }
                     if (M == 7.2)
                     {
                         M = 8;
                         UPPPspd = 20;
+                    }
+                    if (!DEAD && ((was_m72 && M == 8) || (!was_intro && INTRODUCTION)))
+                    {
+                        if (scrCoopCanPlayBlafknoftSfx(4, 450))
+                        {
+                            scrSound(4);
+                        }
                     }
                     if (!instance_exists(objBKrock))
                     {
@@ -1806,6 +2190,7 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     }
                 }
                 scrCoopEnsureBlafknoftBossHP(tr_hp1, tr_hp2);
+                scrCoopEnsureBlafknoftBattleBgm(instance_find(objBlafknoft, 0));
                 if (!instance_exists(objBossCameraV2) && instance_exists(objCamera))
                 {
                     scrBossCameraCreate();
@@ -1814,6 +2199,10 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             return 1;
 
         case 9:
+            if (audio_is_playing(764))
+            {
+                audio_stop_sound(764);
+            }
             global.boss[4] = 1;
             global.RVAR[4] = true;
             scrCoopBossKernelSlideOutBossHP();
@@ -1953,12 +2342,16 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                     scrEnemyGotHit(id, dummy, 1, hx, hy, dmg_val, true);
                     if (instance_exists(id))
                     {
-                        var _prev_rock_img = clamp(round(image_index), 0, 4);
+                        var _prev_rimg = clamp(round(image_index), 0, 4);
                         Hp[1] = max(1, pup_target_hp1);
                         image_index = clamp(round((1 - (Hp[1] / max(1, Hp[2]))) * 4), 0, 4);
-                        if (image_index > _prev_rock_img)
+                        if (image_index > _prev_rimg)
                         {
-                            AngShake2 = 2;
+                            if (scrCoopCanPlayBlafknoftSfx(6, 200))
+                            {
+                                scrSound(6);
+                            }
+                            AngShake2 = max(AngShake2, 2);
                         }
                         if (instance_exists(objBossHP))
                         {
@@ -1974,12 +2367,14 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             var auth_hp1 = global.coop_kboss_io_hp1;
             var auth_hp2 = global.coop_kboss_io_hp2;
             var _bk11_dead = (instance_exists(objBlafknoft) && objBlafknoft.DEAD);
+            var _rock_just_spawned11 = false;
             if (!instance_exists(objBKrock) && instance_exists(objBlafknoft) && !_bk11_dead && auth_hp1 > 0)
             {
                 with (objBlafknoft)
                 {
                     instance_create(x, y, objBKrock);
                 }
+                _rock_just_spawned11 = true;
             }
             if (instance_exists(objBKrock))
             {
@@ -1987,7 +2382,19 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
                 var eff_hp2 = (auth_hp2 > 0) ? auth_hp2 : max(1, bkr_hp.Hp[2]);
                 var safe_hp1 = _bk11_dead ? 0 : max(1, auth_hp1);
                 global.coop_kboss_io_hp1 = safe_hp1;
-                bkr_hp.image_index = clamp(round((1 - (max(0, auth_hp1) / eff_hp2)) * 4), 0, 4);
+                with (objBKrock)
+                {
+                    var _prev_rimg = clamp(round(image_index), 0, 4);
+                    image_index = clamp(round((1 - (max(0, auth_hp1) / eff_hp2)) * 4), 0, 4);
+                    if (!_rock_just_spawned11 && !_bk11_dead && auth_hp1 > 0 && image_index > _prev_rimg)
+                    {
+                        if (scrCoopCanPlayBlafknoftSfx(6, 200))
+                        {
+                            scrSound(6);
+                        }
+                        AngShake2 = max(AngShake2, 2);
+                    }
+                }
                 if (!instance_exists(objBossHP) && auth_hp1 > 0 && instance_exists(objBlafknoft) && objBlafknoft.INTRODUCTION && !_bk11_dead)
                 {
                     scrCoopEnsureBlafknoftBossHP(safe_hp1, auth_hp2);
@@ -1997,6 +2404,10 @@ function scrCoopBossDrv_Blafknoft(arg0, arg1, arg2)
             return noone;
 
         case 12:
+            if (audio_is_playing(764))
+            {
+                audio_stop_sound(764);
+            }
             if (instance_exists(objDSblafknoftImplode)) { with (objDSblafknoftImplode) { instance_destroy(); } }
             if (instance_exists(objBlafknoftSharkATK)) { with (objBlafknoftSharkATK) { instance_destroy(); } }
             if (instance_exists(objBKbigRock)) { with (objBKbigRock) { instance_destroy(); } }
@@ -4389,7 +4800,7 @@ function scrCoopWakeUpBankkrentPhase2(arg0, arg1)
             if (want_hp2 > 0)
             {
                 var _eff_m2 = max(1.0, scrCoopGetBossHpMultiplier());
-                coop_base_hp2 = max(1, round(want_hp2 / _eff_m2));
+                coop_base_hp2 = (variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0) ? coop_orig_single_hp2 : max(1, round(want_hp2 / _eff_m2));
                 coop_applied_mult = _eff_m2;
                 Hp[2] = want_hp2;
                 Hp[1] = clamp((want_hp1 > 0) ? want_hp1 : want_hp2, 1, want_hp2);
@@ -5034,14 +5445,6 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     inst.LightHP = inst.coop_auth_light_hp;
                     inst.LightHP_percentage = inst.LightHP / max(1, inst.LightHP_max);
                 }
-                if (instance_exists(objBossHP))
-                {
-                    var _cur_lhp = round(inst.LightHP);
-                    with (objBossHP)
-                    {
-                        HpCur2 = _cur_lhp;
-                    }
-                }
                 if (inst.Hp[1] >= (0.95 * max(1, inst.Hp[2])))
                 {
                     inst.coop_heal_tier_mask = 0;
@@ -5049,6 +5452,20 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 if (inst.state != 12 && inst.Hp[1] < 1)
                 {
                     inst.Hp[1] = 1;
+                }
+                if (instance_exists(objBossHP))
+                {
+                    objBossHP.HpMax = max(1, inst.Hp[2]);
+                    objBossHP.HpCur = clamp(inst.Hp[1], 0, objBossHP.HpMax);
+                    var _cur_lhp = round(inst.LightHP);
+                    with (objBossHP)
+                    {
+                        HpCur2 = _cur_lhp;
+                    }
+                    with (inst)
+                    {
+                        scrBossHPupdate();
+                    }
                 }
             }
             return 1;
@@ -5072,6 +5489,10 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 }
                 with (inst)
                 {
+                    if (variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0)
+                    {
+                        coop_base_hp2 = coop_orig_single_hp2;
+                    }
                     if (variable_instance_exists(id, "coop_auth_light_hp"))
                     {
                         LightHP = max(0, coop_auth_light_hp);
@@ -5197,6 +5618,17 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 scrCoopBossTgtInst();
                 if (variable_instance_exists(id, "Hp"))
                 {
+                    if (object_index == objBankkrentDefinitiveController)
+                    {
+                        if (!ACTIVE && !INIT)
+                        {
+                            coop_remote_init_wake = true;
+                        }
+                        if (variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0)
+                        {
+                            coop_base_hp2 = coop_orig_single_hp2;
+                        }
+                    }
                     if (r_hp2 > 0)
                     {
                         Hp[2] = r_hp2;
@@ -5214,6 +5646,11 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 }
                 else if (instance_exists(objBossHP))
                 {
+                    if (variable_instance_exists(id, "Hp"))
+                    {
+                        objBossHP.HpMax = max(1, Hp[2]);
+                        objBossHP.HpCur = clamp(Hp[1], 0, objBossHP.HpMax);
+                    }
                     scrBossHPupdate();
                 }
             }
@@ -5234,11 +5671,17 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                     LightHP_percentage = LightHP / max(1, LightHP_max);
                     if (instance_exists(objBossHP))
                     {
+                        if (variable_instance_exists(id, "Hp"))
+                        {
+                            objBossHP.HpMax = max(1, Hp[2]);
+                            objBossHP.HpCur = clamp(Hp[1], 0, objBossHP.HpMax);
+                        }
                         var _lhp_snap = round(LightHP);
                         with (objBossHP)
                         {
                             HpCur2 = _lhp_snap;
                         }
+                        scrBossHPupdate();
                     }
 
                     var _new_phase = max(0, round(r_bp5));
@@ -5360,7 +5803,13 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                         }
                         if (state == 12)
                         {
-                            if (progstate == 15 && _r_pstate == 15)
+                            if (_r_pstate > 0 && progstate != _r_pstate)
+                            {
+                                progstate = _r_pstate;
+                                prog = r_bp6;
+                                progloop = 0;
+                            }
+                            else if (_r_pstate == 15)
                             {
                                 prog = r_bp6;
                             }
@@ -5564,28 +6013,40 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 else
                 {
                     var _auth_p2 = scrCoopBossKernelTryGetAuthorityPid(rm_id);
-                    var _pup_p2_hp1 = (sender_pid == _auth_p2) ? max(1, post_hp1) : max(1, _pre_p2_hp1 - max(0, dmg_val));
-                    with (hit_p2)
+                    if (hit_p2.state == 12)
                     {
-                        if (sender_pid == _auth_p2 && post_hp2 > 0) { Hp[2] = post_hp2; }
-                        Hp[1] = max(Hp[1], max(1, dmg_val) + 1);
-                        scrEnemyGotHit(id, dummy_p2, 1, hx, hy, dmg_val, true);
-                        if (instance_exists(id))
-                        {
-                            Hp[1] = max(1, _pup_p2_hp1);
-                        }
-                    }
-                    scrCoopParkAtkDummy();
-                    scrCoopPlayBankkrentEyeHitFx(hx);
-                    if (instance_exists(hit_p2))
-                    {
-                        if (post_hp1 > 0 && scrCoopMarkBankkrentHealTierCrossed(hit_p2, _pre_p2_hp1, post_hp1, hit_p2.Hp[2]))
-                        {
-                            scrCoopTriggerBankkrentHealBurst(hit_p2, true);
-                        }
-                        if (instance_exists(objBossHP))
+                        scrCoopParkAtkDummy();
+                        scrCoopPlayBankkrentEyeHitFx(hx);
+                        if (instance_exists(objBossHP) && instance_exists(hit_p2))
                         {
                             with (hit_p2) { scrBossHPupdate(); }
+                        }
+                    }
+                    else
+                    {
+                        var _pup_p2_hp1 = (sender_pid == _auth_p2) ? max(1, post_hp1) : max(1, _pre_p2_hp1 - max(0, dmg_val));
+                        with (hit_p2)
+                        {
+                            if (sender_pid == _auth_p2 && post_hp2 > 0) { Hp[2] = post_hp2; }
+                            Hp[1] = max(Hp[1], max(1, dmg_val) + 1);
+                            scrEnemyGotHit(id, dummy_p2, 1, hx, hy, dmg_val, true);
+                            if (instance_exists(id))
+                            {
+                                Hp[1] = max(1, _pup_p2_hp1);
+                            }
+                        }
+                        scrCoopParkAtkDummy();
+                        scrCoopPlayBankkrentEyeHitFx(hx);
+                        if (instance_exists(hit_p2))
+                        {
+                            if (post_hp1 > 0 && scrCoopMarkBankkrentHealTierCrossed(hit_p2, _pre_p2_hp1, post_hp1, hit_p2.Hp[2]))
+                            {
+                                scrCoopTriggerBankkrentHealBurst(hit_p2, true);
+                            }
+                            if (instance_exists(objBossHP))
+                            {
+                                with (hit_p2) { scrBossHPupdate(); }
+                            }
                         }
                     }
                 }
@@ -5604,6 +6065,11 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                 }
                 if (p2_hp.INIT && !p2_hp.ACTIVE)
                 {
+                    p2_hp.coop_remote_init_wake = true;
+                    if (variable_instance_exists(p2_hp, "coop_orig_single_hp2") && p2_hp.coop_orig_single_hp2 > 0)
+                    {
+                        p2_hp.coop_base_hp2 = p2_hp.coop_orig_single_hp2;
+                    }
                     if (auth_hp2 > 0) { p2_hp.Hp[2] = auth_hp2; }
                     p2_hp.Hp[1] = max(1, auth_hp1);
                     return noone;

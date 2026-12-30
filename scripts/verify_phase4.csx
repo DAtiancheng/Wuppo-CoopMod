@@ -147,6 +147,7 @@ string[] checkCodes = {
     "gml_Object_objDustboss_Step_0",
     "gml_Object_objDustboss_Alarm_6",
     "gml_Object_objKingCone_Create_0",
+    "gml_Object_objLightNshader_KeyPress_116",
     "gml_Object_objLightNshader_KeyPress_117",
     "gml_Object_objLightNshader_Step_2",
     "gml_Object_objCoopManager_Other_4",
@@ -258,8 +259,17 @@ if (!gmlCoopCore.Contains("scrCoopProtocolVersion") || !gmlCoopCore.Contains("sc
     throw new Exception("Regression: scrCoopCore missing protocol v2 handshake check or 64-byte quantized pkt=10/11 frame guard!");
 
 string gmlCoopDebug = DecompileSingle("gml_GlobalScript_scrCoopDebug");
-if (!gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = 0") && !gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = false"))
-    throw new Exception("Regression: scrCoopDebug release default COOP_DEBUG_HOTKEYS must be false/0!");
+bool expectDbgHotkeys = string.Equals(Environment.GetEnvironmentVariable("WUPPO_COOP_DEBUG_HOTKEYS"), "1", StringComparison.OrdinalIgnoreCase);
+if (expectDbgHotkeys)
+{
+    if (!gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = 1") && !gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = true"))
+        throw new Exception("Regression: dev build WUPPO_COOP_DEBUG_HOTKEYS=1 failed to enable COOP_DEBUG_HOTKEYS!");
+}
+else
+{
+    if (!gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = 0") && !gmlCoopDebug.Contains("COOP_DEBUG_HOTKEYS = false"))
+        throw new Exception("Regression: scrCoopDebug release default COOP_DEBUG_HOTKEYS must be false/0!");
+}
 int idxHandlePkt40 = gmlCoopDebug.IndexOf("function scrCoopHandleDebugInstaKillPacket");
 int idxTriggerF3   = gmlCoopDebug.IndexOf("function scrCoopTriggerDebugInstantKill");
 if (idxHandlePkt40 < 0 || idxTriggerF3 <= idxHandlePkt40)
@@ -866,11 +876,129 @@ if (gmlCoopDebug.Contains("[RM43_AUDIO_ACTIVE]") || gmlCoopDebug.Contains("[RM43
     throw new Exception("Regression: temporary rm_43_394 audio radar hooks were not cleaned up!");
 if (!gmlCoopCombat.Contains("scrCoopPlayRemoteWeaponFireSfx") || gmlCoopCombat.Contains("scrSound(13)") || gmlCoopCombat.Contains("scrSound(sndButton1Out)") || gmlCoopEnemies.Contains("scrSound(3)") || !gmlCoopEnemies.Contains("scrSoundSpec(") || !gmlDeathRevive_v.Contains("scrSoundSpec("))
     throw new Exception("Regression: bare scrSound(13)/scrSound(9)/scrSound(3) in objCoopManager packet handlers not replaced with proper weapon/bobo_dood/slash SFX!");
+string snd149AssetName = (Data.Sounds.Count > 149 && Data.Sounds[149]?.Name?.Content != null) ? Data.Sounds[149].Name.Content : "149";
+int idxBkImplode = gmlBossDrvHeavy.IndexOf("function scrCoopTriggerBlafknoftImplodeLoot");
+int idxBkImplodeEnd = idxBkImplode >= 0 ? gmlBossDrvHeavy.IndexOf("function ", idxBkImplode + 35) : -1;
+string fnBkImplode = idxBkImplode >= 0 ? (idxBkImplodeEnd > idxBkImplode ? gmlBossDrvHeavy.Substring(idxBkImplode, idxBkImplodeEnd - idxBkImplode) : gmlBossDrvHeavy.Substring(idxBkImplode)) : "";
+if (gmlCoopBossSync.Contains("scrSound(149)") || gmlCoopBossSync.Contains($"scrSound({snd149AssetName})") || !fnBkImplode.Contains("instance_find(") || gmlCoopCombat.Split("scrCoopPlayRemoteWeaponFireSfx").Length - 1 < 6 || !gmlCoopCombat.Contains("bobo_gooiitem") || gmlCoopCombat.Contains("item_trap1"))
+    throw new Exception("Regression: Blafknoft implode SFX instance scope, scrCoopBossSync scrSoundSpec(149), or Popo hat (ptype=6) / Gum trap throw (ptype=7 without #264 double-play) remote SFX check failed!");
 
 if (!gmlMgrCreate0.Contains("scrCoopBossKernelInit") || !gmlMgrOther4.Contains("scrCoopBossKernelOnRoomStart") || !gmlCoopCombat.Contains("scrCoopBossKernelTryGetAuthorityPid") || !gmlCoopBossSync.Contains("buffer_peek(buf, 4") || !gmlCoopBossSync.Contains("buffer_peek(buf, 10") || !gmlCoopBossSync.Contains("buffer_peek(buf, 6"))
     throw new Exception("Regression: Dual-routing early-exit probes or buffer_peek non-consuming guards missing!");
+if (!gmlCoopCore.Contains("scrCoopVerifyPeerPacketOrigin") || !gmlCoopCore.Contains("client_host_udp_ip") || !gmlCoopCore.Contains("steam_idle_poll_tick") || !gmlCoopCore.Contains("30000") || gmlCoopCore.Contains("(local_seq mod 2) == 0"))
+    throw new Exception("Regression: scrCoopCore missing scrCoopVerifyPeerPacketOrigin, client_host_udp_ip, idle Steam poll throttle, random UDP port fallback, or still has 15Hz TCP fallback!");
+if (!gmlCoopEnemies.Contains("12 + (batch_cnt * 32)") || !gmlCoopEnemies.Contains("scrCoopVerifyPeerPacketOrigin") || !gmlCoopEnemies.Contains("object_is_ancestor"))
+    throw new Exception("Regression: scrCoopEnemies pkt=30 missing exact 12+batch_cnt*32 length guard, origin auth, or parEnemy spawn whitelist!");
+if (!gmlCoopBossSync.Contains("bsize != 93") || !gmlCoopBossSync.Contains("scrCoopVerifyPeerPacketOrigin") || !gmlBossKernel.Contains("bsize != 93"))
+    throw new Exception("Regression: scrCoopBossSync / scrCoopBossKernel pkt=33 missing exact 93-byte length guard or origin auth!");
+if (!gmlMenuDraw.Contains("lobby_scroll") || !gmlMenuDraw.Contains("mouse_wheel_down") || !gmlMenuDraw.Contains("mouse_wheel_up"))
+    throw new Exception("Regression: scrCoopMenuDraw Steam Lobby Browser missing lobby_scroll or mouse wheel pagination!");
 if (!gmlCoopCore.Contains("return 2;") || Data.GameObjects.ByName("objCoopManager").Events.Sum(e => e.Count) != 6 || Data.GameObjects.ByName("objCoopMenu").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_remote_wum").Events.Sum(e => e.Count) != 4 || Data.GameObjects.ByName("obj_coop_atk_dummy").Events.Sum(e => e.Count) != 1)
     throw new Exception("Regression: Core isolation invariant broken (protocol v2 or core object event counts changed)!");
+
+string gmlLoadGame2_diff_v = DecompileSingle("gml_GlobalScript_scrLoadGame2");
+string gmlSaveGame_diff_v = DecompileSingle("gml_GlobalScript_scrSaveGame");
+string gmlSaveProg_diff_v = DecompileSingle("gml_GlobalScript_scrSaveGameProgress");
+string gmlDiffWinStep_v = DecompileSingle("gml_Object_objDifficultyWindow_Step_0");
+if (!gmlCoopCore.Contains("scrCoopApplyHostDifficulty") || !gmlCoopCore.Contains("scrCoopRestoreLocalDifficulty") || !gmlCoopCore.Contains("scrCoopOnLocalDifficultyLoaded") || !gmlCoopCore.Contains("scrCoopGetSaveDifficultyStyle") || !gmlCoopCore.Contains("scrCoopGetSaveDifficulty"))
+    throw new Exception("Regression: scrCoopCore missing Host difficulty sync or Client local difficulty backup/restore helpers!");
+if (!gmlMgrCreate0.Contains("has_saved_local_diff") || !gmlMgrStep0.Contains("scrCoopApplyHostDifficulty") || !gmlMenuDraw.Contains("scrCoopGetDifficultyName"))
+    throw new Exception("Regression: objCoopManager / scrCoopMenuDraw missing difficulty sync state, live guard, or F8 difficulty label!");
+if (!gmlLoadGame2_diff_v.Contains("scrCoopOnLocalDifficultyLoaded") || !gmlDiffWinStep_v.Contains("scrCoopOnLocalDifficultyLoaded") || !gmlSaveGame_diff_v.Contains("scrCoopGetSaveDifficulty") || !gmlSaveGame_diff_v.Contains("scrCoopGetSaveDifficultyStyle") || gmlSaveGame_diff_v.Contains("\"pleec\", global.difficulty_style") || !gmlSaveProg_diff_v.Contains("scrCoopGetSaveDifficultyStyle"))
+    throw new Exception("Regression: scrLoadGame2 / objDifficultyWindow / scrSaveGame / scrSaveGameProgress missing client save difficulty protection hooks!");
+
+string gmlMenuStep0_v = DecompileSingle("gml_Object_objCoopMenu_Step_0");
+string gmlKeyPress116_v = DecompileSingle("gml_Object_objLightNshader_KeyPress_116");
+string gmlBossHPUpdate_v = DecompileSingle("gml_GlobalScript_scrBossHPupdate");
+if (gmlMenuStep0_v.IndexOf("scrCoopDebugMenuTeleportStep") < 0 || gmlMenuStep0_v.IndexOf("scrCoopDebugMenuTeleportStep") > gmlMenuStep0_v.IndexOf("scrCoopMenuStep") || !gmlCoopDebug.Contains("mouse_check_button_pressed") || !gmlMenuDraw.Contains("m_hit_form"))
+    throw new Exception("Regression: F8 teleport click priority / mouse_check_button_pressed / m_hit_form form-bounds guard missing!");
+if (!gmlKeyPress116_v.Contains("scrCoopIsDebugHotkeysAllowed") || !gmlKeyPress116_v.Contains("coop_mode") || !gmlCoopDebug.Contains("keyboard_clear"))
+    throw new Exception("Regression: F5 KeyPress_116 window-resize suppression guard or keyboard_clear(vk_f5) missing!");
+if (!gmlBossHPUpdate_v.TrimStart().StartsWith("function ") || !gmlBossHPUpdate_v.Contains("HPdisplay.HpMax = Hp[2]") || !gmlBossHPUpdate_v.Contains("LightHP_max") || !gmlBossHPUpdate_v.Contains("clamp(HpCur, 0, max(1, HpMax))") || !gmlBossHPUpdate_v.Contains("_coop_active_hpat") || !gmlBossHPUpdate_v.Contains("_coop_active_hpat2") || !gmlCoopBossReg.Contains("_lhp_max") || !gmlBossDrvHeavy.Contains("else if (_r_pstate == 15)") || !gmlBossDrvHeavy.Contains("objBossHP.HpMax = max(1, inst.Hp[2])"))
+    throw new Exception("Regression: Bankkrent P2 top HP bar HpMax/HpMax2/clamp/left-segment-refill sync, state==12 progstate sync, or LightHP_max late-join ensure fix missing!");
+
+string gmlBk2CtrlCreate_v = DecompileSingle("gml_Object_objBankkrentDefinitiveController_Create_0");
+string gmlBk2CtrlStep_v = DecompileSingle("gml_Object_objBankkrentDefinitiveController_Step_0");
+if (!gmlLoadGame2_diff_v.Contains("objBobo.hitable = 1") || !gmlCoopCore.Contains("hitable = 1") || !gmlMgrOther4.Contains("objBobo.hitable = 1") || !gmlMgrStep0.Contains("bobo_hitable_heal_ticks") || !gmlBossDrvMedium.Contains("_has_active_sb") || !gmlBossDrvHeavy.Contains("scrCoopEnsureBlafknoftBattleBgm") || gmlBk2CtrlStep_v.Split("scrCoopSendBossHpSyncNow").Length - 1 < 4)
+    throw new Exception("Regression: 2P objBobo.hitable recovery/watchdog, SpierBlione active-fight priority (_has_active_sb), Bankkrent P2 authority Hp[1] sync, or Blafknoft BGM guardian missing!");
+if (!gmlBk2CtrlCreate_v.Contains("coop_orig_single_hp2") || !gmlCoopCore.Contains("coop_orig_single_hp2") || !gmlCoopCombat.Contains("coop_orig_single_hp2") || !gmlCoopCombat.Contains("else if (am_auth &&") || !gmlCoopDebug.Contains("rm_1002_8_undefinitive") || !gmlCoopBossReg.Contains("double_bar") || !gmlBk2CtrlStep_v.Contains("CurrentWorld = 98") || !gmlBossDrvHeavy.Contains("762") || !gmlBossDrvHeavy.Contains("763") || gmlBossDrvHeavy.Contains("scrMusic(764, true)") || gmlBossDrvHeavy.Contains("scrMusic(764, 1)") || !gmlBossDrvHeavy.Contains("_mode_jump_snap") || !gmlBossDrvHeavy.Contains("540") || !gmlBossDrvHeavy.Contains("420") || !gmlBossDrvHeavy.Contains("scrCoopCanPlayBlafknoftSfx") || !gmlBossDrvHeavy.Contains("scrSound(9)") || !gmlBossDrvHeavy.Contains("scrSound(14)") || !gmlCoopBossSync.Contains("coop_bpsfx_ms_bk_blaf"))
+    throw new Exception("Regression: Bankkrent P2 coop_orig_single_hp2 / am_auth scaling / CurrentWorld=98 double_bar guard, Blafknoft 764->762->763 music chain, or Blafknoft stepping-aware anti-leg-stretch & puppet 8-SFX restoration missing!");
+
+string gmlBkAlarm0_ar_v = DecompileSingle("gml_Object_objBlafknoft_Alarm_0");
+string gmlBkAlarm1_ar_v = DecompileSingle("gml_Object_objBlafknoft_Alarm_1");
+string gmlBkAlarm3_ar_v = DecompileSingle("gml_Object_objBlafknoft_Alarm_3");
+string gmlBkWaveCol_ar_v = DecompileSingle("gml_GlobalScript_scrDayOne4_objBlafknoftWave_objBlafknoftWaveCollider2_1");
+string gmlScrSound_ar_v = DecompileSingle("gml_GlobalScript_scrSound");
+string gmlScrSoundSpec_ar_v = DecompileSingle("gml_GlobalScript_scrSoundSpec");
+string gmlScrSoundDist_ar_v = DecompileSingle("gml_GlobalScript_scrSoundDist");
+string gmlScrSoundSpecDist_ar_v = DecompileSingle("gml_GlobalScript_scrSoundSpecDist");
+string gmlScrSoundSpecPitch_ar_v = DecompileSingle("gml_GlobalScript_scrSoundSpecPitch");
+string gmlScrSoundSpecPitch1_ar_v = DecompileSingle("gml_GlobalScript_scrSoundSpecPitch1");
+string gmlScrSoundSpecCtrl_ar_v = DecompileSingle("gml_GlobalScript_scrSoundSpecControlled");
+string gmlScrMusic_ar_v = DecompileSingle("gml_GlobalScript_scrMusic");
+string gmlScrMusicEvent_ar_v = DecompileSingle("gml_GlobalScript_scrMusicEvent");
+foreach (var gsTuple in new[] {
+    ("scrDayOne4_objBlafknoftWave_objBlafknoftWaveCollider2_1", gmlBkWaveCol_ar_v),
+    ("scrSound", gmlScrSound_ar_v),
+    ("scrSoundSpec", gmlScrSoundSpec_ar_v),
+    ("scrSoundDist", gmlScrSoundDist_ar_v),
+    ("scrSoundSpecDist", gmlScrSoundSpecDist_ar_v),
+    ("scrSoundSpecPitch", gmlScrSoundSpecPitch_ar_v),
+    ("scrSoundSpecPitch1", gmlScrSoundSpecPitch1_ar_v),
+    ("scrSoundSpecControlled", gmlScrSoundSpecCtrl_ar_v),
+    ("scrMusic", gmlScrMusic_ar_v),
+    ("scrMusicEvent", gmlScrMusicEvent_ar_v)
+})
+{
+    if (!gsTuple.Item2.TrimStart().StartsWith("function "))
+        throw new Exception($"Architecture Redline Violation: gml_GlobalScript_{gsTuple.Item1} has bare code outside top-level function wrapper!");
+}
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: F4 Audio Radar HUD, 500ms >=11 Buzz Auto-Mute, Boss 3s Heartbeat Log & Blafknoft Alarm_3 762 Idempotency
+if (!gmlBkAlarm1_ar_v.Contains("coop_bk_intro_played") || !gmlBkAlarm3_ar_v.Contains("music_event_song_playing != 762") || !gmlBossDrvHeavy.Contains("6800") || !gmlBossDrvHeavy.Contains("5950") || !gmlBossDrvHeavy.Contains("coop_bk_intro_played"))
+    throw new Exception("Regression: Blafknoft Alarm_3 idempotent 762 guard or authority 6800ms / puppet 5950ms intro completion timing missing!");
+if (!gmlBkAlarm0_ar_v.Contains("mouthAng1 > 20") || !gmlBkWaveCol_ar_v.Contains("_coop_bk_wave_pup") || !gmlBkWaveCol_ar_v.Contains("scrCoopAllowWaveWallSfx14") || !gmlCoopDebug.Contains("523") || !gmlCoopDebug.Contains("101"))
+    throw new Exception("Regression: Blafknoft puppet wave mouthAng1>20 window, wave big-rock suppression, wave sfx14 180ms throttle, or objRolbrokje 523/101 35ms debris throttle missing!");
+if (!gmlCoopDebug.Contains("coop_audio_radar_hud") || !gmlCoopDebug.Contains("scrCoopAudioRadarAllowSfx") || !gmlCoopDebug.Contains("scrCoopAudioRadarOnSfx") || !gmlCoopDebug.Contains("scrCoopAudioRadarOnBgm") || !gmlCoopDebug.Contains("scrCoopTickAudioRadarHeartbeat") || !gmlCoopDebug.Contains("coop_ar_cnt500[_sl] >= 10") || !gmlCoopDebug.Contains("[AUDIO_RADAR_BUZZ]") || !gmlCoopDebug.Contains("[AUDIO_RADAR_BGM]") || !gmlCoopDebug.Contains("[AUDIO_RADAR_HB]") || !gmlCoopDebug.Contains("RESTART_DETECTED=1") || !gmlMgrStep0.Contains("scrCoopTickAudioRadarHeartbeat"))
+    throw new Exception("Regression: Permanent Audio Radar infrastructure (AllowSfx 500ms >=11 auto-mute, OnSfx, OnBgm, 3s [AUDIO_RADAR_HB] heartbeat in Step_0, or [AUDIO_RADAR_BUZZ]/[AUDIO_RADAR_BGM]) missing!");
+if (!gmlScrSound_ar_v.Contains("scrCoopAudioRadarAllowSfx") || !gmlScrSound_ar_v.Contains("scrCoopAudioRadarOnSfx") || !gmlScrSoundSpec_ar_v.Contains("scrCoopAudioRadarAllowSfx") || !gmlScrSoundSpec_ar_v.Contains("scrCoopAudioRadarOnSfx") || !gmlScrSoundSpecDist_ar_v.Contains("scrCoopAudioRadarAllowSfx") || !gmlScrSoundSpecDist_ar_v.Contains("scrCoopAudioRadarOnSfx") || !gmlScrSoundSpecPitch_ar_v.Contains("scrCoopAudioRadarAllowSfx") || !gmlScrSoundSpecPitch_ar_v.Contains("scrCoopAudioRadarOnSfx") || !gmlScrSoundSpecPitch1_ar_v.Contains("scrCoopAudioRadarAllowSfx") || !gmlScrSoundSpecPitch1_ar_v.Contains("scrCoopAudioRadarOnSfx") || !gmlScrSoundSpecCtrl_ar_v.Contains("scrCoopAudioRadarAllowSfx") || !gmlScrSoundSpecCtrl_ar_v.Contains("scrCoopAudioRadarOnSfx") || gmlScrSoundDist_ar_v.Contains("scrCoopAudioRadarOnSfx") || !gmlScrMusic_ar_v.Contains("scrCoopAudioRadarOnBgm") || !gmlScrMusicEvent_ar_v.Contains("scrCoopAudioRadarOnBgm"))
+    throw new Exception("Regression: scrSound*/scrMusic* GlobalScript Audio Radar pre-allow or post-record hooks missing (or scrSoundDist double-counted)!");
+
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: Dev Dual-Instance PATROL/STAGE AutoTest State Machine, Window Caption & Read-Only Save Isolation
+string gmlSaveAutoSave_at_v = DecompileSingle("gml_GlobalScript_scrSaveAutoSave");
+string gmlSaveGlobals_at_v = DecompileSingle("gml_GlobalScript_scrSaveGlobals");
+string gmlCtrlStep2_at_v = DecompileSingle("gml_Object_objController_Step_2");
+foreach (var saveTuple in new[] {
+    ("scrSaveGame", gmlSaveGame_diff_v),
+    ("scrSaveAutoSave", gmlSaveAutoSave_at_v),
+    ("scrSaveGameProgress", gmlSaveProg_diff_v),
+    ("scrSaveGlobals", gmlSaveGlobals_at_v)
+})
+{
+    if (!saveTuple.Item2.TrimStart().StartsWith("function ") || !saveTuple.Item2.Contains("coop_autotest_patrol_active"))
+        throw new Exception($"Regression: gml_GlobalScript_{saveTuple.Item1} missing function wrapper or coop_autotest_patrol_active read-only guard!");
+}
+if (!gmlCoopDebug.Contains("scrCoopSyncDebugWindowCaption") || !gmlCoopDebug.Contains("scrCoopAutoTestEnsureInit") || !gmlCoopDebug.Contains("scrCoopAutoTestTick") || !gmlCoopDebug.Contains("[AUTOTEST_BOSS_RESULT]") || !gmlCoopDebug.Contains("WUPPO_AUTOTEST_ROLE") || !gmlMgrStep0.Contains("scrCoopSyncDebugWindowCaption") || !gmlMgrStep0.Contains("scrCoopAutoTestTick") || !gmlCoopCore.Contains("coop_autotest_force_lan") || !gmlCtrlStep2_at_v.Contains("coop_autotest_mute"))
+    throw new Exception("Regression: Dev Dual-Instance PATROL/STAGE AutoTest state machine, window caption sync, LAN-only host guard, or mute hook missing!");
+string gmlBoboStep2_at_v = DecompileSingle("gml_Object_objBobo_Step_2");
+if (!gmlCoopEnemies.Contains("coop_last_raw_fnak_mv") || !gmlBossDrvMedium.Contains("scrCoopEnsureBlendbjickBattleBgm") || !gmlBoboStep2_at_v.Contains("abs(vsp) < 0.25") || !gmlCoopDebug.Contains("coop_ar_t56_ms") || gmlCoopDebug.Contains("_is_dia_voice") || !gmlCoopDebug.Contains("objDSLayeredMusicEvent") || !gmlCoopDebug.Contains("LEFT_EYE_X") || !gmlCoopDebug.Contains("20000"))
+    throw new Exception("Regression: 16-Boss full patrol audio/multiplayer fixes (Fnak jump 2.1 edge, Blendbjick 326 BGM, Bobo idle swim sound loop fix, 60ms multi-instance burst throttle with zero radar whitelist, or PATROL layered-BGM/target/20s-wake) missing!");
+
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: 20-Boss Full Registry/PATROL/STAGE Expansion (rm_22_12, rm_38_402, rm_11_8_bram, rm_dream) & Harft ATTACK=99 Exit Sync
+int objDreamExplosionId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDreamExplosion"));
+int objDreamCtrlId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDreamBossController"));
+int objDreamBoboId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDreamBobo"));
+int objDreamGumId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDreamBoboGumball"));
+int objDreamRewardId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDreamReward"));
+int rm2212Id_v = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_22_12"));
+int rm38402Id_v = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_38_402"));
+int rmDreamId_v = Data.Rooms.IndexOf(Data.Rooms.ByName("rm_dream"));
+if (!gmlBossDrvSimple.Contains("coop_kboss_lock_pos") || !gmlBossDrvSimple.Contains("max(2, hp") || (!gmlBossDrvSimple.Contains("objDreamExplosion") && !gmlBossDrvSimple.Contains($"{objDreamExplosionId_v}")) || !gmlBossDrvSimple.Contains("coop_harft_dying ="))
+    throw new Exception("Regression: scrCoopBossDrv_Harft case 3 Puppet ATTACK=99 shake/objDreamExplosion/max(2,hp) sync or case 9 immediate pkt=39 destroy missing!");
+if ((!gmlCoopBossReg.Contains("rm_22_12") && !gmlCoopBossReg.Contains($"{rm2212Id_v}")) || (!gmlCoopBossReg.Contains("rm_38_402") && !gmlCoopBossReg.Contains($"{rm38402Id_v}")) || !gmlCoopBossReg.Contains("rm_11_8_bram") || (!gmlCoopBossReg.Contains("rm_dream") && !gmlCoopBossReg.Contains($"{rmDreamId_v}")) || !gmlCoopDebug.Contains("scrCoopResolveBossWarpRoomAsset") || !gmlCoopDebug.Contains("scrCoopIsBramWarpSubmode") || !gmlCoopDebug.Contains("rm_11_8_bram") || (!gmlCoopDebug.Contains("objDreamBossController") && !gmlCoopDebug.Contains($"{objDreamCtrlId_v}")) || (!gmlCoopDebug.Contains("objDreamBobo") && !gmlCoopDebug.Contains($"{objDreamBoboId_v}")) || (!gmlCoopDebug.Contains("objDreamBoboGumball") && !gmlCoopDebug.Contains($"{objDreamGumId_v}")) || (!gmlCoopDebug.Contains("objDreamReward") && !gmlCoopDebug.Contains($"{objDreamRewardId_v}")) || (!gmlCoopDebug.Contains("436") && !gmlCoopDebug.Contains("SOUNDLOOP")) || !gmlCoopDebug.Contains("562"))
+    throw new Exception("Regression: 20-Boss warp registry / PATROL / STAGE support (rm_22_12, rm_38_402, rm_11_8_bram, rm_dream, DreamBobo/Gumball/Reward, 436/437/654 loop cleanup, or 562 burst throttle) missing!");
+int objDSstartDreamId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objDSstartDream"));
+if ((!gmlMgrOther4.Contains("rm_dream") && !gmlMgrOther4.Contains($"{rmDreamId_v}")) || (!gmlMgrOther4.Contains("objDreamBossController") && !gmlMgrOther4.Contains($"{objDreamCtrlId_v}")) || (!gmlMgrOther4.Contains("objDSstartDream") && !gmlMgrOther4.Contains($"{objDSstartDreamId_v}")) || !gmlMgrOther4.Contains("camera_set_view_pos"))
+    throw new Exception("Regression: objCoopManager_Other_4 official release rm_dream teleport initialization fallback (view0=(0,0), hidden objBobo, objDreamBossController auto-spawn) missing!");
 
 Console.WriteLine("[Verify-P4] Verified Phase 2C Finale BossKernel + BossDrvSimple + BossDrvMedium + BossDrvHeavy (17/17 Bosses V2=true, V1 Boss branches net-deleted, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

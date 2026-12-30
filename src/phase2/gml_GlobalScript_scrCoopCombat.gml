@@ -538,6 +538,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
                 inst.BOBO = shooter_av;
             }
         }
+        scrCoopPlayRemoteWeaponFireSfx(ptype);
     }
     else if (ptype == 7)
     {
@@ -548,6 +549,7 @@ function scrCoopSpawnRemoteProjectile(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
             inst.vsp = vy;
             inst.dmg = 0;
         }
+        scrCoopPlayRemoteWeaponFireSfx(ptype);
     }
     if (inst != noone && instance_exists(inst) && instance_exists(objCoopManager) && sender_pid >= 1 && sender_pid <= 4)
     {
@@ -1068,6 +1070,10 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
     var raw_hp1 = arg1;
     var raw_hp_extra = arg2;
     var _is_remote_init = (variable_global_exists("coop_force_spawning_boss") && global.coop_force_spawning_boss);
+    if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "coop_remote_init_wake") && coop_remote_init_wake)
+    {
+        _is_remote_init = true;
+    }
     var _bmult = scrCoopGetBossHpMultiplier();
     if (object_index == objKnevis)
     {
@@ -1135,13 +1141,21 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
                 Hp[1] = _rsum_slab;
             }
         }
-        coop_base_hp2 = max(1, round(Hp[2] / _eff_m));
+        if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0)
+        {
+            coop_base_hp2 = coop_orig_single_hp2;
+        }
+        else
+        {
+            coop_base_hp2 = max(1, round(Hp[2] / _eff_m));
+        }
         coop_applied_mult = _eff_m;
         return raw_hp_extra;
     }
 
-    var _already_scaled = (variable_instance_exists(id, "coop_base_hp2") && coop_base_hp2 > 0);
-    var _base_max = _already_scaled ? max(1, coop_base_hp2) : max(1, Hp[2]);
+    var _has_bk2_orig = (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0);
+    var _already_scaled = _has_bk2_orig ? (abs(Hp[2] - coop_orig_single_hp2) > 1) : (variable_instance_exists(id, "coop_base_hp2") && coop_base_hp2 > 0);
+    var _base_max = _has_bk2_orig ? max(1, coop_orig_single_hp2) : (_already_scaled ? max(1, coop_base_hp2) : max(1, Hp[2]));
     var _cur_max = max(1, Hp[2]);
     var _cur_dmg = clamp(_cur_max - Hp[1], 0, max(0, _cur_max - 1));
     var _target_max = (_bmult > 1.01) ? max(1, round(_base_max * _bmult)) : _base_max;
@@ -1315,8 +1329,12 @@ function scrCoopUpdateDynamicBossScaling()
                 scrCoopLog("[BOSS_HP_SCALE] Dynamic rescaled objKnevis stomach threshold -> " + string(ballen_in_mijn_buik_max) + " (mult=" + string_format(mult, 1, 2) + "x)");
             }
         }
-        else if (abs(coop_applied_mult - mult) > 0.05 && ((object_index != objAllFnakkersAreAMiniBossController && object_index != objSlabFnakkerBoss && object_index != objVerminCreator) || am_auth))
+        else if (am_auth && abs(coop_applied_mult - mult) > 0.05)
         {
+            if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0)
+            {
+                coop_base_hp2 = coop_orig_single_hp2;
+            }
             var _old_hp2 = Hp[2];
             var _m_ratio = mult / max(0.1, coop_applied_mult);
             if (object_index == objAllFnakkersAreAMiniBossController && variable_instance_exists(id, "TOTAL_FNAKKERS"))
@@ -1564,6 +1582,10 @@ function scrCoopApplyRemotePlayerHurt(arg0, arg1, arg2, arg3, arg4, arg5, arg6, 
 function scrCoopPlayRemoteWeaponFireSfx(arg0)
 {
     var _ptype = arg0;
+    if (_ptype == 6)
+    {
+        return scrSoundSpec(88);
+    }
     var _tname = "item_gumbal";
     if (_ptype == 2)
     {
@@ -1576,6 +1598,10 @@ function scrCoopPlayRemoteWeaponFireSfx(arg0)
     else if (_ptype == 5)
     {
         _tname = "item_krantshot";
+    }
+    else if (_ptype == 7)
+    {
+        _tname = "bobo_gooiitem";
     }
     global.lastsoundvolume = 1;
     global.lastsoundpitch = 1;

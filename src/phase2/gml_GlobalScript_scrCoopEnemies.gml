@@ -786,6 +786,10 @@ function scrCoopFindOrSpawnPuppetEnemy(arg0, arg1, arg2, arg3, arg4)
     {
         return noone;
     }
+    if (obj_idx != objSpom && !object_is_ancestor(obj_idx, parEnemy))
+    {
+        return noone;
+    }
 
     var found = noone;
     with (obj_idx)
@@ -863,13 +867,26 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
     var buf = arg1;
     var bsize = arg2;
 
+    if (bsize < 12)
+    {
+        return 0;
+    }
+
     var s_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
     var seq = buffer_read(buf, buffer_u32);
     var is_full = buffer_read(buf, buffer_u8);
     var batch_cnt = buffer_read(buf, buffer_u8);
 
-    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    if (batch_cnt > 28 || bsize != (12 + (batch_cnt * 32)))
+    {
+        return 0;
+    }
+    if (rm_id < 0 || !room_exists(rm_id) || !scrCoopVerifyPeerPacketOrigin(n_id, s_pid))
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1 && instance_exists(objCoopManager) && objCoopManager.slot_room[s_pid] != rm_id)
     {
         return 0;
     }
@@ -1155,8 +1172,28 @@ function scrCoopPuppetStepEnemy()
         eating = (coop_net_flags & 4) ? true : false;
         duck = (coop_net_flags & 8) ? 1 : 0;
         hat = round(coop_net_p2);
-        var r_mv = coop_net_p1;
-        if (r_mv == 3 || r_mv == 3.5)
+        var raw_fnak_mv = coop_net_p1;
+        var prev_raw_fnak_mv = variable_instance_exists(id, "coop_last_raw_fnak_mv") ? coop_last_raw_fnak_mv : -999;
+        coop_last_raw_fnak_mv = raw_fnak_mv;
+        var r_mv = raw_fnak_mv;
+        if (raw_fnak_mv == 2 || raw_fnak_mv == 32)
+        {
+            r_mv = 2.1;
+            duck = 0;
+            if (prev_raw_fnak_mv != 2 && prev_raw_fnak_mv != 32)
+            {
+                img[2] = (dir == 1) ? 4 : 3;
+                img[3] = (dir == 1) ? 3 : 4;
+                ang[4] = 90;
+                ang[5] = 90;
+                if (!variable_instance_exists(id, "coop_fnak_jmp_ms") || (current_time - coop_fnak_jmp_ms) >= 180)
+                {
+                    coop_fnak_jmp_ms = current_time;
+                    scrSound(1);
+                }
+            }
+        }
+        else if (r_mv == 3 || r_mv == 3.5)
         {
             r_mv = 3.1;
         }

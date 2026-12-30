@@ -70,7 +70,7 @@ function scrCoopBossKernelInit()
     scrCoopBossRegisterMeta(14, "BramFight",       objBramFight,                          objBramFight,                          objBram,                     rm_11_8,  -1,       -1, 63,   false, false, true);
     scrCoopBossRegisterMeta(15, "VerminCreator",   objVerminCreator,                      objVerminCreator,                      objTubias,                   rm_24_399,-1,       9,  0,    true,  false, false);
     scrCoopBossRegisterMeta(16, "SlabFnakkerBoss", objSlabFnakkerBoss,                    objSlabFnakkerBoss,                    -1,                          rm_42_402,rm_38_402,11, 0,    true,  false, false);
-    scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   -1,       -1,       12, 0,    true,  false, false);
+    scrCoopBossRegisterMeta(17, "FnakkerMiniBoss", objAllFnakkersAreAMiniBossController,  objAllFnakkersAreAMiniBossController,  objFnakkerVriendenCreator,   rm_44_395,rm_45_398,12, 0,    true,  false, false);
 
     // Phase 1A + 1B + 2A + 2B + 2C 已全量启用 17/17 场 Boss V2 微内核驱动
     global.coop_bdrv_v2[1] = true;
@@ -1097,6 +1097,11 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
     var bsize = arg1;
     var bkind = arg2;
 
+    if (bsize != 93)
+    {
+        return 0;
+    }
+
     var s_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
     var seq = buffer_read(buf, buffer_u32);
@@ -1128,6 +1133,10 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
     {
         return 0;
     }
+    if (rm_id < 0 || !room_exists(rm_id) || b_obj <= 0 || !object_exists(b_obj))
+    {
+        return 0;
+    }
 
     if (global.coop_mode == 1 && instance_exists(objCoopManager))
     {
@@ -1145,7 +1154,7 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
         return 0;
     }
     scrCoopBossKernelSyncSessionBinding();
-    if (b_obj <= 0 || !object_exists(b_obj) || !scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
+    if (!scrCoopIsLocalBossPrereqMet(rm_id, b_obj))
     {
         return 0;
     }

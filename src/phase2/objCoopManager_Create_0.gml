@@ -30,11 +30,14 @@ steam_auto_nick_done = false;
 host_steam_lobby_announced = false;
 steam_host_timer = 0;
 steam_join_timer = 0;
+steam_idle_poll_tick = 0;
+client_host_udp_ip = "";
 atk_dummy = noone;
 downed_timer = 0;
 downed_in_boss = false;
 ko_victory_watchdog = 0;
 stuck_bosshp_watchdog = 0;
+bobo_hitable_heal_ticks = 0;
 wipe_freeze_timer = 0;
 revive_hold_timer = 0;
 revive_target_pid = 0;
@@ -90,6 +93,16 @@ env_sync_tick = 0;
 last_tx_env_time = -999;
 last_tx_env_flags = -1;
 last_env_sync_rm = -99;
+host_diff_valid = 0;
+host_difficulty_style = 1;
+host_difficulty = 3;
+last_tx_diff_valid = -1;
+last_tx_diff_style = -999;
+last_tx_diff_val = -999;
+has_saved_local_diff = false;
+saved_local_difficulty_style = 1;
+saved_local_difficulty = 3;
+saved_local_bankkrent_diff = 1;
 
 for (var i = 1; i <= 4; i += 1)
 {
@@ -126,7 +139,12 @@ pending_boss_has_pos = false;
 pending_boss_ms = -999999;
 
 scrCoopBossKernelInit();
+global.coop_audio_radar_hud = false;
+scrCoopAudioRadarEnsureInit();
 scrCoopLoadConfig();
+win_caption_tick = 0;
+scrCoopAutoTestEnsureInit();
+scrCoopSyncDebugWindowCaption();
 var _st_boot_ok = wuppo_steam_init();
 scrCoopLog("[Steam] Boot init: ready=" + string(_st_boot_ok) + " diag=" + string(wuppo_steam_get_last_error()) + " steam_active=" + string(variable_global_exists("STEAM_ACTIVE") ? global.STEAM_ACTIVE : -1));
 scrCoopSyncSteamAutoNickname();

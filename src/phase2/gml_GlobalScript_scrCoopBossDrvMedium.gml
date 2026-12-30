@@ -412,6 +412,10 @@ function scrCoopBossDrv_Blendbjick(arg0, arg1, arg2)
                     global.Time = 240;
                     scrLightDayNightChanges();
                 }
+                if (!DYING && r_hp1 > 0 && !instance_exists(objBlendbjickDeath))
+                {
+                    scrCoopEnsureBlendbjickBattleBgm();
+                }
                 if (VISIBLE && instance_exists(objMiniBlendbjick))
                 {
                     with (objMiniBlendbjick)
@@ -421,6 +425,13 @@ function scrCoopBossDrv_Blendbjick(arg0, arg1, arg2)
                 }
             }
             return inst;
+
+        case 8:
+            if (global.coop_kboss_io_hp1 > 0 && !instance_exists(objBlendbjickDeath))
+            {
+                scrCoopEnsureBlendbjickBattleBgm();
+            }
+            return 1;
 
         case 9:
             scrCoopTriggerBlendbjickDeath(350, 200);
@@ -488,6 +499,13 @@ function scrCoopBossDrv_Blendbjick(arg0, arg1, arg2)
             }
             return 0;
 
+        case 11:
+            if (global.coop_kboss_io_hp1 > 0 && !instance_exists(objBlendbjickDeath))
+            {
+                scrCoopEnsureBlendbjickBattleBgm();
+            }
+            return instance_exists(objBlendbjick) ? instance_find(objBlendbjick, 0) : noone;
+
         case 12:
             if (instance_exists(objBlendbjickDeath))
             {
@@ -553,6 +571,20 @@ function scrCoopBossDrv_Blendbjick(arg0, arg1, arg2)
 
         default:
             break;
+    }
+    return 0;
+}
+
+function scrCoopEnsureBlendbjickBattleBgm()
+{
+    if (room != rm_19_12 || instance_exists(objBlendbjickDeath))
+    {
+        return 0;
+    }
+    if (global.music_event != 1 || global.music_event_song_playing != 326 || global.music_event_id == -1 || !audio_is_playing(global.music_event_id))
+    {
+        scrMusicEvent(326);
+        return 1;
     }
     return 0;
 }
@@ -1347,6 +1379,15 @@ function scrCoopEnsureSpierBlioneOutOfHouse()
     {
         return noone;
     }
+    if (variable_global_exists("coop_mode") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(rm_18_9))
+    {
+        global.RVAR[3] = 0;
+        global.RVAR[4] = 0;
+        if (global.RVAR[1] <= 0)
+        {
+            global.RVAR[1] = 1;
+        }
+    }
     if (instance_exists(objSpierBlioneCreator))
     {
         with (objSpierBlioneCreator)
@@ -1428,11 +1469,7 @@ function scrCoopIsSpierBlionePostFightPeace()
     {
         return false;
     }
-    var _in_bossrun_fight = (variable_global_exists("bossmode_active") && global.bossmode_active && instance_exists(objBossHP));
-    if (!_in_bossrun_fight && ((variable_global_exists("boss") && global.boss[2] == 1) || (variable_global_exists("RVAR") && global.RVAR[4] == 1)))
-    {
-        return true;
-    }
+    var _has_active_sb = false;
     if (instance_exists(objSpierBlione))
     {
         var _sb_peace = false;
@@ -1444,12 +1481,24 @@ function scrCoopIsSpierBlionePostFightPeace()
                 {
                     _sb_peace = true;
                 }
+                else if (variable_instance_exists(id, "angry") && angry == 1 && (!variable_instance_exists(id, "Hp") || Hp[1] > 0))
+                {
+                    _has_active_sb = true;
+                }
             }
         }
         if (_sb_peace)
         {
             return true;
         }
+    }
+    if (instance_exists(objBossHP) || (global.coop_kboss_room == rm_18_9 && global.coop_kboss_phase == 2) || _has_active_sb)
+    {
+        return false;
+    }
+    if ((variable_global_exists("boss") && global.boss[2] == 1) || (variable_global_exists("RVAR") && global.RVAR[4] == 1))
+    {
+        return true;
     }
     return false;
 }
@@ -1906,6 +1955,20 @@ function scrCoopTickSpierBlionePostFight()
     return true;
 }
 
+function scrCoopEnsureSpierBlioneBattleBgm()
+{
+    if (room != rm_18_9 || scrCoopIsSpierBlionePostFightPeace())
+    {
+        return 0;
+    }
+    if (global.music_event != 1 || global.music_event_song_playing != 751 || global.music_event_id == -1 || !audio_is_playing(global.music_event_id))
+    {
+        scrMusicEvent(751);
+        return 1;
+    }
+    return 0;
+}
+
 function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
 {
     var op = arg0;
@@ -2098,6 +2161,15 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                 if ((!variable_instance_exists(id, "coop_spier_postfight") || !coop_spier_postfight) && (!variable_instance_exists(id, "INTRO") || INTRO < 2))
                 {
                     var sb_want_angry = (fflags & 1) ? 1 : 0;
+                    if (sb_want_angry && r_hp1 > 0 && variable_global_exists("coop_mode") && global.coop_mode != 0 && !scrCoopAmIBossAuthority(rm_18_9))
+                    {
+                        global.RVAR[3] = 0;
+                        global.RVAR[4] = 0;
+                        if (global.RVAR[1] <= 0)
+                        {
+                            global.RVAR[1] = 1;
+                        }
+                    }
                     if (sb_want_angry && r_hp1 > 0 && !instance_exists(objBossHP) && !scrAmITalking())
                     {
                         scrCoopEnsureSpierBlioneOutOfHouse();
@@ -2111,6 +2183,10 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                     else if (instance_exists(objBossHP))
                     {
                         scrBossHPupdate();
+                    }
+                    if (sb_want_angry && r_hp1 > 0 && !scrAmITalking())
+                    {
+                        scrCoopEnsureSpierBlioneBattleBgm();
                     }
                     angry = sb_want_angry;
                     free = (fflags & 2) ? 1 : 0;
@@ -2196,6 +2272,10 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
             }
             scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
             scrCoopEnsureBossHPForInstance(_sb_trig, global.coop_kboss_io_hp1, global.coop_kboss_io_hp2, "pkt35_spierblione");
+            if (global.coop_kboss_io_hp1 > 0)
+            {
+                scrCoopEnsureSpierBlioneBattleBgm();
+            }
             if (scrCoopAmIBossAuthority(global.coop_kboss_io_rm))
             {
                 scrCoopBossKernelSendSnapshot(true, 1, 7);
@@ -2321,7 +2401,12 @@ function scrCoopBossDrv_SpierBlione(arg0, arg1, arg2)
                     scrCoopEnsureSpierBlioneOutOfHouse();
                     scrCoopScaleSpierBlioneGuards(scrCoopGetBossHpMultiplier());
                     scrCoopEnsureBossHPForInstance(_sb_hp, global.coop_kboss_io_hp1, global.coop_kboss_io_hp2, "pkt22_spierblione");
+                    scrCoopEnsureSpierBlioneBattleBgm();
                 }
+            }
+            else if (global.coop_kboss_io_hp1 > 0)
+            {
+                scrCoopEnsureSpierBlioneBattleBgm();
             }
             return _sb_hp;
 

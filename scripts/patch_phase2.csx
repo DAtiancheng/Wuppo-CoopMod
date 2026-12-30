@@ -226,6 +226,34 @@ void ApplyCoreHooks(CodeImportGroup group)
         "if ((!variable_instance_exists(objPause, \"coop_live_pause\") || !objPause.coop_live_pause) && objPause.time < 600)"
     );
 
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objController_Step_2",
+        "audio_master_gain(tgain);",
+        "if (variable_global_exists(\"coop_autotest_mute\") && global.coop_autotest_mute)\n    {\n        audio_master_gain(0);\n    }\n    else\n    {\n        audio_master_gain(tgain);\n    }"
+    );
+
+    // Read-only save file isolation during unattended PATROL runs (never overwrite player's savefile.ini on disk)
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveGame",
+        "if (global.bossmode_active)",
+        "if (variable_global_exists(\"coop_autotest_patrol_active\") && global.coop_autotest_patrol_active)\n    {\n        exit;\n    }\n    if (global.bossmode_active)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveAutoSave",
+        "var specific_check_save_situation = obj_exists(505);",
+        "if (variable_global_exists(\"coop_autotest_patrol_active\") && global.coop_autotest_patrol_active)\n    {\n        exit;\n    }\n    var specific_check_save_situation = obj_exists(505);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveGameProgress",
+        "show_debug_message(\"--- attempt saving progress variables ---\");",
+        "if (variable_global_exists(\"coop_autotest_patrol_active\") && global.coop_autotest_patrol_active)\n    {\n        exit;\n    }\n    show_debug_message(\"--- attempt saving progress variables ---\");"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveGlobals",
+        "var globfile = scrGetFile_global();",
+        "if (variable_global_exists(\"coop_autotest_patrol_active\") && global.coop_autotest_patrol_active)\n    {\n        exit;\n    }\n    var globfile = scrGetFile_global();"
+    );
+
     group.QueuePrepend(
         "gml_Object_objDSloadgame_Alarm_0",
         "if (instance_exists(objPause) && variable_instance_exists(objPause, \"coop_live_pause\") && objPause.coop_live_pause)\n{\n    with (objPause) { ResumeGame = true; }\n}\n"
@@ -486,6 +514,10 @@ void ApplyDebugHooks(CodeImportGroup group)
         "global.last_loadgame_playtimeS = 0;\ngml_release_mode(false);\nscrCoopLog(\"[objSYSTEM] Create_0 finished! platform=\" + string(global.GAME_PLATFORM_STATE));"
     );
     group.QueuePrepend(
+        "gml_Object_objLightNshader_KeyPress_116",
+        "if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists(\"coop_debug_hotkeys\") && global.coop_debug_hotkeys && variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && !scrCoopIsInTitleScreen() && !scrCoopIsGameFrozenByPause()) { exit; }\n"
+    );
+    group.QueuePrepend(
         "gml_Object_objLightNshader_KeyPress_117",
         "if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists(\"coop_debug_hotkeys\") && global.coop_debug_hotkeys) { exit; }\n"
     );
@@ -645,6 +677,11 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "if (braad_sound_snd != -1)\n    {\n        audio_stop_sound(braad_sound_snd);\n        audio_stop_sound(270);\n        scrSoundStop(braad_sound_snd);\n        braad_sound_snd = -1;\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBobo_Step_2",
+        "    if (wspeed == 0)\n    {\n        if (audio_is_playing(swim_sound1_id))\n        {\n            swimsnd_play_float = false;\n        }\n        if (audio_is_playing(swim_sound2_id))\n        {\n            if ((global.holdL + global.holdR + global.holdU + global.holdD) == 0)\n            {\n                swimsnd_play_under = false;\n            }\n        }\n    }",
+        "    if (wspeed == 0)\n    {\n        swimsnd_play_float = false;\n        if ((global.holdL + global.holdR + global.holdU + global.holdD) == 0 && abs(vsp) < 0.25)\n        {\n            swimsnd_play_under = false;\n        }\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objDmg_Step_0",
         "var mult = 1 - (global.DELTA * 0.5);\nvar scalemult = 0.5;\nif (image_single == 1 || image_single == 10 || damage >= 10)\n{\n    mult = 0.66;\n}\nswitch (AnimationStyle)\n{\n    case 0:\n        mult = 1 - (global.DELTA * 0.5);\n        scalemult = 0.15;\n        break;\n    default:\n        scalemult = mult * 0.5;\n        break;\n}\nswitch (m)\n{\n    case 1:\n        grav *= (global.DELTA * mult);\n        if (scale < (scalemult * 1))\n        {\n            scale *= (1 + (0.1 * global.DELTA));\n            scale += (global.DELTA * scalemult * (global.DELTA * grav));\n        }\n        if (grav <= (global.DELTA * 0.01))\n        {\n            m = 2;\n            grav = 0;\n        }\n        image_angle += (global.DELTA * B);\n        break;\n    case 2:\n        scale -= (global.DELTA * (0.02 * grav));\n        hsp *= (1 - (0.1 * global.DELTA));\n        grav += (global.DELTA * (1.5 * scalemult * 0.08));\n        vsp += (global.DELTA * grav);\n        if (scale < (global.DELTA * 0.04))\n        {\n            instance_destroy();\n        }\n        break;\n}\nvsp *= (1 - (0.1 * global.DELTA));\ny += (global.DELTA * vsp);\nx += (global.DELTA * hsp);",
         "var _dmg_dt = clamp(global.DELTA, 0.05, 1.2);\nvar mult = 1 - (_dmg_dt * 0.5);\nvar scalemult = 0.5;\nif (image_single == 1 || image_single == 10 || damage >= 10)\n{\n    mult = 0.66;\n}\nswitch (AnimationStyle)\n{\n    case 0:\n        mult = 1 - (_dmg_dt * 0.5);\n        scalemult = 0.15;\n        break;\n    default:\n        scalemult = mult * 0.5;\n        break;\n}\nswitch (m)\n{\n    case 1:\n        grav *= (_dmg_dt * mult);\n        if (scale < (scalemult * 1))\n        {\n            scale *= (1 + (0.1 * _dmg_dt));\n            scale += (_dmg_dt * scalemult * (_dmg_dt * grav));\n        }\n        scale = min(scale, scalemult * 1.25);\n        if (grav <= (_dmg_dt * 0.01))\n        {\n            m = 2;\n            grav = 0;\n        }\n        image_angle += (_dmg_dt * B);\n        break;\n    case 2:\n        scale -= (_dmg_dt * (0.02 * grav));\n        hsp *= (1 - (0.1 * _dmg_dt));\n        grav += (_dmg_dt * (1.5 * scalemult * 0.08));\n        vsp += (_dmg_dt * grav);\n        if (scale < (_dmg_dt * 0.04))\n        {\n            instance_destroy();\n        }\n        break;\n}\nvsp *= (1 - (0.1 * _dmg_dt));\ny += (_dmg_dt * vsp);\nx += (_dmg_dt * hsp);"
@@ -675,6 +712,38 @@ void ApplyCombatAndLootHooks(CodeImportGroup group)
         "gml_GlobalScript_scrLoadGame2",
         "BOBO.wepQ[i] = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"wehaQ\" + string(i), 1);",
         "BOBO.wepQ[i] = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"wehaQ\" + string(i), 1);\n        if (BOBO.wep[i] >= 0 && scrCoopIsUniqueSingleWeapon(BOBO.wep[i]) && BOBO.wepQ[i] > 1)\n        {\n            BOBO.wepQ[i] = 1;\n        }"
+    );
+
+    // Host difficulty sync & Client local save difficulty protection
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrLoadGame2",
+        "objBobo.PARALYZED = 0;",
+        "objBobo.PARALYZED = 0;\n    objBobo.hitable = 1;\n    objBobo.image_alpha = 1;\n    objBobo.alarm[5] = -1;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrLoadGame2",
+        "global.difficulty = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"difficulty\", 1);",
+        "global.difficulty = scrLoadVariableEncrypted(encrypt, 0, \"globalvars\", \"difficulty\", 1);\n    scrCoopOnLocalDifficultyLoaded();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objDifficultyWindow_Step_0",
+        "scrDifficultyChanges();",
+        "scrDifficultyChanges();\n    scrCoopOnLocalDifficultyLoaded();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveGame",
+        "scrSaveVariableEncrypted(encrypt, 0, \"globalvars\", \"pleak\", global.difficulty);\n    scrSaveVariableEncrypted(encrypt, 0, \"globalvars\", \"pleec\", global.difficulty_style);",
+        "scrSaveVariableEncrypted(encrypt, 0, \"globalvars\", \"pleak\", scrCoopGetSaveDifficulty());\n    scrSaveVariableEncrypted(encrypt, 0, \"globalvars\", \"pleec\", scrCoopGetSaveDifficultyStyle());"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveGame",
+        "scrSaveVariableEncrypted(encrypt, 0, \"globalvars\", \"difficulty\", global.difficulty);",
+        "scrSaveVariableEncrypted(encrypt, 0, \"globalvars\", \"difficulty\", scrCoopGetSaveDifficulty());"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSaveGameProgress",
+        "scrSaveVariableEncrypted(encrypt, 0, \"ProgressSave\" + string(index), \"pleec\", global.difficulty_style);",
+        "scrSaveVariableEncrypted(encrypt, 0, \"ProgressSave\" + string(index), \"pleec\", scrCoopGetSaveDifficultyStyle());"
     );
 }
 
@@ -895,6 +964,11 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         "Hp2 = scrCoopScaleVerminWaveMobHp(Hp2);\n    Hp[2] = Hp2;\n    Hp[1] = Hp2;\n    return Hp2;"
     );
     group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objVerminCreator_Create_0",
+        "if (instance_number(objTubias) || global.bossmode_active)\n{\n    cango = true;\n    var boss9 = global.boss[9];\n    if (boss9)\n    {\n        if (global.RVAR[114] >= 1)\n        {\n            boss9 = !global.RVAR[105];\n        }\n    }\n    var storystage = scrPopostadStoryStage();\n    if (storystage >= 1 && storystage <= 3 && !instance_number(objTubias))\n    {\n        boss9 = 1;\n    }\n    if (boss9 == 1)\n    {\n        instance_destroy();\n        exit;\n    }",
+        "var _coop_force_vc = (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss);\nif (instance_number(objTubias) || global.bossmode_active || _coop_force_vc)\n{\n    cango = true;\n    var boss9 = _coop_force_vc ? 0 : global.boss[9];\n    if (!_coop_force_vc && boss9)\n    {\n        if (global.RVAR[114] >= 1)\n        {\n            boss9 = !global.RVAR[105];\n        }\n    }\n    var storystage = scrPopostadStoryStage();\n    if (!_coop_force_vc && storystage >= 1 && storystage <= 3 && !instance_number(objTubias))\n    {\n        boss9 = 1;\n    }\n    if (!_coop_force_vc && boss9 == 1)\n    {\n        instance_destroy();\n        exit;\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
         "gml_Object_objVerminCreator_Alarm_0",
         "if (Hp[1] <= 0 && instance_number(parEnemy) == 0)\n{\n    scrBosskill();\n    instance_destroy();\n}\nalarmSet(0, 1);",
         "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n{\n    if (!scrCoopAmIBossAuthority(scrCoopGetActualRoom())) { alarmSet(0, 1); exit; }\n    if (!variable_instance_exists(id, \"coop_last_sent_hp1\") || abs(Hp[1] - coop_last_sent_hp1) >= 1 || (Hp[1] <= 0 && coop_last_sent_hp1 > 0))\n    {\n        coop_last_sent_hp1 = Hp[1];\n        if (instance_exists(objBossHP)) { scrBossHPupdate(); }\n        scrCoopSendBossHpSyncNow(id);\n    }\n}\nif (Hp[1] <= 0 && instance_number(parEnemy) == 0)\n{\n    scrBosskill();\n    instance_destroy();\n}\nalarmSet(0, 1);"
@@ -916,6 +990,16 @@ void ApplyRegularEnemyHooks(CodeImportGroup group)
         "gml_Object_parSewerVermin_Collision_parBoboAtk",
         "if (object_index == objBulga)\n    {\n        Hp[1] = objVerminCreator.Hp[1];\n    }",
         "if (object_index == objBulga || object_index == objBulgaSelfdestruct)\n    {\n        Hp[1] = objVerminCreator.Hp[1];\n        if (Hp[1] <= 0 && instance_exists(id)) { scrEnemyDie(); }\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_parSewerVermin_Destroy_0",
+        "if (scrInsideView())",
+        "if (scrInsideView() || (instance_number(objVerminCreator) > 0 && variable_global_exists(\"coop_mode\") && global.coop_mode != 0))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_parSewerVermin_Destroy_0",
+        "        with (objVerminCreator)\n        {\n            scrBossHPupdate();\n        }",
+        "        with (objVerminCreator)\n        {\n            scrBossHPupdate();\n            scrCoopSendBossHpSyncNow(id);\n        }"
     );
     group.QueuePrepend(
         "gml_Object_objBulga_Destroy_0",
@@ -1003,7 +1087,22 @@ void ApplyBossCommonAndReviveHooks(CodeImportGroup group)
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBossHPupdate",
         "if (object_index == objMiniBlendbjick && HPdisplay == -1)",
-        "if (!variable_instance_exists(id, \"HPdisplay\"))\n    {\n        HPdisplay = -1;\n    }\n    if (object_index == objMiniBlendbjick && HPdisplay == -1)"
+        "if (!variable_instance_exists(id, \"HPdisplay\"))\n    {\n        HPdisplay = -1;\n    }\n    if ((HPdisplay == -1 || !instance_exists(HPdisplay)) && object_index != objMiniBlendbjick && instance_exists(objBossHP))\n    {\n        HPdisplay = instance_find(objBossHP, 0);\n    }\n    if (HPdisplay != -1 && instance_exists(HPdisplay) && variable_instance_exists(id, \"Hp\") && Hp[2] > 0)\n    {\n        HPdisplay.HpMax = Hp[2];\n        if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, \"LightHP_max\") && LightHP_max > 0)\n        {\n            HPdisplay.HpMax2 = LightHP_max;\n        }\n    }\n    if (object_index == objMiniBlendbjick && HPdisplay == -1)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossHPupdate",
+        "with (HPdisplay)\n        {\n            if (HpCur >= (0.8 * HpMax))",
+        "with (HPdisplay)\n        {\n            HpCur = clamp(HpCur, 0, max(1, HpMax));\n            if (HpCur >= (0.8 * HpMax))"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossHPupdate",
+        "for (HPAT = 0; HPAT <= 4; HPAT += 1)\n            {\n                HPATCUR = HpCur - (HPAT * (HpMax / 5));\n                if (HPATCUR <= 0)\n                {\n                    Hp[HPAT] = 39;\n                }\n                else if (Hp[HPAT] > 30)\n                {\n                    Hp[HPAT] = 30;\n                }\n            }",
+        "var _coop_seg1 = max(1, HpMax) / 5;\n            var _coop_active_hpat = clamp(HPAT, 0, 4);\n            Hp[_coop_active_hpat] = clamp(Hp[_coop_active_hpat], 0, 30);\n            for (HPAT = 0; HPAT <= 4; HPAT += 1)\n            {\n                HPATCUR = HpCur - (HPAT * _coop_seg1);\n                if (HPATCUR <= 0 || HpCur <= 0)\n                {\n                    Hp[HPAT] = 39;\n                }\n                else if (HPAT < _coop_active_hpat || HPATCUR >= _coop_seg1 || Hp[HPAT] > 30)\n                {\n                    Hp[HPAT] = 30;\n                }\n                else if (Hp[HPAT] < 0)\n                {\n                    Hp[HPAT] = 0;\n                }\n            }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrBossHPupdate",
+        "for (HPAT = 0; HPAT <= (ddiv - 1); HPAT += 1)\n                {\n                    HPATCUR = HpCur2 - (HPAT * (HpMax2 / ddiv));\n                    if (HPATCUR <= 0)\n                    {\n                        Hp2[HPAT] = 39;\n                    }\n                    else if (Hp2[HPAT] > 30)\n                    {\n                        Hp2[HPAT] = 30;\n                    }\n                }",
+        "var _coop_seg2 = max(1, HpMax2) / ddiv;\n                var _coop_active_hpat2 = clamp(HPAT, 0, ddiv - 1);\n                Hp2[_coop_active_hpat2] = clamp(Hp2[_coop_active_hpat2], 0, 30);\n                for (HPAT = 0; HPAT <= (ddiv - 1); HPAT += 1)\n                {\n                    HPATCUR = HpCur2 - (HPAT * _coop_seg2);\n                    if (HPATCUR <= 0 || HpCur2 <= 0)\n                    {\n                        Hp2[HPAT] = 39;\n                    }\n                    else if (HPAT < _coop_active_hpat2 || HPATCUR >= _coop_seg2 || Hp2[HPAT] > 30)\n                    {\n                        Hp2[HPAT] = 30;\n                    }\n                    else if (Hp2[HPAT] < 0)\n                    {\n                        Hp2[HPAT] = 0;\n                    }\n                }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_GlobalScript_scrBossInitialize",
@@ -1715,7 +1814,7 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueuePrepend(
         "gml_Object_objBlafknoft_Alarm_0",
-        "if (scrCoopIsBossPuppet())\n{\n    img[1] = (img[1] + 1) mod 4;\n    alarmSet(0, (prepBlaf > 0) ? 6 : 8);\n    if (floor(M) == 9)\n    {\n        var _pwox = x + lengthdir_x(100, ANGLE + 90) + lengthdir_x(dir * 150, ANGLE);\n        var _pwoy = y + lengthdir_y(100, ANGLE + 90) + lengthdir_y(dir * 150, ANGLE);\n        instance_create(_pwox, _pwoy, objBlafknoftWave);\n    }\n    exit;\n}\n"
+        "if (scrCoopIsBossPuppet())\n{\n    img[1] = (img[1] + 1) mod 4;\n    alarmSet(0, (prepBlaf > 0) ? 6 : 8);\n    if (M == 9.2 || (M == 9.1 && mouthAng1 > 20))\n    {\n        var _pwox = x + lengthdir_x(100, ANGLE + 90) + lengthdir_x(dir * 150, ANGLE);\n        var _pwoy = y + lengthdir_y(100, ANGLE + 90) + lengthdir_y(dir * 150, ANGLE);\n        instance_create(_pwox, _pwoy, objBlafknoftWave);\n    }\n    exit;\n}\n"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlafknoft_Alarm_0",
@@ -1728,6 +1827,106 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "maxHspd = 8;\n                    scrCoopSendBossProj(objBKbigRock, x, y, hspeed, vspeed, gravity);\n                    deltamove_convert();"
     );
     group.QueuePrepend("gml_Object_objBlafknoft_Alarm_1", "if (scrCoopIsBossPuppet()) { exit; }\n");
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_1",
+        "scrBossRunTimerStart();",
+        "coop_bk_intro_ms = current_time;\n    coop_bk_intro_played = true;\n    scrBossRunTimerStart();"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBlafknoft_Alarm_3",
+        "scrMusicEvent(762);",
+        "if (audio_is_playing(764))\n{\n    audio_stop_sound(764);\n}\nif (global.music_event != 1 || global.music_event_song_playing != 762 || global.music_event_id == -1 || !audio_is_playing(global.music_event_id))\n{\n    scrMusicEvent(762);\n}"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objBlafknoftWave_objBlafknoftWaveCollider2_1",
+        "if (!CreatedBigRock)",
+        "var _coop_bk_wave_pup = false;\n    if (instance_exists(objBlafknoft))\n    {\n        with (objBlafknoft)\n        {\n            if (scrCoopIsBossPuppet())\n            {\n                _coop_bk_wave_pup = true;\n            }\n        }\n    }\n    if (_coop_bk_wave_pup)\n    {\n        CreatedBigRock = true;\n    }\n    if (!CreatedBigRock)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objBlafknoftWave_objBlafknoftWaveCollider2_1",
+        "if (trep > 0)",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0 && instance_number(objBKbigRock) >= 12)\n                {\n                    trep = 0;\n                }\n                if (trep > 0)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objBlafknoftWave_objBlafknoftWaveCollider2_1",
+        "with (t)\n                        {\n                            deltamove_convert();\n                        }",
+        "if (variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n                        {\n                            scrCoopSendBossProj(objBKbigRock, t.x, t.y, t.hspeed, t.vspeed, smallrx ? 10.25 : 20.25);\n                        }\n                        with (t)\n                        {\n                            deltamove_convert();\n                        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrDayOne4_objBlafknoftWave_objBlafknoftWaveCollider2_1",
+        "if (!scrSoundIsPlaying(14))",
+        "if (!scrSoundIsPlaying(14) && scrCoopAllowWaveWallSfx14())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSound",
+        "var sndID = audio_play_sound(SND, 15, arg[1]);\n    audio_sound_gain(sndID, audio_sound_get_gain(sndID) * global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    audio_sound_pitch(sndID, global.lastsoundpitch);\n    return sndID;",
+        "if (!scrCoopAudioRadarAllowSfx(SND, arg[1], object_index))\n    {\n        return scrCoopAudioRadarGetFallbackInst(SND);\n    }\n    var sndID = audio_play_sound(SND, 15, arg[1]);\n    audio_sound_gain(sndID, audio_sound_get_gain(sndID) * global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    audio_sound_pitch(sndID, global.lastsoundpitch);\n    scrCoopAudioRadarOnSfx(SND, sndID, object_index);\n    return sndID;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpec",
+        "var sndID = audio_play_sound(arg[0], arg[3], arg[1]);\n    audio_sound_gain(sndID, global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    return sndID;",
+        "if (!scrCoopAudioRadarAllowSfx(arg[0], arg[1], object_index))\n    {\n        return scrCoopAudioRadarGetFallbackInst(arg[0]);\n    }\n    var sndID = audio_play_sound(arg[0], arg[3], arg[1]);\n    audio_sound_gain(sndID, global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    scrCoopAudioRadarOnSfx(arg[0], sndID, object_index);\n    return sndID;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecDist",
+        "if (vol >= 1)\n        {\n            vol = 1;\n        }",
+        "if (vol >= 1)\n        {\n            vol = 1;\n        }\n        if (!scrCoopAudioRadarAllowSfx(arg[0], 0, object_index))\n        {\n            return scrCoopAudioRadarGetFallbackInst(arg[0]);\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecDist",
+        "scrSoundGain(tSND, vol * arg[1], 0);\n        return tSND;",
+        "scrSoundGain(tSND, vol * arg[1], 0);\n        scrCoopAudioRadarOnSfx(arg[0], tSND, object_index);\n        return tSND;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecPitch",
+        "sndID = audio_play_sound(arg[0], 15, arg[1]);\n    audio_sound_gain(sndID, global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    audio_sound_pitch(sndID, global.lastsoundpitch);\n    return sndID;",
+        "if (!scrCoopAudioRadarAllowSfx(arg[0], arg[1], object_index))\n    {\n        sndID = scrCoopAudioRadarGetFallbackInst(arg[0]);\n        return sndID;\n    }\n    sndID = audio_play_sound(arg[0], 15, arg[1]);\n    audio_sound_gain(sndID, global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    audio_sound_pitch(sndID, global.lastsoundpitch);\n    scrCoopAudioRadarOnSfx(arg[0], sndID, object_index);\n    return sndID;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecPitch1",
+        "sndID = audio_play_sound(arg[0], 15, arg[1]);\n    audio_sound_gain(sndID, global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    audio_sound_pitch(sndID, global.lastsoundpitch);\n    return sndID;",
+        "if (!scrCoopAudioRadarAllowSfx(arg[0], arg[1], object_index))\n    {\n        sndID = scrCoopAudioRadarGetFallbackInst(arg[0]);\n        return sndID;\n    }\n    sndID = audio_play_sound(arg[0], 15, arg[1]);\n    audio_sound_gain(sndID, global.lastsoundvolume * global.OPTIONS_AUDIO_GAIN[2], 0);\n    audio_sound_pitch(sndID, global.lastsoundpitch);\n    scrCoopAudioRadarOnSfx(arg[0], sndID, object_index);\n    return sndID;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecControlled",
+        "with (objMusic)",
+        "var _ar_ctrl_caller = object_index;\n    if (!scrCoopAudioRadarAllowSfx(arg[1], arg[2], _ar_ctrl_caller))\n    {\n        return scrCoopAudioRadarGetFallbackInst(arg[1]);\n    }\n    with (objMusic)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecControlled",
+        "coin_sound_id[coin_sound_at] = audio_play_sound(arg[1], 15, arg[2]);",
+        "coin_sound_id[coin_sound_at] = audio_play_sound(arg[1], 15, arg[2]);\n                scrCoopAudioRadarOnSfx(arg[1], coin_sound_id[coin_sound_at], _ar_ctrl_caller);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecControlled",
+        "hit1_sound_id[hit1_sound_at] = audio_play_sound(arg[1], 15, arg[2]);",
+        "hit1_sound_id[hit1_sound_at] = audio_play_sound(arg[1], 15, arg[2]);\n                scrCoopAudioRadarOnSfx(arg[1], hit1_sound_id[hit1_sound_at], _ar_ctrl_caller);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrSoundSpecControlled",
+        "any_sound_id[any_sound_at] = audio_play_sound(arg[1], 15, arg[2]);",
+        "any_sound_id[any_sound_at] = audio_play_sound(arg[1], 15, arg[2]);\n                scrCoopAudioRadarOnSfx(arg[1], any_sound_id[any_sound_at], _ar_ctrl_caller);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrMusic",
+        "var rtrn = audio_play_sound(arg[0], 100, arg[1]);\n    var tvolmu = audio_sound_get_gain(rtrn);\n    audio_sound_gain(rtrn, tvolmu * global.OPTIONS_AUDIO_GAIN[0], 0);\n    return rtrn;",
+        "var _ar_m_prev_song = (arg[0] >= 0 && audio_is_playing(arg[0])) ? arg[0] : -1;\n    var _ar_m_prev_pos = (_ar_m_prev_song >= 0) ? audio_sound_get_track_position(arg[0]) : 0;\n    var rtrn = audio_play_sound(arg[0], 100, arg[1]);\n    var tvolmu = audio_sound_get_gain(rtrn);\n    audio_sound_gain(rtrn, tvolmu * global.OPTIONS_AUDIO_GAIN[0], 0);\n    scrCoopAudioRadarOnBgm(\"scrMusic\", arg[0], arg[1], object_index, _ar_m_prev_song, _ar_m_prev_pos);\n    return rtrn;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrMusicEvent",
+        "if (arg[2] == -1)\n    {\n        arg[2] = 0;\n    }",
+        "if (arg[2] == -1)\n    {\n        arg[2] = 0;\n    }\n    var _ar_me_prev_song = (variable_global_exists(\"music_event\") && global.music_event == 1 && variable_global_exists(\"music_event_song_playing\")) ? global.music_event_song_playing : -1;\n    var _ar_me_prev_pos = (_ar_me_prev_song > 0 && variable_global_exists(\"music_event_id\") && global.music_event_id != -1 && audio_is_playing(global.music_event_id)) ? audio_sound_get_track_position(global.music_event_id) : 0;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrMusicEvent",
+        "return global.music_event_id;",
+        "scrCoopAudioRadarOnBgm(\"scrMusicEvent\", arg[0], arg[3], object_index, _ar_me_prev_song, _ar_me_prev_pos);\n        return global.music_event_id;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrMusicEvent",
+        "with (objMusic)\n            {\n                scrWorldGetOdio();\n            }",
+        "with (objMusic)\n            {\n                scrWorldGetOdio();\n            }\n        scrCoopAudioRadarOnBgm(\"scrMusicEvent\", arg[0], 0, object_index, _ar_me_prev_song, _ar_me_prev_pos);"
+    );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBlafknoft_Alarm_1",
         "scrBossInitialize(Hp[2], Hp[1]);",
@@ -1943,6 +2142,16 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "else if (STAGE == 2.5)",
         "else if (STAGE == 2.5 && !instance_exists(objAllFnakkersAreAMiniBossController))"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFnakkerVriendenCreator_Step_0",
+        "if (PARALYZE != -1)\n            {\n                scrCancelAllDialoguesAndChoices();\n                with (PARALYZE)\n                {\n                    instance_destroy();\n                }\n                PARALYZE = -1;",
+        "if (PARALYZE != -1)\n            {\n                scrCancelAllDialoguesAndChoices();\n                if (instance_exists(PARALYZE))\n                {\n                    with (PARALYZE)\n                    {\n                        instance_destroy();\n                    }\n                }\n                PARALYZE = -1;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objFnakkerVriendenCreator_Step_0",
+        "if (slab1.x >= 608)\n            {\n                slab1.move = 10;\n                with (objFnakdoorUp)\n                {\n                    if (image_xscale >= 0.9)\n                    {\n                        M = -1;\n                    }\n                }\n                if (PARALYZE != -1)\n                {\n                    with (PARALYZE)\n                    {\n                        instance_destroy();\n                    }\n                    PARALYZE = -1;\n                }\n                STAGE = 9;\n                scrBosskill();\n            }",
+        "if (!variable_instance_exists(id, \"slab1\") || !instance_exists(slab1) || slab1.x >= 608)\n            {\n                if (variable_instance_exists(id, \"slab1\") && instance_exists(slab1))\n                {\n                    slab1.move = 10;\n                }\n                with (objFnakdoorUp)\n                {\n                    if (image_xscale >= 0.9)\n                    {\n                        M = -1;\n                    }\n                }\n                if (PARALYZE != -1)\n                {\n                    if (instance_exists(PARALYZE))\n                    {\n                        with (PARALYZE)\n                        {\n                            instance_destroy();\n                        }\n                    }\n                    PARALYZE = -1;\n                }\n                STAGE = 9;\n                scrBosskill();\n            }"
+    );
     group.QueuePrepend(
         "gml_Object_objAllFnakkersAreAMiniBossController_Create_0",
         "if (instance_number(objAllFnakkersAreAMiniBossController) > 1) { instance_destroy(); exit; }\n"
@@ -2128,8 +2337,22 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
+        "if (gotHit)\n    {\n        scrBossHPupdate();",
+        "if (gotHit)\n    {\n        scrBossHPupdate();\n        if (!scrCoopIsBossPuppet() && Hp[1] > 0)\n        {\n            scrCoopSendBossHpSyncNow(id);\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitivePhase1Controller_Step_0",
         "repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }",
         "scrCoopMarkBankkrentHealTierCrossed(id, last_hp1, Hp[1], Hp[2]);\n            repeat (HEAL_bonus_bar)\n            {\n                instance_create(x, y, objHp1);\n            }"
+    );
+    group.QueueAppend(
+        "gml_Object_objBankkrentDefinitiveController_Create_0",
+        "\ncoop_orig_single_hp2 = Hp[2];\n"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "scrBossInitialize(Hp[2], Hp[1], LightHP);",
+        "global.CurrentWorld = 98;\n    var _bk2_saved_fspawn = (variable_global_exists(\"coop_force_spawning_boss\") && global.coop_force_spawning_boss);\n    if (scrCoopIsBankkrent2Puppet() || (variable_instance_exists(id, \"coop_remote_init_wake\") && coop_remote_init_wake))\n    {\n        global.coop_force_spawning_boss = true;\n    }\n    scrBossInitialize(Hp[2], Hp[1], LightHP);\n    global.coop_force_spawning_boss = _bk2_saved_fspawn;\n    if (instance_exists(objBossHP))\n    {\n        objBossHP.double_bar = true;\n        objBossHP.col2 = 65535;\n    }"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
@@ -2305,6 +2528,31 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objBankkrentDefinitiveController_Step_0",
         "if (!irandom(3))\n                    {\n                        if (other.x > x)\n                        {\n                            with (objBankkrent)\n                            {\n                                EyeHitRight = 2;",
         "if (scrCoopIsBossPuppet() && Hp[1] < 1) { Hp[1] = 1; }\n                    if (!irandom(3))\n                    {\n                        if (other.x > x)\n                        {\n                            with (objBankkrent)\n                            {\n                                EyeHitRight = 2;"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (Hp[1] < Hp[2])\n                    {\n                        Hp[1] += 1;\n                    }",
+        "if (!scrCoopIsBankkrent2Puppet() && Hp[1] < Hp[2])\n                    {\n                        Hp[1] += 1;\n                        scrBossHPupdate();\n                        if ((round(prog) mod 10) == 0) { scrCoopSendBossHpSyncNow(id); }\n                    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "Hp[1] = (ceil(prog) / tcooldown) * Hp[2];\n                    scrBossHPupdate();\n                    if (prog >= tcooldown)",
+        "if (!scrCoopIsBankkrent2Puppet())\n                    {\n                        Hp[1] = (ceil(prog) / tcooldown) * Hp[2];\n                        if ((round(prog) mod 6) == 0) { scrCoopSendBossHpSyncNow(id); }\n                    }\n                    scrBossHPupdate();\n                    if (prog >= tcooldown && !scrCoopIsBankkrent2Puppet())"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "scrBankkrentMakeFace(1);\n                        Hp[1] = Hp[2];\n                        scrBossHPupdate();",
+        "scrBankkrentMakeFace(1);\n                        Hp[1] = Hp[2];\n                        scrBossHPupdate();\n                        scrCoopSendBossSnapshotNow(1, 0);\n                        scrCoopSendBossHpSyncNow(id);"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (gotHit)\n    {\n        scrBossHPupdate();",
+        "if (gotHit)\n    {\n        scrBossHPupdate();\n        if (!scrCoopIsBankkrent2Puppet() && Hp[1] > 0)\n        {\n            scrCoopSendBossHpSyncNow(id);\n        }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (Hp[1] <= 0)",
+        "if (Hp[1] <= 0 && state == 12)\n        {\n            Hp[1] = 1;\n            scrBossHPupdate();\n        }\n        else if (Hp[1] <= 0)"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
