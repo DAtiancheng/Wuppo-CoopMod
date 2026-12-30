@@ -2,6 +2,10 @@
 
 function scrCoopSendReqRoomSync(arg0)
 {
+    if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_autotest_suppress_all_tx") && global.coop_autotest_suppress_all_tx)
+    {
+        return 0;
+    }
     var rm_id = arg0;
     if (!variable_global_exists("coop_mode") || global.coop_mode == 0 || rm_id < 0)
     {
@@ -25,11 +29,11 @@ function scrCoopSendReqRoomSync(arg0)
 
         if (global.coop_mode == 1)
         {
-            if (r_auth >= 2 && r_auth <= 4 && slot_active[r_auth] && slot_tcp_sock[r_auth] >= 0)
+            if (r_auth >= 2 && r_auth <= 4 && slot_active[r_auth] && slot_proto_ok[r_auth] && slot_tcp_sock[r_auth] >= 0)
             {
                 network_send_packet(slot_tcp_sock[r_auth], tx_buf, sz);
             }
-            if (b_auth >= 2 && b_auth <= 4 && b_auth != r_auth && slot_active[b_auth] && slot_tcp_sock[b_auth] >= 0)
+            if (b_auth >= 2 && b_auth <= 4 && b_auth != r_auth && slot_active[b_auth] && slot_proto_ok[b_auth] && slot_tcp_sock[b_auth] >= 0)
             {
                 network_send_packet(slot_tcp_sock[b_auth], tx_buf, sz);
             }
@@ -100,16 +104,21 @@ function scrCoopBroadcastHostEnvLighting(arg0, arg1)
     return 1;
 }
 
-function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
+function scrCoopHandleReqRoomSyncPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 6)
+    {
+        return 0;
+    }
     var req_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
 
     if (req_pid == 250)
     {
-        if (global.coop_mode == 2 && bsize >= 7)
+        if (global.coop_mode == 2 && bsize >= 7 && scrCoopVerifyPeerPacketOrigin(n_id, 1))
         {
             var host_time = clamp(rm_id, 0, 720);
             var env_flags = buffer_read(buf, buffer_u8);
@@ -194,7 +203,7 @@ function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
         return 1;
     }
 
-    if (req_pid <= 0 || req_pid > 4 || req_pid == global.coop_local_pid || rm_id < 0)
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, req_pid) || rm_id < 0 || !room_exists(rm_id))
     {
         return 0;
     }
@@ -222,11 +231,11 @@ function scrCoopHandleReqRoomSyncPacket(arg0, arg1)
     {
         with (objCoopManager)
         {
-            if (r_auth >= 2 && r_auth <= 4 && r_auth != req_pid && slot_active[r_auth] && slot_tcp_sock[r_auth] >= 0)
+            if (r_auth >= 2 && r_auth <= 4 && r_auth != req_pid && slot_active[r_auth] && slot_proto_ok[r_auth] && slot_tcp_sock[r_auth] >= 0)
             {
                 network_send_packet(slot_tcp_sock[r_auth], buf, bsize);
             }
-            if (b_auth >= 2 && b_auth <= 4 && b_auth != req_pid && b_auth != r_auth && slot_active[b_auth] && slot_tcp_sock[b_auth] >= 0)
+            if (b_auth >= 2 && b_auth <= 4 && b_auth != req_pid && b_auth != r_auth && slot_active[b_auth] && slot_proto_ok[b_auth] && slot_tcp_sock[b_auth] >= 0)
             {
                 network_send_packet(slot_tcp_sock[b_auth], buf, bsize);
             }
@@ -346,7 +355,7 @@ function scrCoopHandleBossSnapshotPacket(arg0, arg1, arg2)
     var _pk33_kind = scrCoopBossResolveKindByObject(_pk33_rm, _pk33_obj);
     if (scrCoopBossIsKindV2(_pk33_kind))
     {
-        return scrCoopBossKernelHandleSnapshotPacket(buf, bsize, _pk33_kind);
+        return scrCoopBossKernelHandleSnapshotPacket(n_id, buf, bsize, _pk33_kind);
     }
     return 0;
 }
@@ -428,12 +437,21 @@ function scrCoopPlayBossProjSfx(arg0, arg1)
     return 1;
 }
 
-function scrCoopHandleBossProjPacket(arg0, arg1)
+function scrCoopHandleBossProjPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 28)
+    {
+        return 0;
+    }
 
     var s_pid = buffer_read(buf, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid))
+    {
+        return 0;
+    }
     var rm_id = buffer_read(buf, buffer_s16);
     var obj_idx = buffer_read(buf, buffer_u16);
     var px = buffer_read(buf, buffer_f32);
@@ -442,7 +460,11 @@ function scrCoopHandleBossProjPacket(arg0, arg1)
     var vy = buffer_read(buf, buffer_f32);
     var grav = buffer_read(buf, buffer_f32);
 
-    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    if (rm_id < 0 || !room_exists(rm_id))
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1 && instance_exists(objCoopManager) && objCoopManager.slot_room[s_pid] != rm_id)
     {
         return 0;
     }
@@ -830,14 +852,28 @@ function scrCoopOnLocalBossTriggered()
     }
     return 0;
 }
-function scrCoopHandleBossTriggerPacket(arg0, arg1)
+function scrCoopHandleBossTriggerPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
 
-    if (bsize >= 8)
+    if (bsize >= 26)
     {
+        var _pk35_pid = buffer_peek(buf, 3, buffer_u8);
+        if (!scrCoopVerifyPeerPacketOrigin(n_id, _pk35_pid))
+        {
+            return 0;
+        }
         var _pk35_rm = buffer_peek(buf, 4, buffer_s16);
+        if (_pk35_rm < 0 || !room_exists(_pk35_rm))
+        {
+            return 0;
+        }
+        if (global.coop_mode == 1 && instance_exists(objCoopManager) && objCoopManager.slot_room[_pk35_pid] != _pk35_rm)
+        {
+            return 0;
+        }
         var _pk35_obj = buffer_peek(buf, 6, buffer_u16);
         var _pk35_kind = scrCoopBossResolveKindByObject(_pk35_rm, _pk35_obj);
         if (scrCoopBossIsKindV2(_pk35_kind))
@@ -860,13 +896,23 @@ function scrCoopOnLocalBossKilled(arg0, arg1)
     return 0;
 }
 
-function scrCoopHandleBossDefeatedPacket(arg0, arg1)
+function scrCoopHandleBossDefeatedPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
-    if (bsize >= 8)
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize >= 10)
     {
+        var _pk39_pid = buffer_peek(buf, 3, buffer_u8);
+        if (!scrCoopVerifyPeerPacketOrigin(n_id, _pk39_pid))
+        {
+            return 0;
+        }
         var _pk39_rm = buffer_peek(buf, 4, buffer_s16);
+        if (_pk39_rm < 0 || !room_exists(_pk39_rm))
+        {
+            return 0;
+        }
         var _pk39_obj = buffer_peek(buf, 6, buffer_u16);
         var _pk39_kind = scrCoopBossResolveKindByObject(_pk39_rm, _pk39_obj);
         if (scrCoopBossIsKindV2(_pk39_kind))

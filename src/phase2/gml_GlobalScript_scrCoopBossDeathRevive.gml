@@ -243,6 +243,7 @@ function scrCoopInterceptBoboDead()
         fvsp = 0;
         visible = false;
         scrCoopSendPlayerDownedState(true);
+        scrCoopGetBossAuthorityPid(my_rm);
         return true;
     }
 
@@ -531,25 +532,30 @@ function scrCoopUpdateDownedAndRevive()
     }
     return 1;
 }
-function scrCoopHandlePlayerDownedPacket(arg0, arg1)
+function scrCoopHandlePlayerDownedPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 15)
+    {
+        return 0;
+    }
     var s_pid = buffer_read(buf, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid))
+    {
+        return 0;
+    }
     var rm_id = buffer_read(buf, buffer_s16);
     var is_down = buffer_read(buf, buffer_u8);
     var px = buffer_read(buf, buffer_f32);
     var py = buffer_read(buf, buffer_f32);
 
-    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
-    {
-        return 0;
-    }
     if (global.coop_mode == 1)
     {
         for (var c = 2; c <= 4; c += 1)
         {
-            if (c != s_pid && slot_active[c] && slot_tcp_sock[c] >= 0)
+            if (c != s_pid && slot_active[c] && slot_proto_ok[c] && slot_tcp_sock[c] >= 0)
             {
                 network_send_packet(slot_tcp_sock[c], buf, bsize);
             }
@@ -557,6 +563,10 @@ function scrCoopHandlePlayerDownedPacket(arg0, arg1)
     }
 
     objCoopManager.slot_dead[s_pid] = (is_down != 0);
+    if (is_down != 0 && rm_id >= 0 && rm_id == scrCoopGetActualRoom())
+    {
+        scrCoopGetBossAuthorityPid(rm_id);
+    }
     var av = scrCoopEnsureAvatar(s_pid);
     if (av != noone && av > 0 && instance_exists(av))
     {
@@ -587,11 +597,20 @@ function scrCoopHandlePlayerDownedPacket(arg0, arg1)
     }
     return 1;
 }
-function scrCoopHandlePlayerRevivePacket(arg0, arg1)
+function scrCoopHandlePlayerRevivePacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 7)
+    {
+        return 0;
+    }
     var rescuer_pid = buffer_read(buf, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, rescuer_pid))
+    {
+        return 0;
+    }
     var target_pid = buffer_read(buf, buffer_u8);
     var rm_id = buffer_read(buf, buffer_s16);
 
@@ -599,7 +618,7 @@ function scrCoopHandlePlayerRevivePacket(arg0, arg1)
     {
         for (var c = 2; c <= 4; c += 1)
         {
-            if (c != rescuer_pid && slot_active[c] && slot_tcp_sock[c] >= 0)
+            if (c != rescuer_pid && slot_active[c] && slot_proto_ok[c] && slot_tcp_sock[c] >= 0)
             {
                 network_send_packet(slot_tcp_sock[c], buf, bsize);
             }
@@ -627,14 +646,26 @@ function scrCoopHandlePlayerRevivePacket(arg0, arg1)
     }
     return 1;
 }
-function scrCoopHandlePartyWipePacket(arg0, arg1)
+function scrCoopHandlePartyWipePacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 6)
+    {
+        return 0;
+    }
     var s_pid = buffer_read(buf, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid))
+    {
+        return 0;
+    }
     var rm_id = buffer_read(buf, buffer_s16);
-
-    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    if (rm_id < 0 || !room_exists(rm_id))
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1 && instance_exists(objCoopManager) && objCoopManager.slot_room[s_pid] != rm_id)
     {
         return 0;
     }

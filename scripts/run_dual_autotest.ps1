@@ -1,11 +1,12 @@
 <#
-  Wuppo Unattended Dual-Instance Automated Regression Suite (PATROL / CORE / FULL)
-  -Mode PATROL : 20-Boss & side-fight wake / damage-sync / clear / audio-radar patrol
-  -Mode CORE   : 10 non-Boss & cross-module core mechanism tests (CORE_01..CORE_10) + port-shift & legacy-pver precheck
-  -Mode FULL   : Runs CORE (10 items) + PATROL -Boss ALL (20 fights) = 30-item end-to-end regression
+  Wuppo Unattended Multi-Instance Automated Regression Suite (PATROL / CORE / QUAD / FULL)
+  -Mode PATROL : 20-Boss & side-fight wake / damage-sync / clear / audio-radar patrol (2 instances)
+  -Mode CORE   : 10 non-Boss & cross-module core mechanism tests (CORE_01..CORE_10) + port-shift & legacy-pver precheck (2 instances)
+  -Mode QUAD   : 5 4-player star-topology & authority baton-pass tests (QUAD_01..QUAD_05) across P1..P4 (4 instances)
+  -Mode FULL   : Runs CORE (10 items) + QUAD (5 items) + PATROL -Boss ALL (20 fights) = 35-item end-to-end regression
 #>
 param(
-    [ValidateSet("PATROL", "CORE", "FULL")]
+    [ValidateSet("PATROL", "CORE", "QUAD", "FULL")]
     [string]$Mode = "PATROL",
     [string]$Boss = "rm_9_13",
     [int]$TimeoutSec = 90,
@@ -13,6 +14,8 @@ param(
     [switch]$Unmute,
     [int]$HostSave = 1,
     [int]$ClientSave = 2,
+    [int]$Client3Save = 3,
+    [int]$Client4Save = 4,
     [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo"
 )
 
@@ -112,19 +115,32 @@ function Invoke-DualAutotestSingleMode {
     $reportMain   = Join-Path $logDir "coop_autotest_report.log"
     $reportHost   = Join-Path $logDir "coop_autotest_report_HOST.log"
     $reportClient = Join-Path $logDir "coop_autotest_report_CLIENT.log"
+    $reportP1     = Join-Path $logDir "coop_autotest_report_P1.log"
+    $reportP2     = Join-Path $logDir "coop_autotest_report_P2.log"
+    $reportP3     = Join-Path $logDir "coop_autotest_report_P3.log"
+    $reportP4     = Join-Path $logDir "coop_autotest_report_P4.log"
     $syncHost     = Join-Path $logDir "coop_autotest_sync_HOST.tmp"
     $syncClient   = Join-Path $logDir "coop_autotest_sync_CLIENT.tmp"
+    $syncP1       = Join-Path $logDir "coop_autotest_sync_P1.tmp"
+    $syncP2       = Join-Path $logDir "coop_autotest_sync_P2.tmp"
+    $syncP3       = Join-Path $logDir "coop_autotest_sync_P3.tmp"
+    $syncP4       = Join-Path $logDir "coop_autotest_sync_P4.tmp"
     $hostLog      = Join-Path $logDir "coop_debug_P1_host.log"
     $clientLog    = Join-Path $logDir "coop_debug_P2_client.log"
+    $client3Log   = Join-Path $logDir "coop_debug_P3_client.log"
+    $client4Log   = Join-Path $logDir "coop_debug_P4_client.log"
 
-    foreach ($rf in @($reportMain, $reportHost, $reportClient, $syncHost, $syncClient, $hostLog, $clientLog)) {
+    foreach ($rf in @($reportMain, $reportHost, $reportClient, $reportP1, $reportP2, $reportP3, $reportP4, $syncHost, $syncClient, $syncP1, $syncP2, $syncP3, $syncP4, $hostLog, $clientLog, $client3Log, $client4Log)) {
         if (Test-Path $rf) {
             Remove-Item $rf -Force -ErrorAction SilentlyContinue
         }
     }
 
     Write-Host "========================================================================" -ForegroundColor Cyan
-    if ($RunMode -eq "CORE") {
+    if ($RunMode -eq "QUAD") {
+        Write-Host "[Wuppo Quad-Instance QUAD] 5 Star-Topology 4P Suites (P1..P4) | Port=$Port | Mute=$muteVal | Timeout=${RunTimeoutSec}s" -ForegroundColor Cyan
+    }
+    elseif ($RunMode -eq "CORE") {
         Write-Host "[Wuppo Dual-Instance CORE] 10 Core Suites + Net Precheck | BasePort=$Port | Mute=$muteVal | Timeout=${RunTimeoutSec}s" -ForegroundColor Cyan
     }
     else {
@@ -138,8 +154,25 @@ function Invoke-DualAutotestSingleMode {
     $precheckOk = $true
     $hostProc = $null
     $clientProc = $null
+    $client3Proc = $null
+    $client4Proc = $null
+    $allProcs = @()
 
-    if ($RunMode -eq "CORE") {
+    if ($RunMode -eq "QUAD") {
+        $hostProc = Start-WuppoAutoInstance -Role "P1" -RunMode "QUAD" -RunBoss $RunBoss -SaveSlot $HostSave -ConnectPort $Port
+        Write-Host "[AutoTest] Launched P1 HOST   (PID=$($hostProc.Id), Save=$HostSave, Port=$Port)" -ForegroundColor Green
+        Start-Sleep -Milliseconds 450
+        $clientProc = Start-WuppoAutoInstance -Role "P2" -RunMode "QUAD" -RunBoss $RunBoss -SaveSlot $ClientSave -ConnectPort $Port
+        Write-Host "[AutoTest] Launched P2 CLIENT (PID=$($clientProc.Id), Save=$ClientSave, ConnectPort=$Port)" -ForegroundColor Green
+        Start-Sleep -Milliseconds 450
+        $client3Proc = Start-WuppoAutoInstance -Role "P3" -RunMode "QUAD" -RunBoss $RunBoss -SaveSlot $Client3Save -ConnectPort $Port
+        Write-Host "[AutoTest] Launched P3 CLIENT (PID=$($client3Proc.Id), Save=$Client3Save, ConnectPort=$Port)" -ForegroundColor Green
+        Start-Sleep -Milliseconds 450
+        $client4Proc = Start-WuppoAutoInstance -Role "P4" -RunMode "QUAD" -RunBoss $RunBoss -SaveSlot $Client4Save -ConnectPort $Port
+        Write-Host "[AutoTest] Launched P4 CLIENT (PID=$($client4Proc.Id), Save=$Client4Save, ConnectPort=$Port)" -ForegroundColor Green
+        $allProcs = @($hostProc, $clientProc, $client3Proc, $client4Proc)
+    }
+    elseif ($RunMode -eq "CORE") {
         $tcpBlocker = $null
         $udpBlocker = $null
         $boundPort = -1
@@ -199,6 +232,7 @@ function Invoke-DualAutotestSingleMode {
 
         $clientProc = Start-WuppoAutoInstance -Role "CLIENT" -RunMode "CORE" -RunBoss $RunBoss -SaveSlot $ClientSave -ConnectPort $clientConnectPort
         Write-Host "[AutoTest] Launched CLIENT (PID=$($clientProc.Id), Save=$ClientSave, ConnectPort=$clientConnectPort; runs native OldV1 pver=1 -> pkt=7,who=254 kick probe before P2 join)" -ForegroundColor Green
+        $allProcs = @($hostProc, $clientProc)
     }
     else {
         $hostProc = Start-WuppoAutoInstance -Role "HOST" -RunMode "PATROL" -RunBoss $RunBoss -SaveSlot $HostSave -ConnectPort $Port
@@ -206,10 +240,11 @@ function Invoke-DualAutotestSingleMode {
         Start-Sleep -Milliseconds 1500
         $clientProc = Start-WuppoAutoInstance -Role "CLIENT" -RunMode "PATROL" -RunBoss $RunBoss -SaveSlot $ClientSave -ConnectPort $Port
         Write-Host "[AutoTest] Launched CLIENT (PID=$($clientProc.Id), Save=$ClientSave)" -ForegroundColor Green
+        $allProcs = @($hostProc, $clientProc)
     }
 
     $timedOut = $false
-    while (-not $hostProc.HasExited -or -not $clientProc.HasExited) {
+    while (@($allProcs | Where-Object { $null -ne $_ -and (-not $_.HasExited) }).Count -gt 0) {
         if ($sw.Elapsed.TotalSeconds -ge $RunTimeoutSec) {
             $timedOut = $true
             break
@@ -220,7 +255,7 @@ function Invoke-DualAutotestSingleMode {
 
     if ($timedOut) {
         Write-Host "[AutoTest] TIMEOUT after ${RunTimeoutSec}s! Killing remaining Wuppo processes..." -ForegroundColor Red
-        foreach ($p in @($hostProc, $clientProc)) {
+        foreach ($p in $allProcs) {
             if ($null -ne $p -and (-not $p.HasExited)) {
                 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             }
@@ -228,7 +263,7 @@ function Invoke-DualAutotestSingleMode {
         Start-Sleep -Milliseconds 400
     }
 
-    foreach ($sf in @($syncHost, $syncClient)) {
+    foreach ($sf in @($syncHost, $syncClient, $syncP1, $syncP2, $syncP3, $syncP4)) {
         if (Test-Path $sf) {
             Remove-Item $sf -Force -ErrorAction SilentlyContinue
         }
@@ -253,7 +288,7 @@ function Invoke-DualAutotestSingleMode {
         $mergedLines.Add($precheckLine)
     }
 
-    foreach ($rf in @($reportMain, $reportHost, $reportClient)) {
+    foreach ($rf in @($reportMain, $reportHost, $reportClient, $reportP1, $reportP2, $reportP3, $reportP4)) {
         if (Test-Path $rf) {
             foreach ($ln in (Get-Content -Path $rf -Encoding UTF8)) {
                 $trimLn = $ln.Trim()
@@ -271,6 +306,7 @@ function Invoke-DualAutotestSingleMode {
     Write-Host "--- Consolidated $RunMode Report ($reportMain) ---" -ForegroundColor Cyan
     $bossRows = @()
     $coreRows = @()
+    $quadRows = @()
     foreach ($ln in $mergedLines) {
         $color = if ($ln -match "status=FAIL") { "Red" } elseif ($ln -match "status=PASS") { "Green" } else { "Gray" }
         Write-Host "  $ln" -ForegroundColor $color
@@ -297,9 +333,22 @@ function Invoke-DualAutotestSingleMode {
                 Detail = $Matches[4].Trim()
             }
         }
+        elseif ($ln -match "\[AUTOTEST_QUAD_RESULT\]\s+case=(\S+)\s+role=(\S+)\s+status=(\S+)\s+detail=(.+)$") {
+            $quadRows += [PSCustomObject]@{
+                Case   = $Matches[1]
+                Role   = $Matches[2]
+                Status = $Matches[3]
+                Detail = $Matches[4].Trim()
+            }
+        }
     }
 
-    if ($RunMode -eq "CORE" -and $coreRows.Count -gt 0) {
+    if ($RunMode -eq "QUAD" -and $quadRows.Count -gt 0) {
+        Write-Host ""
+        Write-Host "--- QUAD 5-Suite (4-Peer Star Topology) Summary Table ---" -ForegroundColor Cyan
+        ($quadRows | Sort-Object Case, Role | Format-Table -AutoSize | Out-String) | Write-Host
+    }
+    elseif ($RunMode -eq "CORE" -and $coreRows.Count -gt 0) {
         Write-Host ""
         Write-Host "--- CORE 10-Suite Summary Table ---" -ForegroundColor Cyan
         ($coreRows | Sort-Object Case, @{ Expression = { if ($_.Role -eq "HOST") { 0 } else { 1 } } } | Format-Table -AutoSize | Out-String) | Write-Host
@@ -311,10 +360,21 @@ function Invoke-DualAutotestSingleMode {
     }
 
     $logIssues = New-Object System.Collections.Generic.List[string]
-    foreach ($pair in @(
-        @{ Label = "HOST(P1)"; Path = $hostLog },
-        @{ Label = "CLIENT(P2)"; Path = $clientLog }
-    )) {
+    $auditPairs = if ($RunMode -eq "QUAD") {
+        @(
+            @{ Label = "HOST(P1)"; Path = $hostLog },
+            @{ Label = "CLIENT(P2)"; Path = $clientLog },
+            @{ Label = "CLIENT(P3)"; Path = $client3Log },
+            @{ Label = "CLIENT(P4)"; Path = $client4Log }
+        )
+    }
+    else {
+        @(
+            @{ Label = "HOST(P1)"; Path = $hostLog },
+            @{ Label = "CLIENT(P2)"; Path = $clientLog }
+        )
+    }
+    foreach ($pair in $auditPairs) {
         $lp = $pair.Path
         $lbl = $pair.Label
         if (-not (Test-Path $lp)) {
@@ -336,22 +396,38 @@ function Invoke-DualAutotestSingleMode {
         }
     }
 
-    $activeRows = if ($RunMode -eq "CORE") { $coreRows } else { $bossRows }
-    $hostRows   = @($activeRows | Where-Object { $_.Role -eq "HOST" })
-    $clientRows = @($activeRows | Where-Object { $_.Role -eq "CLIENT" })
-    $expectedMinCount = if ($RunMode -eq "CORE") { 10 } else { 1 }
-    $hasHostResult   = $hostRows.Count -ge $expectedMinCount
-    $hasClientResult = $clientRows.Count -ge $expectedMinCount
-    $anyRowFailed    = @($activeRows | Where-Object { $_.Status -ne "PASS" }).Count -gt 0
-    $hasDoneHost     = @($mergedLines | Where-Object { $_ -match "\[AUTOTEST_DONE\]\s+role=HOST" }).Count -gt 0
-    $hasDoneClient   = @($mergedLines | Where-Object { $_ -match "\[AUTOTEST_DONE\]\s+role=CLIENT" }).Count -gt 0
+    if ($RunMode -eq "QUAD") {
+        $allRolesOk = $true
+        foreach ($qr in @("P1", "P2", "P3", "P4")) {
+            $rCnt = @($quadRows | Where-Object { $_.Role -eq $qr }).Count
+            $rDone = @($mergedLines | Where-Object { $_ -match "\[AUTOTEST_DONE\]\s+role=$qr\b" }).Count -gt 0
+            if ($rCnt -lt 5 -or (-not $rDone)) {
+                $allRolesOk = $false
+                $logIssues.Add("${qr}: incomplete QUAD rows (count=$rCnt/5, done=$rDone)")
+            }
+        }
+        $anyQuadFailed = @($quadRows | Where-Object { $_.Status -ne "PASS" }).Count -gt 0
+        $overallPass = (-not $timedOut) -and $allRolesOk -and (-not $anyQuadFailed) -and ($logIssues.Count -eq 0)
+    }
+    else {
+        $activeRows = if ($RunMode -eq "CORE") { $coreRows } else { $bossRows }
+        $hostRows   = @($activeRows | Where-Object { $_.Role -eq "HOST" })
+        $clientRows = @($activeRows | Where-Object { $_.Role -eq "CLIENT" })
+        $expectedMinCount = if ($RunMode -eq "CORE") { 10 } else { 1 }
+        $hasHostResult   = $hostRows.Count -ge $expectedMinCount
+        $hasClientResult = $clientRows.Count -ge $expectedMinCount
+        $anyRowFailed    = @($activeRows | Where-Object { $_.Status -ne "PASS" }).Count -gt 0
+        $hasDoneHost     = @($mergedLines | Where-Object { $_ -match "\[AUTOTEST_DONE\]\s+role=HOST" }).Count -gt 0
+        $hasDoneClient   = @($mergedLines | Where-Object { $_ -match "\[AUTOTEST_DONE\]\s+role=CLIENT" }).Count -gt 0
 
-    $overallPass = (-not $timedOut) -and $precheckOk -and $hasHostResult -and $hasClientResult -and $hasDoneHost -and $hasDoneClient -and (-not $anyRowFailed) -and ($logIssues.Count -eq 0)
+        $overallPass = (-not $timedOut) -and $precheckOk -and $hasHostResult -and $hasClientResult -and $hasDoneHost -and $hasDoneClient -and (-not $anyRowFailed) -and ($logIssues.Count -eq 0)
+    }
 
     Write-Host ""
     if ($overallPass) {
+        $instLabel = if ($RunMode -eq "QUAD") { "4-instance star-topology" } else { "Dual-instance" }
         Write-Host ("========================================================================") -ForegroundColor Green
-        Write-Host ("[$RunMode VERDICT] PASS ({0:N1}s) - Dual-instance sync & audio clean!" -f $sw.Elapsed.TotalSeconds) -ForegroundColor Green
+        Write-Host ("[$RunMode VERDICT] PASS ({0:N1}s) - $instLabel sync & audio clean!" -f $sw.Elapsed.TotalSeconds) -ForegroundColor Green
         Write-Host ("========================================================================") -ForegroundColor Green
         return $true
     }
@@ -360,8 +436,10 @@ function Invoke-DualAutotestSingleMode {
         Write-Host ("[$RunMode VERDICT] FAIL ({0:N1}s)" -f $sw.Elapsed.TotalSeconds) -ForegroundColor Red
         if ($timedOut) { Write-Host "  - Timed out after ${RunTimeoutSec}s" -ForegroundColor Red }
         if (-not $precheckOk) { Write-Host "  - External network boundary precheck failed ($precheckLine)" -ForegroundColor Red }
-        if (-not $hasHostResult -or -not $hasDoneHost) { Write-Host "  - Missing HOST completion/result rows (count=$($hostRows.Count))" -ForegroundColor Red }
-        if (-not $hasClientResult -or -not $hasDoneClient) { Write-Host "  - Missing CLIENT completion/result rows (count=$($clientRows.Count))" -ForegroundColor Red }
+        if ($RunMode -ne "QUAD") {
+            if (-not $hasHostResult -or -not $hasDoneHost) { Write-Host "  - Missing HOST completion/result rows" -ForegroundColor Red }
+            if (-not $hasClientResult -or -not $hasDoneClient) { Write-Host "  - Missing CLIENT completion/result rows" -ForegroundColor Red }
+        }
         foreach ($iss in $logIssues) {
             Write-Host "  - $iss" -ForegroundColor Red
         }
@@ -372,20 +450,29 @@ function Invoke-DualAutotestSingleMode {
 
 if ($Mode -eq "FULL") {
     $coreTmo = if ($script:BoundTimeoutExplicit) { [Math]::Max($TimeoutSec, 240) } else { 240 }
+    $quadTmo = if ($script:BoundTimeoutExplicit) { [Math]::Max($TimeoutSec, 240) } else { 240 }
     $patrolBoss = if ($script:BoundBossExplicit) { $Boss } else { "ALL" }
     $patrolTmo = if ($script:BoundTimeoutExplicit) { [Math]::Max($TimeoutSec, 780) } else { 780 }
 
     $okCore = Invoke-DualAutotestSingleMode -RunMode "CORE" -RunBoss $Boss -RunTimeoutSec $coreTmo
     if (-not $okCore) { exit 1 }
 
+    $okQuad = Invoke-DualAutotestSingleMode -RunMode "QUAD" -RunBoss $Boss -RunTimeoutSec $quadTmo
+    if (-not $okQuad) { exit 1 }
+
     $okPatrol = Invoke-DualAutotestSingleMode -RunMode "PATROL" -RunBoss $patrolBoss -RunTimeoutSec $patrolTmo
     if (-not $okPatrol) { exit 1 }
 
     Write-Host ""
     Write-Host "========================================================================" -ForegroundColor Green
-    Write-Host "[FULL 30-SUITE VERDICT] PASS - CORE (10/10) + PATROL ($patrolBoss) ALL GREEN!" -ForegroundColor Green
+    Write-Host "[FULL 35-SUITE VERDICT] PASS - CORE (10/10) + QUAD (5/5) + PATROL ($patrolBoss) ALL GREEN!" -ForegroundColor Green
     Write-Host "========================================================================" -ForegroundColor Green
     exit 0
+}
+elseif ($Mode -eq "QUAD") {
+    $quadTmo = if ($script:BoundTimeoutExplicit) { $TimeoutSec } else { 240 }
+    $ok = Invoke-DualAutotestSingleMode -RunMode "QUAD" -RunBoss $Boss -RunTimeoutSec $quadTmo
+    if ($ok) { exit 0 } else { exit 1 }
 }
 elseif ($Mode -eq "CORE") {
     $coreTmo = if ($script:BoundTimeoutExplicit) { $TimeoutSec } else { 240 }

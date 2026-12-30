@@ -227,11 +227,7 @@ function scrCoopGetBossHpMultiplier()
                     {
                         if (local_elig) { pcount += 1; }
                     }
-                    else if (slot_room[i] == my_rm && !slot_in_boss[i] && !slot_boss_ready[i])
-                    {
-                        // 同房但尚未满足该 Boss 前置剧情的玩家不计入该 Boss 血量倍率
-                    }
-                    else
+                    else if (slot_room[i] == my_rm && (slot_in_boss[i] || slot_boss_ready[i]))
                     {
                         pcount += 1;
                     }
@@ -362,7 +358,7 @@ function scrCoopRelayPacketToRoomPeers(arg0, arg1, arg2, arg3)
         }
         for (var c = 2; c <= 4; c += 1)
         {
-            if (c != sender_pid && slot_active[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == rm_id)
+            if (c != sender_pid && slot_active[c] && slot_proto_ok[c] && slot_tcp_sock[c] >= 0 && slot_room[c] == rm_id)
             {
                 network_send_packet(slot_tcp_sock[c], buf, sz);
             }
@@ -1149,12 +1145,18 @@ function scrCoopApplyBossInitScaling(arg0, arg1, arg2)
         if (object_index == objBankkrentDefinitiveController && variable_instance_exists(id, "coop_orig_single_hp2") && coop_orig_single_hp2 > 0)
         {
             coop_base_hp2 = coop_orig_single_hp2;
+            coop_applied_mult = 1.0;
+        }
+        else if ((object_index == objAllFnakkersAreAMiniBossController || object_index == objSlabFnakkerBoss) && _eff_m > 1.01)
+        {
+            coop_base_hp2 = max(1, round(Hp[2] / _eff_m));
+            coop_applied_mult = _eff_m;
         }
         else
         {
-            coop_base_hp2 = max(1, round(Hp[2] / _eff_m));
+            coop_base_hp2 = max(1, Hp[2]);
+            coop_applied_mult = 1.0;
         }
-        coop_applied_mult = _eff_m;
         return raw_hp_extra;
     }
 

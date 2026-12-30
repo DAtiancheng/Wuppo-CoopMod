@@ -124,6 +124,10 @@ function scrCoopDrawMinimapPeers(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
                 peer_done[j] = true;
             }
         }
+        if (!variable_global_exists("coop_minimap_last_max_grp") || grp_cnt > global.coop_minimap_last_max_grp)
+        {
+            global.coop_minimap_last_max_grp = grp_cnt;
+        }
 
         var is_explored = false;
         var cell_spr = scrMinimapGetRoomSprite(cx_grid, cy_grid);

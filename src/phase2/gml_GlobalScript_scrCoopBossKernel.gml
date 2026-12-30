@@ -458,6 +458,39 @@ function scrCoopBossKernelIsSlotConnectedInRoom(arg0, arg1)
     return (objCoopManager.slot_active[pid] && objCoopManager.slot_room[pid] == rm_id);
 }
 
+function scrCoopBossKernelIsSlotDead(arg0)
+{
+    var pid = arg0;
+    if (pid < 1 || pid > 4 || !instance_exists(objCoopManager))
+    {
+        return false;
+    }
+    if (pid == global.coop_local_pid)
+    {
+        var local_is_dead = ((variable_global_exists("coop_downed") && global.coop_downed) || (instance_exists(objBobo) && objBobo.DEAD != 0));
+        objCoopManager.slot_dead[pid] = local_is_dead;
+        return local_is_dead;
+    }
+    return objCoopManager.slot_dead[pid];
+}
+
+function scrCoopBossKernelHasLivingSlotInRoom(arg0)
+{
+    var rm_id = arg0;
+    if (rm_id < 0 || !instance_exists(objCoopManager))
+    {
+        return false;
+    }
+    for (var s_i = 1; s_i <= 4; s_i += 1)
+    {
+        if (scrCoopBossKernelIsSlotConnectedInRoom(s_i, rm_id) && !scrCoopBossKernelIsSlotDead(s_i))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 function scrCoopBossKernelElectOwnerInRoom(arg0)
 {
     var rm_id = arg0;
@@ -467,6 +500,10 @@ function scrCoopBossKernelElectOwnerInRoom(arg0)
     }
 
     var local_in_boss = scrCoopIsLocalInActiveBossFight();
+    var best_act_alive_pid = 0;
+    var best_act_alive_seq = 2000000000;
+    var best_any_alive_pid = 0;
+    var best_any_alive_seq = 2000000000;
     var best_act_pid = 0;
     var best_act_seq = 2000000000;
     var best_any_pid = 0;
@@ -482,13 +519,24 @@ function scrCoopBossKernelElectOwnerInRoom(arg0)
                 seq_val = 1000000000 + s_i;
             }
             var in_boss = (s_i == global.coop_local_pid) ? local_in_boss : objCoopManager.slot_in_boss[s_i];
+            var is_dead = scrCoopBossKernelIsSlotDead(s_i);
             if (in_boss)
             {
+                if (!is_dead && (best_act_alive_pid == 0 || seq_val < best_act_alive_seq || (seq_val == best_act_alive_seq && s_i < best_act_alive_pid)))
+                {
+                    best_act_alive_seq = seq_val;
+                    best_act_alive_pid = s_i;
+                }
                 if (best_act_pid == 0 || seq_val < best_act_seq || (seq_val == best_act_seq && s_i < best_act_pid))
                 {
                     best_act_seq = seq_val;
                     best_act_pid = s_i;
                 }
+            }
+            if (!is_dead && (best_any_alive_pid == 0 || seq_val < best_any_alive_seq || (seq_val == best_any_alive_seq && s_i < best_any_alive_pid)))
+            {
+                best_any_alive_seq = seq_val;
+                best_any_alive_pid = s_i;
             }
             if (best_any_pid == 0 || seq_val < best_any_seq || (seq_val == best_any_seq && s_i < best_any_pid))
             {
@@ -498,6 +546,14 @@ function scrCoopBossKernelElectOwnerInRoom(arg0)
         }
     }
 
+    if (best_act_alive_pid > 0)
+    {
+        return best_act_alive_pid;
+    }
+    if (best_any_alive_pid > 0)
+    {
+        return best_any_alive_pid;
+    }
     if (best_act_pid > 0)
     {
         return best_act_pid;
@@ -530,21 +586,24 @@ function scrCoopBossKernelTryGetAuthorityPid(arg0)
         return 1;
     }
 
-    // 粘性同房控怪权：一旦锁定 owner_pid，只要该玩家未断线且仍在 rm_id 房间内，
-    // 即使处于 coop_downed / slot_dead 倒地状态也绝不移交控怪权！
+    // 粘性同房控怪权：一旦锁定 owner_pid，只要该玩家未断线、仍在 rm_id 房间内且仍存活（或同房已无其他存活玩家），保持锁定不抖动；
+    // 一旦当前 owner 倒地观战（coop_downed / slot_dead）且同房有存活队友，或离房/断线，立即按进房顺位无缝移交控怪权！
     // 注意：本读函数可能在 objCoopManager 收包上下文调用，重选后仅置 takeover_pending 标志，
     // 严禁在此处直接调用 op=4，统一交由下一帧 Boss 实例自身的 AuthorityStep 消费执行。
     if (global.coop_kboss_room == rm_id && global.coop_kboss_owner_pid >= 1 && global.coop_kboss_owner_pid <= 4)
     {
         var cur_owner = global.coop_kboss_owner_pid;
-        if (scrCoopBossKernelIsSlotConnectedInRoom(cur_owner, rm_id))
+        var owner_connected = scrCoopBossKernelIsSlotConnectedInRoom(cur_owner, rm_id);
+        var owner_downed_with_survivor = (owner_connected && scrCoopBossKernelIsSlotDead(cur_owner) && scrCoopBossKernelHasLivingSlotInRoom(rm_id));
+        if (owner_connected && !owner_downed_with_survivor)
         {
             return cur_owner;
         }
 
         var next_owner = scrCoopBossKernelElectOwnerInRoom(rm_id);
         global.coop_kboss_owner_pid = next_owner;
-        scrCoopLog("[KBOSS_AUTH] Sticky owner P" + string(cur_owner) + " left/disconnected in rm=" + string(rm_id) + " -> takeover P" + string(next_owner) + " kind=" + global.coop_bdrv_name[bkind]);
+        var _reason_s = owner_downed_with_survivor ? "downed" : "left/disconnected";
+        scrCoopLog("[KBOSS_AUTH] Sticky owner P" + string(cur_owner) + " " + _reason_s + " in rm=" + string(rm_id) + " -> takeover P" + string(next_owner) + " kind=" + global.coop_bdrv_name[bkind]);
         if (next_owner == global.coop_local_pid && scrCoopGetActualRoom() == rm_id)
         {
             global.coop_kboss_takeover_pending = true;
@@ -1076,7 +1135,7 @@ function scrCoopBossKernelSendSnapshot(arg0, arg1, arg2)
         {
             for (var c = 2; c <= 4; c += 1)
             {
-                if (slot_active[c] && slot_room[c] == my_rm && (slot_in_boss[c] || slot_boss_ready[c]))
+                if (slot_active[c] && slot_proto_ok[c] && slot_room[c] == my_rm && (slot_in_boss[c] || slot_boss_ready[c]))
                 {
                     scrCoopSendUdpOrTcpToPeer(c, tx_buf, sz);
                 }
@@ -1090,12 +1149,13 @@ function scrCoopBossKernelSendSnapshot(arg0, arg1, arg2)
     return 1;
 }
 
-function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
+function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2, arg3)
 {
     scrCoopBossEnsureKernelInited();
-    var buf = arg0;
-    var bsize = arg1;
-    var bkind = arg2;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    var bkind = arg3;
 
     if (bsize != 93)
     {
@@ -1140,11 +1200,31 @@ function scrCoopBossKernelHandleSnapshotPacket(arg0, arg1, arg2)
 
     if (global.coop_mode == 1 && instance_exists(objCoopManager))
     {
+        if (r_hp1 > 0 && objCoopManager.slot_room[s_pid] == rm_id)
+        {
+            if (!objCoopManager.slot_in_boss[s_pid])
+            {
+                scrCoopNoteSlotEnteredBoss(s_pid, rm_id);
+            }
+            objCoopManager.slot_in_boss[s_pid] = true;
+        }
+        var _allow_spawn_pkt = ((form_flags & 128) != 0);
+        var _force_tcp_b33 = (_allow_spawn_pkt || n_id != objCoopManager.udp_sock);
         for (var c = 2; c <= 4; c += 1)
         {
-            if (c != s_pid && objCoopManager.slot_active[c] && objCoopManager.slot_room[c] == rm_id && (objCoopManager.slot_in_boss[c] || objCoopManager.slot_boss_ready[c]))
+            if (c != s_pid && objCoopManager.slot_active[c] && objCoopManager.slot_proto_ok[c] && objCoopManager.slot_room[c] == rm_id && (_allow_spawn_pkt || objCoopManager.slot_in_boss[c] || objCoopManager.slot_boss_ready[c]))
             {
-                scrCoopSendUdpOrTcpToPeer(c, buf, bsize);
+                if (_force_tcp_b33)
+                {
+                    if (objCoopManager.slot_tcp_sock[c] >= 0)
+                    {
+                        network_send_packet(objCoopManager.slot_tcp_sock[c], buf, bsize);
+                    }
+                }
+                else
+                {
+                    scrCoopSendUdpOrTcpToPeer(c, buf, bsize);
+                }
             }
         }
     }
@@ -1448,6 +1528,14 @@ function scrCoopBossKernelHandleTriggerPacket(arg0, arg1, arg2)
     }
     if (global.coop_mode == 1)
     {
+        if (instance_exists(objCoopManager) && rhp1 > 0 && objCoopManager.slot_room[s_pid] == rm_id)
+        {
+            if (!objCoopManager.slot_in_boss[s_pid])
+            {
+                scrCoopNoteSlotEnteredBoss(s_pid, rm_id);
+            }
+            objCoopManager.slot_in_boss[s_pid] = true;
+        }
         scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
     }
     if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())
@@ -1590,6 +1678,16 @@ function scrCoopBossKernelHandleDefeatedPacket(arg0, arg1, arg2)
     }
     if (global.coop_mode == 1)
     {
+        if (instance_exists(objCoopManager))
+        {
+            for (var _ci = 1; _ci <= 4; _ci += 1)
+            {
+                if (objCoopManager.slot_room[_ci] == rm_id)
+                {
+                    objCoopManager.slot_in_boss[_ci] = false;
+                }
+            }
+        }
         scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
     }
     if (scrCoopIsInTitleScreen() || scrCoopGetActualRoom() != rm_id || scrCoopIsWipeFrozen())

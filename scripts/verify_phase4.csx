@@ -1010,8 +1010,25 @@ string launcherCsText = File.ReadAllText(Path.Combine(modRootVerify, "src", "lau
 string autotestPs1Text = File.ReadAllText(Path.Combine(modRootVerify, "scripts", "run_dual_autotest.ps1"));
 if (readmeDocText.Contains("贴身救援") || buildPs1Text.Contains("贴身可救援") || buildPs1Text.Contains("贴身救援") || launcherCsText.Contains("贴身救援") || !readmeDocText.Contains("预留"))
     throw new Exception("Regression: stale '贴身救援' text returned in README.md / build_portable_mod.ps1 / WuppoCoopLauncher.cs or pkt=37 reserved note missing!");
-if (!autotestPs1Text.Contains("\"PATROL\"") || !autotestPs1Text.Contains("\"CORE\"") || !autotestPs1Text.Contains("\"FULL\"") || !autotestPs1Text.Contains("[AUTOTEST_PRECHECK]"))
-    throw new Exception("Regression: scripts/run_dual_autotest.ps1 missing -Mode PATROL/CORE/FULL or [AUTOTEST_PRECHECK] port-shift & legacy-protocol precheck!");
+if (!autotestPs1Text.Contains("\"PATROL\"") || !autotestPs1Text.Contains("\"CORE\"") || !autotestPs1Text.Contains("\"QUAD\"") || !autotestPs1Text.Contains("\"FULL\"") || !autotestPs1Text.Contains("[AUTOTEST_PRECHECK]") || !autotestPs1Text.Contains("AUTOTEST_QUAD_RESULT"))
+    throw new Exception("Regression: scripts/run_dual_autotest.ps1 missing -Mode PATROL/CORE/QUAD/FULL, [AUTOTEST_PRECHECK], or AUTOTEST_QUAD_RESULT 4-peer star-topology parsing!");
+
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: 3-4 Player Star-Topology Relay, Downed BossAuthority Handover, Same-Room BossHP Scaling & QUAD 5-Suite Gate
+int originVerifyCoreCnt = gmlCoopCore.Split("scrCoopVerifyPeerPacketOrigin").Length - 1;
+int originVerifySyncCnt = gmlCoopBossSync.Split("scrCoopVerifyPeerPacketOrigin").Length - 1;
+int originVerifyDeathCnt = gmlDeathRevive_v.Split("scrCoopVerifyPeerPacketOrigin").Length - 1;
+int originVerifyEnemCnt = gmlCoopEnemies.Split("scrCoopVerifyPeerPacketOrigin").Length - 1;
+if (originVerifyCoreCnt < 6 || originVerifySyncCnt < 6 || originVerifyDeathCnt < 3 || originVerifyEnemCnt < 2 || !gmlCoopDebug.Contains("scrCoopVerifyPeerPacketOrigin"))
+    throw new Exception($"Regression: Star-topology packet origin auth missing across pkt=6/20..23/30..40 (core={originVerifyCoreCnt}, sync={originVerifySyncCnt}, death={originVerifyDeathCnt}, enem={originVerifyEnemCnt})!");
+if (!gmlBossKernel.Contains("scrCoopBossKernelIsSlotDead") || !gmlBossKernel.Contains("scrCoopBossKernelHasLivingSlotInRoom") || !gmlBossKernel.Contains("_allow_spawn_pkt") || !gmlBossKernel.Contains("_force_tcp_b33") || !gmlCoopEnemies.Contains("_force_tcp_e30") || !gmlCoopBossReg.Contains("!variable_instance_exists(id, \"coop_base_hp2\") || coop_base_hp2 <= 0"))
+    throw new Exception("Regression: scrCoopBossKernel / scrCoopEnemies / scrCoopBossRegistry missing downed BossAuthority handover, off-room Host TCP/spawn star-relay preservation, or late-joiner coop_base_hp2 preservation!");
+int idxBossMult = gmlCoopCombat.IndexOf("function scrCoopGetBossHpMultiplier");
+int idxBossMultEnd = idxBossMult >= 0 ? gmlCoopCombat.IndexOf("function ", idxBossMult + 30) : -1;
+string fnBossMult = idxBossMult >= 0 ? (idxBossMultEnd > idxBossMult ? gmlCoopCombat.Substring(idxBossMult, idxBossMultEnd - idxBossMult) : gmlCoopCombat.Substring(idxBossMult)) : "";
+if (!fnBossMult.Contains("slot_room[i] == my_rm && (slot_in_boss[i] || slot_boss_ready[i])") || fnBossMult.Contains("!slot_in_boss[i] && !slot_boss_ready[i]"))
+    throw new Exception("Regression: scrCoopGetBossHpMultiplier must count only same-room eligible peers (slot_room[i] == my_rm) and never count off-room/TitleScreen peers!");
+if (!gmlCoopDebug.Contains("scrCoopAutoTestTickQuadMode") || !gmlCoopDebug.Contains("[AUTOTEST_QUAD_RESULT]") || !gmlCoopDebug.Contains("QUAD_01") || !gmlCoopDebug.Contains("QUAD_05") || !gmlCoopCore.Contains("coop_autotest_suppress_all_tx"))
+    throw new Exception("Regression: QUAD 5-suite 4-instance star-topology autotest state machine (scrCoopAutoTestTickQuadMode / QUAD_01..QUAD_05) missing!");
 
 Console.WriteLine("[Verify-P4] Verified Phase 2C Finale BossKernel + BossDrvSimple + BossDrvMedium + BossDrvHeavy (17/17 Bosses V2=true, V1 Boss branches net-deleted, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

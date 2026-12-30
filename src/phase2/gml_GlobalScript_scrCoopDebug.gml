@@ -2599,18 +2599,27 @@ function scrCoopSendDebugInstaKill(arg0)
     return 1;
 }
 
-function scrCoopHandleDebugInstaKillPacket(arg0, arg1)
+function scrCoopHandleDebugInstaKillPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 6)
+    {
+        return 0;
+    }
     var s_pid = buffer_read(buf, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid))
+    {
+        return 0;
+    }
     var rm_id = buffer_read(buf, buffer_s16);
 
     if (!scrCoopIsDebugHotkeysAllowed() || !variable_global_exists("coop_debug_hotkeys") || !global.coop_debug_hotkeys)
     {
         return 0;
     }
-    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    if (rm_id < 0 || !room_exists(rm_id))
     {
         return 0;
     }
@@ -3091,34 +3100,51 @@ function scrCoopAutoTestEnsureInit()
     global.coop_autotest_pass_cnt = 0;
     global.coop_autotest_fail_cnt = 0;
     global.coop_autotest_suppress_udp = false;
+    global.coop_autotest_suppress_all_tx = false;
+    global.coop_at_probe5_sock = -1;
+    global.coop_at_probe5_kicked255 = false;
     global.coop_at_legacy_probe_active = false;
     global.coop_at_legacy_probe_kicked = false;
     global.coop_at_legacy_probe_done = false;
     global.coop_at_core_inited = false;
     global.coop_at_core_step = 0;
+    global.coop_at_quad_inited = false;
+    global.coop_at_quad_step = 0;
+    global.coop_at_quad_role_idx = 0;
     global.coop_at_peer_barrier_cache = 0;
+    for (var _qi = 1; _qi <= 4; _qi += 1)
+    {
+        global.coop_at_qbar_cache[_qi] = 0;
+    }
 
     if (!scrCoopIsDebugHotkeysAllowed())
     {
         return 0;
     }
     var _role = string_upper(scrCoopAutoTestReadEnvTrim("WUPPO_AUTOTEST_ROLE"));
-    if (_role != "HOST" && _role != "CLIENT")
+    if (_role != "HOST" && _role != "CLIENT" && _role != "P1" && _role != "P2" && _role != "P3" && _role != "P4")
     {
         return 0;
     }
     var _mode = string_upper(scrCoopAutoTestReadEnvTrim("WUPPO_AUTOTEST_MODE"));
-    if (_mode != "PATROL" && _mode != "CORE" && _mode != "STAGE")
+    if (_mode != "PATROL" && _mode != "CORE" && _mode != "QUAD" && _mode != "STAGE")
     {
         _mode = "STAGE";
     }
+    var _qidx = 0;
+    if (_role == "P1") { _qidx = 1; }
+    else if (_role == "P2") { _qidx = 2; }
+    else if (_role == "P3") { _qidx = 3; }
+    else if (_role == "P4") { _qidx = 4; }
+    global.coop_at_quad_role_idx = _qidx;
+
     var _port_s = scrCoopAutoTestReadEnvTrim("WUPPO_AUTOTEST_PORT");
     var _port = 25777;
     if (string_length(_port_s) > 0 && string_digits(_port_s) == _port_s)
     {
         _port = clamp(round(real(_port_s)), 1024, 65500);
     }
-    var _def_save = (_role == "HOST") ? 1 : 2;
+    var _def_save = (_qidx >= 1) ? _qidx : ((_role == "HOST") ? 1 : 2);
     var _save_s = scrCoopAutoTestReadEnvTrim("WUPPO_AUTOTEST_SAVE");
     var _pref_save = _def_save;
     if (string_length(_save_s) > 0 && string_digits(_save_s) == _save_s)
@@ -3134,7 +3160,7 @@ function scrCoopAutoTestEnsureInit()
     global.coop_autotest_active = true;
     global.coop_autotest_role = _role;
     global.coop_autotest_mode = _mode;
-    global.coop_autotest_patrol_active = (_mode == "PATROL" || _mode == "CORE");
+    global.coop_autotest_patrol_active = (_mode == "PATROL" || _mode == "CORE" || _mode == "QUAD");
     var _own_sync_fn = "coop_autotest_sync_" + _role + ".tmp";
     if (file_exists(_own_sync_fn))
     {
@@ -3151,10 +3177,20 @@ function scrCoopAutoTestEnsureInit()
     global.coop_log_level = 2;
     global.coop_host_port = _port;
     global.coop_join_addr = "127.0.0.1:" + string(_port);
-    if (_role == "HOST")
+    if (_role == "HOST" || _qidx == 1)
     {
         global.coop_nickname = "AutoP1";
         global.coop_color_idx = 1;
+    }
+    else if (_qidx == 3)
+    {
+        global.coop_nickname = "AutoP3";
+        global.coop_color_idx = 4;
+    }
+    else if (_qidx == 4)
+    {
+        global.coop_nickname = "AutoP4";
+        global.coop_color_idx = 5;
     }
     else
     {
@@ -5368,10 +5404,11 @@ function scrCoopAutoTestTickCoreMode()
     if (_cs == 62)
     {
         var _in_dk = (scrCoopGetActualRoom() == rm_24_402 && objCoopManager.debug_pending_warp_rm < 0 && objCoopManager.slot_room[_peer_pid] == rm_24_402);
-        if (!_in_dk)
+        if (global.coop_at_cm[10] == 0 && !_in_dk)
         {
-            if (_ct >= 90)
+            if (_ct >= 150)
             {
+                scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, _is_host ? 240 : 300, 260);
                 global.coop_at_core_step = 63;
                 global.coop_at_core_ticks = 0;
             }
@@ -5412,7 +5449,7 @@ function scrCoopAutoTestTickCoreMode()
                 global.coop_at_cm[2] = 1;
             }
         }
-        if (_dt >= 36)
+        if (_dt >= 40)
         {
             if (instance_exists(objBobo))
             {
@@ -5428,6 +5465,10 @@ function scrCoopAutoTestTickCoreMode()
     }
     if (_cs == 63)
     {
+        if (scrCoopGetActualRoom() != rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && _ct == 15)
+        {
+            scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, _is_host ? 240 : 300, 260);
+        }
         if (scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && _ct >= 6)
         {
             var _no_tint = (!objCoopManager.debug_dark_glow_active && !instance_exists(objDSfoodeffectMain) && instance_exists(objBobo) && objBobo.col[1] == 16777215);
@@ -5820,7 +5861,7 @@ function scrCoopAutoTestTickCoreMode()
     }
     if (_cs == 92)
     {
-        // Sub-item B: P1 dies -> spectates P2 (V2 sticky BossAuthority stays stable) -> surviving P2 gets pkt=36 & defeats Fishyboss -> P1 auto-revives at 45% HP
+        // Sub-item B: P1 dies -> spectates P2 & hands BossAuthority over to surviving P2 -> P2 gets pkt=36 & defeats Fishyboss -> P1 auto-revives at 45% HP
         if (_is_host)
         {
             if (_ct == 2 && instance_exists(objBobo))
@@ -5838,7 +5879,7 @@ function scrCoopAutoTestTickCoreMode()
             if (_ct >= 4 && global.coop_at_cm[2] == 0)
             {
                 var _sp_t = scrCoopGetSpectateTarget();
-                if (global.coop_downed && objBobo.DEAD == 1 && !objBobo.visible && _sp_t == objCoopManager.slot_avatar[2] && scrCoopGetBossAuthorityPid(rm_15_12) == 1)
+                if (global.coop_downed && objBobo.DEAD == 1 && !objBobo.visible && _sp_t == objCoopManager.slot_avatar[2] && scrCoopGetBossAuthorityPid(rm_15_12) == 2)
                 {
                     global.coop_at_cm[2] = 1;
                     scrCoopAutoTestWriteBarrier(92);
@@ -5853,7 +5894,7 @@ function scrCoopAutoTestTickCoreMode()
         else
         {
             scrCoopAutoTestKeepBoboAlive();
-            if (scrCoopAutoTestPeerReached(92) && objCoopManager.slot_dead[1])
+            if (scrCoopAutoTestPeerReached(92) && objCoopManager.slot_dead[1] && scrCoopAmIBossAuthority(rm_15_12))
             {
                 if (global.coop_at_cm[18] == 0 && instance_exists(objFishyboss))
                 {
@@ -5863,9 +5904,9 @@ function scrCoopAutoTestTickCoreMode()
                 }
                 else if (global.coop_at_cm[18] > 0)
                 {
-                    if (instance_exists(objFishyboss) && objFishyboss.Hp[1] > 0 && (_ct - global.coop_at_cm[18]) == 12)
+                    if (instance_exists(objFishyboss) && (_ct - global.coop_at_cm[18]) == 10)
                     {
-                        scrCoopTriggerDebugInstantKill();
+                        scrCoopExecuteLocalInstantKill();
                     }
                     if (!instance_exists(objFishyboss) || objFishyboss.Hp[1] <= 0 || (_ct - global.coop_at_cm[18]) >= 18)
                     {
@@ -6246,6 +6287,1234 @@ function scrCoopAutoTestTickCoreMode()
     return 0;
 }
 
+function scrCoopAutoTestQuadPeerReached(arg0, arg1)
+{
+    var _qpid = clamp(round(arg0), 1, 4);
+    var _need = round(arg1);
+    if (global.coop_at_qbar_cache[_qpid] >= _need)
+    {
+        return true;
+    }
+    var _fn = "coop_autotest_sync_P" + string(_qpid) + ".tmp";
+    if (!file_exists(_fn))
+    {
+        return false;
+    }
+    var _f = file_text_open_read(_fn);
+    if (_f >= 0)
+    {
+        var _s = file_text_read_string(_f);
+        file_text_close(_f);
+        var _dg = string_digits(_s);
+        if (string_length(_dg) > 0)
+        {
+            var _v = round(real(_dg));
+            if (_v > global.coop_at_qbar_cache[_qpid])
+            {
+                global.coop_at_qbar_cache[_qpid] = _v;
+            }
+        }
+    }
+    return (global.coop_at_qbar_cache[_qpid] >= _need);
+}
+
+function scrCoopAutoTestQuadAllReached(arg0, arg1)
+{
+    var _need = round(arg0);
+    var _mask = round(arg1);
+    for (var _qp = 1; _qp <= 4; _qp += 1)
+    {
+        if (((_mask >> (_qp - 1)) & 1) != 0)
+        {
+            if (_qp != global.coop_at_quad_role_idx && !scrCoopAutoTestQuadPeerReached(_qp, _need))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function scrCoopAutoTestEmitQuadResult(arg0, arg1, arg2)
+{
+    var _case_id = string(arg0);
+    var _logic_ok = arg1;
+    var _detail = string(arg2);
+    var _buzz_n = max(0, global.coop_ar_buzz_total_cnt - global.coop_at_core_buzz_base);
+    var _rst_n = max(0, global.coop_ar_bgm_restart_cnt - global.coop_at_core_rst_base);
+    var _exc_n = max(0, global.coop_ar_exc_cnt - global.coop_at_core_exc_base);
+    var _pass = (_logic_ok && _buzz_n == 0 && _rst_n == 0 && _exc_n == 0);
+    if (_pass)
+    {
+        global.coop_autotest_pass_cnt += 1;
+    }
+    else
+    {
+        global.coop_autotest_fail_cnt += 1;
+    }
+    var _st_s = _pass ? "PASS" : "FAIL";
+    var _line = "[AUTOTEST_QUAD_RESULT] case=" + _case_id
+        + " role=" + global.coop_autotest_role
+        + " status=" + _st_s
+        + " detail=" + _detail
+        + ",buzz=" + string(_buzz_n)
+        + ",bgm_rst=" + string(_rst_n)
+        + ",exc=" + string(_exc_n);
+    scrCoopAutoTestAppendReportLine(_line);
+    return _pass;
+}
+
+function scrCoopAutoTestTickQuadMode()
+{
+    var _qidx = global.coop_at_quad_role_idx;
+    if (!global.coop_at_quad_inited)
+    {
+        global.coop_at_quad_inited = true;
+        global.coop_at_quad_step = 10;
+        scrCoopAutoTestResetCoreMetrics();
+    }
+
+    var _qs = global.coop_at_quad_step;
+    global.coop_at_core_ticks += 1;
+    var _qt = global.coop_at_core_ticks;
+
+    // Keep Bobo alive except during deliberate P1 downed steps in QUAD_03 (_qs 32..34)
+    if (!(_qidx == 1 && (_qs == 32 || _qs == 33 || _qs == 34)) && !scrCoopIsInTitleScreen())
+    {
+        scrCoopAutoTestKeepBoboAlive();
+    }
+    if ((_qt mod 15) == 0 && (is_message() || instance_exists(objDialogueChoice)))
+    {
+        scrCancelAllDialoguesAndChoices();
+    }
+
+    // =========================================================================
+    // QUAD_01: 4/4 Handshake, 268B pkt=11 Sync, 3 Avatars, 5th TCP pkt=7 who=255 Kick & Minimap grp_cnt==3 Triangle
+    // =========================================================================
+    if (_qs == 10)
+    {
+        scrCoopAutoTestResetCoreMetrics();
+        global.coop_minimap_last_max_grp = 0;
+        global.coop_at_probe5_kicked255 = false;
+        scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 140 + (_qidx * 48), 280);
+        global.coop_at_quad_step = 11;
+        global.coop_at_core_ticks = 0;
+        return 1;
+    }
+    if (_qs == 11)
+    {
+        var _in16 = (scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && instance_exists(objBobo));
+        if (_in16 && _qt == 4)
+        {
+            scrCoopAutoTestPlaceBoboOpenAir(140 + (_qidx * 48), 280);
+        }
+        var _p11_bytes = (_qidx == 1) ? global.coop_last_pkt11_tx_bytes : global.coop_last_pkt11_rx_bytes;
+        var _av3_ok = (instance_number(obj_remote_wum) == 3);
+        for (var _ap = 1; _ap <= 4; _ap += 1)
+        {
+            if (_ap != _qidx)
+            {
+                var _av_chk = objCoopManager.slot_avatar[_ap];
+                if (_av_chk == noone || !instance_exists(_av_chk) || _av_chk.remote_room != rm_16_12)
+                {
+                    _av3_ok = false;
+                }
+            }
+        }
+        if (_in16 && global.coop_local_pid == _qidx && scrCoopOnlineCount() == 4 && scrCoopSameRoomCount() == 3 && _av3_ok && _p11_bytes == 268)
+        {
+            global.coop_at_cm[1] = 1;
+            scrCoopAutoTestWriteBarrier(111);
+        }
+        if ((global.coop_at_cm[1] == 1 && scrCoopAutoTestQuadAllReached(111, 15)) || _qt >= 240)
+        {
+            global.coop_at_quad_step = 12;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 12)
+    {
+        // P4 opens a 5th native GMS2 TCP socket to Host while 4/4 full -> must receive pkt=7 who=255 without dropping P1..P4
+        if (_qidx == 4)
+        {
+            if (_qt == 2)
+            {
+                global.coop_at_cm[10] = objCoopManager.host_last_seq;
+                global.coop_at_probe5_kicked255 = false;
+                global.coop_at_probe5_sock = network_create_socket(network_socket_tcp);
+                if (global.coop_at_probe5_sock >= 0)
+                {
+                    network_connect_async(global.coop_at_probe5_sock, "127.0.0.1", global.coop_autotest_port);
+                }
+            }
+            if (global.coop_at_probe5_kicked255 && objCoopManager.client_tcp_connected && scrCoopOnlineCount() == 4 && objCoopManager.host_last_seq > global.coop_at_cm[10])
+            {
+                global.coop_at_cm[2] = 1;
+                scrCoopAutoTestWriteBarrier(112);
+                scrCoopAutoTestWriteBarrier(113);
+            }
+        }
+        else
+        {
+            if (scrCoopAutoTestQuadPeerReached(4, 112) && scrCoopOnlineCount() == 4 && objCoopManager.slot_active[2] && objCoopManager.slot_active[3] && objCoopManager.slot_active[4])
+            {
+                global.coop_at_cm[2] = 1;
+                scrCoopAutoTestWriteBarrier(113);
+            }
+        }
+        if ((global.coop_at_cm[2] == 1 && scrCoopAutoTestQuadAllReached(113, 15)) || _qt >= 180)
+        {
+            if (global.coop_at_probe5_sock >= 0)
+            {
+                network_destroy(global.coop_at_probe5_sock);
+                global.coop_at_probe5_sock = -1;
+            }
+            if (_qidx >= 2)
+            {
+                scrCoopAutoTestGotoPlainRoom(rm_17_12, 17, 12, 180 + (_qidx * 36), 260);
+            }
+            global.coop_at_quad_step = 13;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 13)
+    {
+        // P1 in rm_16_12 views P2+P3+P4 co-located in rm_17_12 -> executes !center_busy && grp_cnt == 3 triangle minimap draw!
+        var _want_m13 = (_qidx == 1) ? rm_16_12 : rm_17_12;
+        var _ready13 = (scrCoopGetActualRoom() == _want_m13 && objCoopManager.debug_pending_warp_rm < 0
+            && objCoopManager.slot_room[1] == rm_16_12 && objCoopManager.slot_room[2] == rm_17_12 && objCoopManager.slot_room[3] == rm_17_12 && objCoopManager.slot_room[4] == rm_17_12);
+        if (_ready13 && global.coop_at_cm[11] == 0)
+        {
+            global.coop_at_cm[11] = _qt;
+            global.coop_minimap_last_max_grp = 0;
+            if (!instance_exists(objMinimap)) { instance_create(0, 0, objMinimap); }
+            if (!instance_exists(objPause)) { instance_create(0, 0, objPause); }
+        }
+        if (global.coop_at_cm[11] > 0 && (_qt - global.coop_at_cm[11]) >= 22)
+        {
+            var _need_grp = (_qidx == 1) ? 3 : 2;
+            if (instance_exists(objMinimap) && objMinimap.time >= 14 && global.coop_minimap_last_max_grp >= _need_grp)
+            {
+                global.coop_at_cm[3] = 1;
+            }
+            if (instance_exists(objPauseGameWindow)) { with (objPauseGameWindow) { instance_destroy(); } }
+            if (instance_exists(objPause)) { with (objPause) { ResumeGame = true; instance_destroy(); } }
+            if (instance_exists(objMinimap)) { with (objMinimap) { instance_destroy(); } }
+            var _ok_q1 = (global.coop_at_cm[1] == 1 && global.coop_at_cm[2] == 1 && global.coop_at_cm[3] == 1);
+            var _det_q1 = "pkt11_268b_av3=" + string(global.coop_at_cm[1]) + ",kick5_255=" + string(global.coop_at_cm[2]) + ",minimap_grp=" + string(global.coop_minimap_last_max_grp);
+            scrCoopAutoTestEmitQuadResult("QUAD_01", _ok_q1, _det_q1);
+            scrCoopAutoTestWriteBarrier(119);
+            global.coop_at_quad_step = 19;
+            global.coop_at_core_ticks = 0;
+        }
+        else if (_qt >= 220)
+        {
+            if (instance_exists(objPauseGameWindow)) { with (objPauseGameWindow) { instance_destroy(); } }
+            if (instance_exists(objPause)) { with (objPause) { ResumeGame = true; instance_destroy(); } }
+            if (instance_exists(objMinimap)) { with (objMinimap) { instance_destroy(); } }
+            scrCoopAutoTestEmitQuadResult("QUAD_01", false, "timeout_minimap_quad01");
+            scrCoopAutoTestWriteBarrier(119);
+            global.coop_at_quad_step = 19;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 19)
+    {
+        if (scrCoopAutoTestQuadAllReached(119, 15) || _qt >= 40)
+        {
+            global.coop_at_quad_step = 20;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+
+    // =========================================================================
+    // QUAD_02: Host-Absent Pure-Client Star-Topology Relay (P1/P4 @ rm_16_12; P2 Auth -> P1 Relay -> P3 Puppet @ rm_17_12 & rm_15_12)
+    // =========================================================================
+    if (_qs == 20)
+    {
+        scrCoopAutoTestResetCoreMetrics();
+        if (_qidx == 2)
+        {
+            scrCoopAutoTestGotoPlainRoom(rm_17_12, 17, 12, 190, 240);
+        }
+        else
+        {
+            scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 150 + (_qidx * 45), 280);
+        }
+        global.coop_at_quad_step = 21;
+        global.coop_at_core_ticks = 0;
+        return 1;
+    }
+    if (_qs == 21)
+    {
+        // P2 enters rm_17_12 first (RoomAuthority == 2), then P3 enters rm_17_12 second (Puppet), while P1 & P4 remain in rm_16_12
+        if (_qidx == 2)
+        {
+            if (global.coop_at_cm[10] == 0 && scrCoopGetActualRoom() == rm_17_12 && objCoopManager.debug_pending_warp_rm < 0
+                && objCoopManager.slot_room[1] == rm_16_12 && objCoopManager.slot_room[3] == rm_16_12 && objCoopManager.slot_room[4] == rm_16_12)
+            {
+                global.coop_at_cm[10] = 1;
+                scrCoopAutoTestSpawnCore05Fnak(180);
+                if (instance_exists(objFnakker1))
+                {
+                    with (instance_find(objFnakker1, 0)) { x = 340; y = 260; wspeed = 0; vsp = 0; Hp[2] = 90; Hp[1] = 90; }
+                }
+                objCoopManager.enemy_rx_seq[2] = 0;
+                scrCoopAutoTestWriteBarrier(211);
+            }
+            if (global.coop_at_cm[10] == 1 && scrCoopAutoTestQuadAllReached(212, 13))
+            {
+                scrCoopAutoTestWriteBarrier(212);
+                global.coop_at_quad_step = 22;
+                global.coop_at_core_ticks = 0;
+            }
+        }
+        else if (_qidx == 3)
+        {
+            if (global.coop_at_cm[10] == 0 && scrCoopAutoTestQuadPeerReached(2, 211) && objCoopManager.slot_room[2] == rm_17_12 && scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                global.coop_at_cm[10] = 1;
+                objCoopManager.enemy_rx_seq[2] = 0;
+                scrCoopAutoTestGotoPlainRoom(rm_17_12, 17, 12, 220, 240);
+            }
+            else if (global.coop_at_cm[10] == 1 && scrCoopGetActualRoom() == rm_17_12 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                if (global.coop_at_cm[18] == 0)
+                {
+                    global.coop_at_cm[18] = 1;
+                    scrCoopAutoTestSpawnCore05Fnak(215);
+                }
+                scrCoopAutoTestWriteBarrier(212);
+                if (scrCoopAutoTestQuadAllReached(212, 15))
+                {
+                    global.coop_at_quad_step = 22;
+                    global.coop_at_core_ticks = 0;
+                }
+            }
+        }
+        else
+        {
+            if (scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && scrCoopAutoTestQuadPeerReached(2, 211))
+            {
+                scrCoopAutoTestWriteBarrier(212);
+                if (scrCoopAutoTestQuadAllReached(212, 15))
+                {
+                    global.coop_at_quad_step = 22;
+                    global.coop_at_core_ticks = 0;
+                }
+            }
+        }
+        if (_qt >= 480)
+        {
+            scrCoopAutoTestWriteBarrier(212);
+            global.coop_at_quad_step = 22;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 22)
+    {
+        // P2 (RoomAuthority) waits until Host Roster confirms slot_room[3] == rm_17_12, then pushes pkt=30 + pkt=31 (objFnakRock) + pkt=20 (Gumball) via P1 relay -> P3 receives all 3 & kills Fnakker via pkt=21!
+        if (_qidx == 2)
+        {
+            if (objCoopManager.slot_room[3] == rm_17_12)
+            {
+                global.coop_at_cm[17] += 1;
+                var _rt22 = global.coop_at_cm[17];
+                if (scrCoopAmIRoomAuthority(rm_17_12))
+                {
+                    global.coop_at_cm[1] = 1;
+                }
+                if (!scrCoopAutoTestQuadPeerReached(3, 214) && instance_exists(objFnakker1))
+                {
+                    with (instance_find(objFnakker1, 0)) { x = 340; wspeed = 0; Hp[1] = max(Hp[1], 60); }
+                }
+                if (_rt22 == 2 || (_rt22 > 2 && (_rt22 mod 16) == 0 && !scrCoopAutoTestQuadPeerReached(3, 214)))
+                {
+                    scrCoopSendEnemySnapshotFullTcpNow();
+                }
+                if (_rt22 == 4 || (_rt22 > 4 && (_rt22 mod 20) == 0 && !scrCoopAutoTestQuadPeerReached(3, 214)))
+                {
+                    var _ox22 = instance_exists(objBobo) ? objBobo.x : 180;
+                    var _oy22 = instance_exists(objBobo) ? (objBobo.y - 28) : 210;
+                    var _rkx22 = _ox22 + 92;
+                    var _rky22 = _oy22 - 42;
+                    var _qrk = instance_create(_rkx22, _rky22, objFnakRock);
+                    if (instance_exists(_qrk))
+                    {
+                        _qrk.FRIENDLY = false;
+                        _qrk.Tx = _rkx22 - 64;
+                        _qrk.Ty = _rky22 - 36;
+                    }
+                    scrCoopAutoTestFireLocalWeaponProj(1, _ox22, _oy22, _ox22 - 80, _oy22 - 28);
+                    global.coop_at_cm[2] = 1;
+                    global.coop_at_cm[3] = 1;
+                }
+                if (scrCoopAutoTestQuadPeerReached(3, 214) && !instance_exists(objFnakker1))
+                {
+                    global.coop_at_cm[4] = 1;
+                    scrCoopAutoTestWriteBarrier(215);
+                }
+            }
+        }
+        else if (_qidx == 3)
+        {
+            if (scrCoopGetRoomAuthorityPid(rm_17_12) == 2 && objCoopManager.enemy_rx_seq[2] > 0 && instance_exists(objFnakker1))
+            {
+                var _p3_epup = false;
+                with (instance_find(objFnakker1, 0)) { _p3_epup = scrCoopIsEnemyPuppet(); }
+                if (_p3_epup) { global.coop_at_cm[1] = 1; }
+            }
+            if (instance_exists(objFnakRock))
+            {
+                with (objFnakRock) { if (variable_instance_exists(id, "coop_is_remote") && coop_is_remote) { global.coop_at_cm[2] = 1; } }
+            }
+            if (instance_exists(objBoboGumball))
+            {
+                with (objBoboGumball) { if (object_index == objBoboGumball && variable_instance_exists(id, "coop_is_remote") && coop_is_remote) { global.coop_at_cm[3] = 1; } }
+            }
+            if (global.coop_at_cm[11] == 0 && global.coop_at_cm[1] == 1 && global.coop_at_cm[2] == 1 && global.coop_at_cm[3] == 1 && instance_exists(objFnakker1))
+            {
+                global.coop_at_cm[11] = _qt;
+                scrCoopAutoTestWriteBarrier(214);
+                scrCoopAutoTestSpawnProbeGumball(instance_find(objFnakker1, 0), 250);
+            }
+            else if (global.coop_at_cm[11] > 0 && ((_qt - global.coop_at_cm[11]) mod 20) == 0 && instance_exists(objFnakker1))
+            {
+                scrCoopAutoTestSpawnProbeGumball(instance_find(objFnakker1, 0), 250);
+            }
+            if (global.coop_at_cm[11] > 0 && !instance_exists(objFnakker1))
+            {
+                global.coop_at_cm[4] = 1;
+                scrCoopAutoTestWriteBarrier(215);
+            }
+        }
+        else
+        {
+            // P1 (Host) & P4 remain in rm_16_12 with zero cross-room entity leakage
+            if (scrCoopGetActualRoom() == rm_16_12 && !instance_exists(objFnakRock))
+            {
+                global.coop_at_cm[1] = 1;
+                global.coop_at_cm[2] = 1;
+                global.coop_at_cm[3] = 1;
+                if (scrCoopAutoTestQuadPeerReached(2, 215) && scrCoopAutoTestQuadPeerReached(3, 215))
+                {
+                    global.coop_at_cm[4] = 1;
+                    scrCoopAutoTestWriteBarrier(215);
+                }
+            }
+        }
+        if ((global.coop_at_cm[4] == 1 && scrCoopAutoTestQuadAllReached(215, 15)) || _qt >= 480)
+        {
+            if (_qidx == 2 || _qidx == 3)
+            {
+                scrCoopAutoTestClearRoomEnemies();
+            }
+            global.coop_at_quad_step = 24;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 24)
+    {
+        // P1 & P4 stay in rm_16_12; P2 enters rm_15_12 first (BossAuthority == 2), P3 enters rm_15_12 second (Puppet), P2 wakes Fishyboss!
+        if (_qidx == 2)
+        {
+            if (global.coop_at_cm[13] == 0)
+            {
+                global.coop_at_cm[13] = 1;
+                objCoopManager.boss_rx_seq[2] = 0;
+                scrCoopAutoTestWarpRoom("rm_15_12");
+            }
+            else if (scrCoopGetActualRoom() == rm_15_12 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                if (!scrCoopAutoTestQuadPeerReached(3, 221) && !instance_exists(objFishyboss) && instance_exists(objFishyCreator) && instance_exists(objBobo) && point_distance(objBobo.x, objBobo.y, objFishyCreator.x, objFishyCreator.y) < 96)
+                {
+                    scrCoopAutoTestPlaceBoboOpenAir(max(96, objFishyCreator.x - 140), objBobo.y);
+                }
+                scrCoopAutoTestWriteBarrier(220);
+                if (scrCoopAutoTestQuadPeerReached(3, 221) && objCoopManager.slot_room[3] == rm_15_12)
+                {
+                    global.coop_at_cm[14] += 1;
+                    if (global.coop_at_cm[14] >= 10 && !instance_exists(objFishyboss) && instance_exists(objFishyCreator) && instance_exists(objBobo) && (global.coop_at_cm[14] mod 12) == 0)
+                    {
+                        objBobo.x = objFishyCreator.x;
+                        objBobo.y = objFishyCreator.y;
+                    }
+                    if (instance_exists(objFishyboss) && scrCoopGetBossAuthorityPid(rm_15_12) == 2)
+                    {
+                        global.coop_at_cm[12] = objFishyboss.Hp[1];
+                        scrCoopAutoTestWriteBarrier(222);
+                    }
+                }
+            }
+        }
+        else if (_qidx == 3)
+        {
+            if (global.coop_at_cm[13] == 0 && scrCoopAutoTestQuadPeerReached(2, 220) && objCoopManager.slot_room[2] == rm_15_12)
+            {
+                global.coop_at_cm[13] = 1;
+                objCoopManager.boss_rx_seq[2] = 0;
+                scrCoopAutoTestWarpRoom("rm_15_12");
+            }
+            else if (global.coop_at_cm[13] == 1 && scrCoopGetActualRoom() == rm_15_12 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                if (!instance_exists(objFishyboss) && instance_exists(objFishyCreator) && instance_exists(objBobo) && point_distance(objBobo.x, objBobo.y, objFishyCreator.x, objFishyCreator.y) < 96)
+                {
+                    scrCoopAutoTestPlaceBoboOpenAir(max(96, objFishyCreator.x - 140), objBobo.y);
+                }
+                scrCoopAutoTestWriteBarrier(221);
+                if (instance_exists(objFishyboss) && scrCoopGetBossAuthorityPid(rm_15_12) == 2)
+                {
+                    global.coop_at_cm[12] = objFishyboss.Hp[1];
+                    scrCoopAutoTestWriteBarrier(222);
+                }
+            }
+        }
+        else
+        {
+            if (scrCoopGetActualRoom() == rm_16_12 && scrCoopAutoTestQuadPeerReached(2, 222) && scrCoopAutoTestQuadPeerReached(3, 222))
+            {
+                if (_qidx == 1 && objCoopManager.slot_in_boss[2])
+                {
+                    global.coop_at_cm[5] = 1;
+                }
+                else if (_qidx == 4)
+                {
+                    global.coop_at_cm[5] = 1;
+                }
+                scrCoopAutoTestWriteBarrier(222);
+            }
+        }
+        if (scrCoopAutoTestQuadAllReached(222, 15) && (_qidx == 1 || _qidx == 4 || instance_exists(objFishyboss)))
+        {
+            global.coop_at_quad_step = 25;
+            global.coop_at_core_ticks = 0;
+        }
+        else if (_qt >= 1200)
+        {
+            scrCoopAutoTestEmitQuadResult("QUAD_02", false, "timeout_wake_fishy_quad02");
+            scrCoopAutoTestWriteBarrier(229);
+            global.coop_at_quad_step = 29;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 25)
+    {
+        // Verify pkt=35/33/34/21/22/39 relayed P2 <-> P1 (in rm_16_12) <-> P3!
+        if (_qidx == 2)
+        {
+            if (instance_exists(objFishyboss) && scrCoopAmIBossAuthority(rm_15_12))
+            {
+                global.coop_at_cm[5] = 1;
+                if (_qt == 3 || _qt == 14)
+                {
+                    with (instance_find(objFishyboss, 0))
+                    {
+                        move = 2;
+                        sprite_index = sprSuperFishySpew;
+                        alarmSet(1, 1);
+                    }
+                    scrCoopSendBossSnapshotNow(false, 0);
+                }
+                if (instance_exists(objFishyBossBlop))
+                {
+                    global.coop_at_cm[6] = 1;
+                }
+                if (global.coop_at_cm[12] > 0 && objFishyboss.Hp[1] < (global.coop_at_cm[12] - 5))
+                {
+                    global.coop_at_cm[7] = 1;
+                }
+            }
+            if (global.coop_at_cm[15] == 0 && scrCoopAutoTestQuadPeerReached(3, 225) && global.coop_at_cm[7] == 1)
+            {
+                global.coop_at_cm[15] = 1;
+                scrCoopExecuteLocalInstantKill();
+            }
+            if (global.coop_at_cm[15] == 1 && (!instance_exists(objFishyboss) || objFishyboss.Hp[1] <= 0) && global.boss[1] == 1)
+            {
+                global.coop_at_cm[8] = 1;
+                scrCoopAutoTestWriteBarrier(228);
+            }
+        }
+        else if (_qidx == 3)
+        {
+            if (instance_exists(objFishyboss) && scrCoopGetBossAuthorityPid(rm_15_12) == 2 && objCoopManager.boss_rx_seq[2] > 0)
+            {
+                global.coop_at_cm[5] = 1;
+            }
+            if (instance_exists(objFishyBossBlop))
+            {
+                global.coop_at_cm[6] = 1;
+            }
+            if (global.coop_at_cm[16] == 0 && global.coop_at_cm[5] == 1 && global.coop_at_cm[6] == 1 && _qt >= 10 && instance_exists(objFishyboss))
+            {
+                global.coop_at_cm[16] = 1;
+                var _chip_d = max(12, round(objFishyboss.Hp[2] * 0.2));
+                scrCoopAutoTestSpawnProbeGumball(instance_find(objFishyboss, 0), _chip_d);
+            }
+            if (global.coop_at_cm[16] == 1 && instance_exists(objFishyboss) && global.coop_at_cm[12] > 0 && objFishyboss.Hp[1] < (global.coop_at_cm[12] - 5))
+            {
+                global.coop_at_cm[7] = 1;
+                scrCoopAutoTestWriteBarrier(225);
+            }
+            if (global.coop_at_cm[7] == 1 && (!instance_exists(objFishyboss) || objFishyboss.Hp[1] <= 0) && global.boss[1] == 1)
+            {
+                global.coop_at_cm[8] = 1;
+                scrCoopAutoTestWriteBarrier(228);
+            }
+        }
+        else
+        {
+            if (scrCoopGetActualRoom() == rm_16_12 && !instance_exists(objFishyboss) && scrCoopAutoTestQuadPeerReached(2, 228) && scrCoopAutoTestQuadPeerReached(3, 228))
+            {
+                global.coop_at_cm[6] = 1;
+                global.coop_at_cm[7] = 1;
+                if (_qidx == 1 && !objCoopManager.slot_in_boss[2])
+                {
+                    global.coop_at_cm[8] = 1;
+                }
+                else if (_qidx == 4)
+                {
+                    global.coop_at_cm[8] = 1;
+                }
+                scrCoopAutoTestWriteBarrier(228);
+            }
+        }
+        if ((global.coop_at_cm[8] == 1 && scrCoopAutoTestQuadAllReached(228, 15)) || _qt >= 480)
+        {
+            var _ok_q2 = (global.coop_at_cm[1] == 1 && global.coop_at_cm[2] == 1 && global.coop_at_cm[3] == 1 && global.coop_at_cm[4] == 1
+                && global.coop_at_cm[5] == 1 && global.coop_at_cm[6] == 1 && global.coop_at_cm[7] == 1 && global.coop_at_cm[8] == 1);
+            var _det_q2 = "ow_relay=" + string(global.coop_at_cm[1] & global.coop_at_cm[2] & global.coop_at_cm[3] & global.coop_at_cm[4])
+                + "(" + string(global.coop_at_cm[1]) + string(global.coop_at_cm[2]) + string(global.coop_at_cm[3]) + string(global.coop_at_cm[4]) + ")"
+                + ",boss_trig_snap=" + string(global.coop_at_cm[5])
+                + ",bproj34=" + string(global.coop_at_cm[6])
+                + ",dmg21_22=" + string(global.coop_at_cm[7])
+                + ",clear39=" + string(global.coop_at_cm[8]);
+            scrCoopAutoTestEmitQuadResult("QUAD_02", _ok_q2, _det_q2);
+            scrCoopAutoTestWriteBarrier(229);
+            global.coop_at_quad_step = 29;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 29)
+    {
+        if (scrCoopAutoTestQuadAllReached(229, 15) || _qt >= 40)
+        {
+            global.coop_at_quad_step = 30;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+
+    // =========================================================================
+    // QUAD_03: 4P BossAuthority 3-Stage Baton Pass (P1 Downed -> P2 Disconnects -> P3 Kills & P1 45% Auto-Revives)
+    // =========================================================================
+    if (_qs == 30)
+    {
+        scrCoopAutoTestResetCoreMetrics();
+        global.coop_at_cm[19] = current_time;
+        // Reset everyone to rm_16_12 first so rm_15_12 entry order P1 -> P2 -> P3 -> P4 is 100% fresh
+        scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 150 + (_qidx * 45), 280);
+        global.coop_at_quad_step = 31;
+        global.coop_at_core_ticks = 0;
+        return 1;
+    }
+    if (_qs == 31)
+    {
+        if (global.coop_at_cm[10] == 0 && scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0)
+        {
+            scrCoopAutoTestWriteBarrier(305);
+            var _all_reset_16 = (scrCoopAutoTestQuadAllReached(305, 15)
+                && objCoopManager.slot_room[1] == rm_16_12 && objCoopManager.slot_room[2] == rm_16_12
+                && objCoopManager.slot_room[3] == rm_16_12 && objCoopManager.slot_room[4] == rm_16_12);
+            if (_qidx == 1 && _all_reset_16)
+            {
+                global.coop_at_cm[10] = 1;
+                scrCoopAutoTestWarpRoom("rm_15_12");
+            }
+            else if (_qidx == 2 && scrCoopAutoTestQuadPeerReached(1, 311) && objCoopManager.slot_room[1] == rm_15_12)
+            {
+                global.coop_at_cm[10] = 1;
+                scrCoopAutoTestWarpRoom("rm_15_12");
+            }
+            else if (_qidx == 3 && scrCoopAutoTestQuadPeerReached(2, 312) && objCoopManager.slot_room[2] == rm_15_12)
+            {
+                global.coop_at_cm[10] = 1;
+                scrCoopAutoTestWarpRoom("rm_15_12");
+            }
+            else if (_qidx == 4 && scrCoopAutoTestQuadPeerReached(3, 313) && objCoopManager.slot_room[3] == rm_15_12)
+            {
+                global.coop_at_cm[10] = 1;
+                scrCoopAutoTestWarpRoom("rm_15_12");
+            }
+        }
+        if (global.coop_at_cm[10] == 1 && scrCoopGetActualRoom() == rm_15_12 && objCoopManager.debug_pending_warp_rm < 0)
+        {
+            if (!instance_exists(objFishyboss) && instance_exists(objFishyCreator) && instance_exists(objBobo) && (_qidx >= 2 || !scrCoopAutoTestQuadPeerReached(4, 314)))
+            {
+                if (point_distance(objBobo.x, objBobo.y, objFishyCreator.x, objFishyCreator.y) < 96)
+                {
+                    scrCoopAutoTestPlaceBoboOpenAir(max(96, objFishyCreator.x - 160 + (_qidx * 12)), objBobo.y);
+                }
+            }
+            if (global.coop_at_cm[11] == 0)
+            {
+                global.coop_at_cm[11] = 1;
+                objCoopManager.boss_rx_seq[2] = 0;
+                objCoopManager.boss_rx_seq[3] = 0;
+                scrCoopAutoTestWriteBarrier(310 + _qidx);
+            }
+            if (_qidx == 1 && scrCoopAutoTestQuadPeerReached(4, 314)
+                && objCoopManager.slot_room[2] == rm_15_12 && objCoopManager.slot_room[3] == rm_15_12 && objCoopManager.slot_room[4] == rm_15_12)
+            {
+                global.coop_at_cm[12] += 1;
+                if (global.coop_at_cm[12] >= 10 && !instance_exists(objFishyboss) && instance_exists(objFishyCreator) && instance_exists(objBobo) && (global.coop_at_cm[12] mod 12) == 0)
+                {
+                    objBobo.x = objFishyCreator.x;
+                    objBobo.y = objFishyCreator.y;
+                }
+            }
+            if (instance_exists(objFishyboss) && scrCoopGetBossAuthorityPid(rm_15_12) == 1)
+            {
+                global.coop_at_cm[1] = 1;
+                scrCoopAutoTestWriteBarrier(316);
+            }
+        }
+        if (global.coop_at_cm[1] == 1 && scrCoopAutoTestQuadAllReached(316, 15))
+        {
+            global.coop_at_quad_step = 32;
+            global.coop_at_core_ticks = 0;
+        }
+        else if ((current_time - global.coop_at_cm[19]) >= 32000)
+        {
+            scrCoopAutoTestEmitQuadResult("QUAD_03", false, "timeout_wake_fishy_quad03");
+            scrCoopAutoTestWriteBarrier(345);
+            global.coop_at_quad_step = 39;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 32)
+    {
+        // Hop 1: P1 dies into coop_downed -> BossAuthority seamlessly hands over to P2 while P3 & P4 remain Puppets!
+        if (_qidx == 1)
+        {
+            if (_qt == 2 && instance_exists(objBobo))
+            {
+                with (objBobo)
+                {
+                    if (curItem != 1) { curItem = 1; scrWepAdObj(); }
+                    Hp[2] = 100;
+                    Hp[1] = 0;
+                    DEAD = 0;
+                    visible = true;
+                    scrBoboDead();
+                }
+            }
+            if (_qt >= 4 && global.coop_downed && objBobo.DEAD == 1 && !objBobo.visible && scrCoopGetBossAuthorityPid(rm_15_12) == 2 && objCoopManager.boss_rx_seq[2] > 0)
+            {
+                global.coop_at_cm[2] = 1;
+                scrCoopAutoTestWriteBarrier(320);
+            }
+        }
+        else if (_qidx == 2)
+        {
+            if (objCoopManager.slot_dead[1] && scrCoopAmIBossAuthority(rm_15_12) && scrCoopGetBossAuthorityPid(rm_15_12) == 2)
+            {
+                if ((_qt mod 6) == 0)
+                {
+                    scrCoopSendBossSnapshotNow(true, 0);
+                }
+                global.coop_at_cm[2] = 1;
+                scrCoopAutoTestWriteBarrier(320);
+            }
+        }
+        else
+        {
+            if (objCoopManager.slot_dead[1] && scrCoopGetBossAuthorityPid(rm_15_12) == 2 && !scrCoopAmIBossAuthority(rm_15_12) && objCoopManager.boss_rx_seq[2] > 0)
+            {
+                global.coop_at_cm[2] = 1;
+                scrCoopAutoTestWriteBarrier(320);
+            }
+        }
+        if ((global.coop_at_cm[2] == 1 && scrCoopAutoTestQuadAllReached(320, 15)) || _qt >= 480)
+        {
+            global.coop_at_quad_step = 33;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 33)
+    {
+        // Hop 2: Current BossAuthority P2 disconnects -> sticky owner_pid=2 immediately releases & hands over to surviving P3 without false PartyWipe; then P2 rejoins!
+        if (_qidx == 2)
+        {
+            if (_qt == 2)
+            {
+                scrCoopDisconnect("");
+            }
+            if (global.coop_at_cm[14] == 0 && _qt >= 8 && scrCoopAutoTestQuadAllReached(330, 13))
+            {
+                global.coop_at_cm[14] = 1;
+                scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 220, 280);
+                scrCoopStartJoinDirect("127.0.0.1", global.coop_autotest_port, false, "");
+            }
+            if (global.coop_at_cm[14] == 1 && objCoopManager.client_tcp_connected && global.coop_local_pid == 2 && scrCoopOnlineCount() == 4)
+            {
+                global.coop_at_cm[3] = 1;
+                scrCoopAutoTestWriteBarrier(332);
+            }
+        }
+        else
+        {
+            if (!objCoopManager.slot_active[2] && !instance_exists(objDSreturntocheckpoint) && scrCoopGetBossAuthorityPid(rm_15_12) == 3)
+            {
+                if (_qidx == 3 && scrCoopAmIBossAuthority(rm_15_12))
+                {
+                    if ((_qt mod 6) == 0)
+                    {
+                        scrCoopSendBossSnapshotNow(true, 0);
+                    }
+                    global.coop_at_cm[15] = 1;
+                    scrCoopAutoTestWriteBarrier(330);
+                }
+                else if (_qidx != 3 && objCoopManager.boss_rx_seq[3] > 0)
+                {
+                    global.coop_at_cm[15] = 1;
+                    scrCoopAutoTestWriteBarrier(330);
+                }
+            }
+            if (global.coop_at_cm[15] == 1 && scrCoopAutoTestQuadPeerReached(2, 332) && objCoopManager.slot_active[2] && scrCoopOnlineCount() == 4 && scrCoopGetBossAuthorityPid(rm_15_12) == 3 && !instance_exists(objDSreturntocheckpoint))
+            {
+                global.coop_at_cm[3] = 1;
+                scrCoopAutoTestWriteBarrier(332);
+            }
+        }
+        if ((global.coop_at_cm[3] == 1 && scrCoopAutoTestQuadAllReached(332, 15)) || _qt >= 720)
+        {
+            if (_qidx == 2 && global.coop_mode == 0)
+            {
+                scrCoopStartJoinDirect("127.0.0.1", global.coop_autotest_port, false, "");
+            }
+            global.coop_at_quad_step = 34;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 34)
+    {
+        // Finale: P3 (BossAuthority) kills Fishyboss -> pkt=39 relayed via P1 -> downed P1 auto-revives at 45% HP!
+        if (_qidx == 3 && (_qt == 2 || (_qt == 20 && instance_exists(objFishyboss) && objFishyboss.Hp[1] > -900)))
+        {
+            scrCoopExecuteLocalInstantKill();
+        }
+        if (_qidx == 1)
+        {
+            if (!global.coop_downed && instance_exists(objBobo) && objBobo.DEAD == 0 && objBobo.visible && objBobo.Hp[1] >= round(objBobo.Hp[2] * 0.45))
+            {
+                global.coop_at_cm[4] = 1;
+                scrCoopAutoTestWriteBarrier(339);
+            }
+        }
+        else if (_qidx == 2)
+        {
+            if (scrCoopAutoTestQuadPeerReached(1, 339) && !objCoopManager.slot_dead[1] && scrCoopOnlineCount() == 4)
+            {
+                global.coop_at_cm[4] = 1;
+                scrCoopAutoTestWriteBarrier(339);
+            }
+        }
+        else
+        {
+            if ((!instance_exists(objFishyboss) || objFishyboss.Hp[1] <= 0) && global.boss[1] == 1 && scrCoopAutoTestQuadPeerReached(1, 339) && !objCoopManager.slot_dead[1])
+            {
+                global.coop_at_cm[4] = 1;
+                scrCoopAutoTestWriteBarrier(339);
+            }
+        }
+        if ((global.coop_at_cm[4] == 1 && scrCoopAutoTestQuadAllReached(339, 15)) || _qt >= 480)
+        {
+            var _ok_q3 = (global.coop_at_cm[1] == 1 && global.coop_at_cm[2] == 1 && global.coop_at_cm[3] == 1 && global.coop_at_cm[4] == 1);
+            var _det_q3 = "init_p1=" + string(global.coop_at_cm[1])
+                + ",hop1_down_to_p2=" + string(global.coop_at_cm[2])
+                + ",hop2_dc_to_p3=" + string(global.coop_at_cm[3])
+                + ",p3_kill_p1_rev45=" + string(global.coop_at_cm[4]);
+            scrCoopAutoTestEmitQuadResult("QUAD_03", _ok_q3, _det_q3);
+            scrCoopAutoTestWriteBarrier(345);
+            global.coop_at_quad_step = 39;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 39)
+    {
+        if (scrCoopAutoTestQuadAllReached(345, 15) || _qt >= 40)
+        {
+            global.coop_at_quad_step = 40;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+
+    // =========================================================================
+    // QUAD_04: Mid-Fight 3rd/4th Player Room Entry/Exit Dynamic Boss HP Scaling (1.5x -> 2.0x -> 2.5x -> 2.0x) + 4P Barrage Cap == 5
+    // =========================================================================
+    if (_qs == 40)
+    {
+        scrCoopAutoTestResetCoreMetrics();
+        if (_qidx == 1)
+        {
+            global.coop_boss_scale_mode = 1;
+            scrCoopBroadcastRoster();
+            global.coop_debug_warp_target_name = "rm_11_8";
+            scrCoopAutoTestWarpRoom("rm_11_8");
+        }
+        else
+        {
+            scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 160 + (_qidx * 45), 280);
+        }
+        global.coop_at_quad_step = 41;
+        global.coop_at_core_ticks = 0;
+        return 1;
+    }
+    if (_qs == 41)
+    {
+        // Step 41: P1 + P2 in rm_11_8 while P3 + P4 are in rm_16_12 -> wake objDustboss -> verify 1.5x (NOT 2.5x!)
+        if (_qidx == 1)
+        {
+            if (scrCoopGetActualRoom() == rm_11_8 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                scrCoopAutoTestWriteBarrier(410);
+                if (objCoopManager.slot_room[2] == rm_11_8 && objCoopManager.slot_room[3] == rm_16_12 && objCoopManager.slot_room[4] == rm_16_12)
+                {
+                    if (!instance_exists(objDustboss) && instance_exists(objDUSTBALL) && (_qt mod 15) == 5)
+                    {
+                        scrCoopAutoTestSpawnProbeGumball(instance_find(objDUSTBALL, 0), 35);
+                    }
+                    if (instance_exists(objDustboss) && instance_exists(objBossHP) && abs(scrCoopGetBossHpMultiplier() - 1.5) < 0.02)
+                    {
+                        objCoopManager.boss_sync_tick = 20;
+                        var _b15 = objDustboss.coop_base_hp2;
+                        if (_b15 > 0 && abs(objBossHP.HpMax - round(_b15 * 1.5)) <= 2)
+                        {
+                            global.coop_at_cm[10] = _b15;
+                            global.coop_at_cm[1] = 1;
+                            scrCoopAutoTestWriteBarrier(415);
+                        }
+                    }
+                }
+            }
+        }
+        else if (_qidx == 2)
+        {
+            if (global.coop_at_cm[11] == 0 && scrCoopAutoTestQuadPeerReached(1, 410) && objCoopManager.slot_room[1] == rm_11_8 && scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                global.coop_at_cm[11] = 1;
+                global.coop_debug_warp_target_name = "rm_11_8";
+                scrCoopAutoTestWarpRoom("rm_11_8");
+            }
+            else if (global.coop_at_cm[11] == 1 && scrCoopGetActualRoom() == rm_11_8 && objCoopManager.debug_pending_warp_rm < 0)
+            {
+                if (instance_exists(objDustboss) && instance_exists(objBossHP) && abs(scrCoopGetBossHpMultiplier() - 1.5) < 0.02 && objBossHP.HpMax > 0)
+                {
+                    var _b15_c = round(objBossHP.HpMax / 1.5);
+                    if (_b15_c > 0 && abs(objBossHP.HpMax - round(_b15_c * 1.5)) <= 2)
+                    {
+                        global.coop_at_cm[10] = _b15_c;
+                        global.coop_at_cm[1] = 1;
+                        scrCoopAutoTestWriteBarrier(415);
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && scrCoopAutoTestQuadPeerReached(1, 415) && scrCoopAutoTestQuadPeerReached(2, 415))
+            {
+                global.coop_at_cm[1] = 1;
+                scrCoopAutoTestWriteBarrier(415);
+            }
+        }
+        if ((global.coop_at_cm[1] == 1 && scrCoopAutoTestQuadAllReached(415, 15)) || _qt >= 720)
+        {
+            if (_qidx == 3)
+            {
+                global.coop_debug_warp_target_name = "rm_11_8";
+                scrCoopAutoTestWarpRoom("rm_11_8");
+            }
+            global.coop_at_quad_step = 42;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 42)
+    {
+        // Step 42: P3 joins rm_11_8 mid-fight -> dynamic scaling 1.5x -> 2.0x across P1, P2, P3
+        if (_qidx <= 3)
+        {
+            if (scrCoopGetActualRoom() == rm_11_8 && objCoopManager.debug_pending_warp_rm < 0 && objCoopManager.slot_room[3] == rm_11_8)
+            {
+                if (_qidx == 1 && (_qt mod 8) == 2)
+                {
+                    objCoopManager.boss_sync_tick = 20;
+                }
+                if (instance_exists(objDustboss) && instance_exists(objBossHP) && abs(scrCoopGetBossHpMultiplier() - 2.0) < 0.02)
+                {
+                    var _b20 = (global.coop_at_cm[10] > 0) ? global.coop_at_cm[10] : round(objBossHP.HpMax / 2.0);
+                    if (_qidx == 3 && global.coop_at_cm[10] == 0 && variable_instance_exists(objDustboss, "coop_base_hp2") && objDustboss.coop_base_hp2 > 0)
+                    {
+                        _b20 = objDustboss.coop_base_hp2;
+                        global.coop_at_cm[10] = _b20;
+                    }
+                    else if (global.coop_at_cm[10] == 0)
+                    {
+                        global.coop_at_cm[10] = _b20;
+                    }
+                    if (_b20 > 0 && abs(objBossHP.HpMax - round(_b20 * 2.0)) <= 3)
+                    {
+                        global.coop_at_cm[2] = 1;
+                        scrCoopAutoTestWriteBarrier(420);
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (scrCoopGetActualRoom() == rm_16_12 && scrCoopAutoTestQuadAllReached(420, 7))
+            {
+                global.coop_at_cm[2] = 1;
+                scrCoopAutoTestWriteBarrier(420);
+            }
+        }
+        if ((global.coop_at_cm[2] == 1 && scrCoopAutoTestQuadAllReached(420, 15)) || _qt >= 540)
+        {
+            if (_qidx == 4)
+            {
+                global.coop_debug_warp_target_name = "rm_11_8";
+                scrCoopAutoTestWarpRoom("rm_11_8");
+            }
+            global.coop_at_quad_step = 43;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 43)
+    {
+        // Step 43: P4 joins rm_11_8 mid-fight -> dynamic scaling 2.0x -> 2.5x + 4P living barrage cap scrCoopCalcBankkrentMinikrentPairs() == 5
+        if (scrCoopGetActualRoom() == rm_11_8 && objCoopManager.debug_pending_warp_rm < 0
+            && objCoopManager.slot_room[1] == rm_11_8 && objCoopManager.slot_room[2] == rm_11_8 && objCoopManager.slot_room[3] == rm_11_8 && objCoopManager.slot_room[4] == rm_11_8)
+        {
+            if (_qidx == 1 && (_qt mod 8) == 2)
+            {
+                objCoopManager.boss_sync_tick = 20;
+            }
+            if (instance_exists(objDustboss) && instance_exists(objBossHP) && abs(scrCoopGetBossHpMultiplier() - 2.5) < 0.02)
+            {
+                var _b25 = (global.coop_at_cm[10] > 0) ? global.coop_at_cm[10] : ((variable_instance_exists(objDustboss, "coop_base_hp2") && objDustboss.coop_base_hp2 > 0) ? objDustboss.coop_base_hp2 : round(objBossHP.HpMax / 2.5));
+                if (global.coop_at_cm[10] == 0) { global.coop_at_cm[10] = _b25; }
+                if (_b25 > 0 && abs(objBossHP.HpMax - round(_b25 * 2.5)) <= 3)
+                {
+                    global.coop_at_cm[3] = 1;
+                }
+            }
+            if (scrCoopCountBankkrentLivingPlayers() == 4 && scrCoopCalcBankkrentMinikrentPairs() == 5)
+            {
+                global.coop_at_cm[5] = 1;
+            }
+            if (global.coop_at_cm[3] == 1 && global.coop_at_cm[5] == 1)
+            {
+                scrCoopAutoTestWriteBarrier(430);
+            }
+        }
+        if ((global.coop_at_cm[3] == 1 && global.coop_at_cm[5] == 1 && scrCoopAutoTestQuadAllReached(430, 15)) || _qt >= 540)
+        {
+            if (_qidx == 4)
+            {
+                scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 300, 280);
+            }
+            global.coop_at_quad_step = 44;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 44)
+    {
+        // Step 44: P4 leaves rm_11_8 -> dynamic down-scaling 2.5x -> 2.0x across P1, P2, P3
+        if (_qidx <= 3)
+        {
+            if (objCoopManager.slot_room[4] == rm_16_12)
+            {
+                if (_qidx == 1 && (_qt mod 8) == 2)
+                {
+                    objCoopManager.boss_sync_tick = 20;
+                }
+                if (instance_exists(objBossHP) && abs(scrCoopGetBossHpMultiplier() - 2.0) < 0.02 && global.coop_at_cm[10] > 0 && abs(objBossHP.HpMax - round(global.coop_at_cm[10] * 2.0)) <= 3)
+                {
+                    global.coop_at_cm[4] = 1;
+                    scrCoopAutoTestWriteBarrier(440);
+                }
+            }
+        }
+        else
+        {
+            if (scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && scrCoopAutoTestQuadAllReached(440, 7))
+            {
+                global.coop_at_cm[4] = 1;
+                scrCoopAutoTestWriteBarrier(440);
+            }
+        }
+        if ((global.coop_at_cm[4] == 1 && scrCoopAutoTestQuadAllReached(440, 15)) || _qt >= 540)
+        {
+            if (_qidx == 1 && instance_exists(objDustboss))
+            {
+                scrCoopExecuteLocalInstantKill();
+            }
+            var _ok_q4 = (global.coop_at_cm[1] == 1 && global.coop_at_cm[2] == 1 && global.coop_at_cm[3] == 1 && global.coop_at_cm[4] == 1 && global.coop_at_cm[5] == 1);
+            var _det_q4 = "m15=" + string(global.coop_at_cm[1])
+                + ",m20_up=" + string(global.coop_at_cm[2])
+                + ",m25_up=" + string(global.coop_at_cm[3])
+                + ",m20_down=" + string(global.coop_at_cm[4])
+                + ",barrage4p_5=" + string(global.coop_at_cm[5]);
+            scrCoopAutoTestEmitQuadResult("QUAD_04", _ok_q4, _det_q4);
+            scrCoopAutoTestWriteBarrier(449);
+            global.coop_at_quad_step = 49;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 49)
+    {
+        if (scrCoopAutoTestQuadAllReached(449, 15) || _qt >= 40)
+        {
+            global.coop_at_quad_step = 50;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+
+    // =========================================================================
+    // QUAD_05: Abnormal 18s Heartbeat Timeout Slot Eviction (PID=3 Hole) + Empty-PID Slot Reuse & 4-Peer Roster Consistency
+    // =========================================================================
+    if (_qs == 50)
+    {
+        scrCoopAutoTestResetCoreMetrics();
+        global.coop_autotest_suppress_all_tx = false;
+        scrCoopAutoTestGotoPlainRoom(rm_16_12, 16, 12, 140 + (_qidx * 48), 280);
+        global.coop_at_quad_step = 51;
+        global.coop_at_core_ticks = 0;
+        return 1;
+    }
+    if (_qs == 51)
+    {
+        var _all16 = (scrCoopGetActualRoom() == rm_16_12 && objCoopManager.debug_pending_warp_rm < 0 && scrCoopOnlineCount() == 4
+            && objCoopManager.slot_room[1] == rm_16_12 && objCoopManager.slot_room[2] == rm_16_12 && objCoopManager.slot_room[3] == rm_16_12 && objCoopManager.slot_room[4] == rm_16_12);
+        if (_all16 && global.coop_at_cm[10] == 0)
+        {
+            global.coop_at_cm[10] = 1;
+            scrCoopAutoTestWriteBarrier(510);
+        }
+        if (global.coop_at_cm[10] == 1 && scrCoopAutoTestQuadAllReached(510, 15))
+        {
+            global.coop_at_cm[19] = current_time;
+            global.coop_at_quad_step = 52;
+            global.coop_at_core_ticks = 0;
+        }
+        else if (_qt >= 480)
+        {
+            scrCoopAutoTestWriteBarrier(510);
+            global.coop_at_cm[19] = current_time;
+            global.coop_at_quad_step = 52;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 52)
+    {
+        // P3 simulates dead/frozen peer (zero TCP/UDP TX without pkt=7) -> Host 18000ms watchdog evicts slot P3 while P2 & P4 stay online!
+        if (_qidx == 3)
+        {
+            global.coop_autotest_suppress_all_tx = true;
+            if (scrCoopAutoTestQuadAllReached(520, 11))
+            {
+                global.coop_autotest_suppress_all_tx = false;
+                global.coop_at_cm[1] = 1;
+                scrCoopAutoTestWriteBarrier(521);
+                global.coop_at_quad_step = 53;
+                global.coop_at_core_ticks = 0;
+            }
+        }
+        else
+        {
+            if (!objCoopManager.slot_active[3] && objCoopManager.slot_active[1] && objCoopManager.slot_active[2] && objCoopManager.slot_active[4]
+                && scrCoopOnlineCount() == 3 && objCoopManager.slot_avatar[3] == noone)
+            {
+                global.coop_at_cm[1] = 1;
+                scrCoopAutoTestWriteBarrier(520);
+            }
+            if (global.coop_at_cm[1] == 1 && scrCoopAutoTestQuadPeerReached(3, 521))
+            {
+                global.coop_at_quad_step = 53;
+                global.coop_at_core_ticks = 0;
+            }
+        }
+        if ((current_time - global.coop_at_cm[19]) >= 28000)
+        {
+            global.coop_autotest_suppress_all_tx = false;
+            scrCoopAutoTestWriteBarrier(521);
+            global.coop_at_quad_step = 53;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 53)
+    {
+        // P3 reconnects via scrCoopStartJoinDirect -> reclaims mid-array hole PID=3 -> all 4 peers verify full Roster & 3 avatars!
+        if (_qidx == 3 && _qt == 2)
+        {
+            global.coop_autotest_suppress_all_tx = false;
+            scrCoopStartJoinDirect("127.0.0.1", global.coop_autotest_port, false, "");
+        }
+        var _pid_match = (global.coop_local_pid == _qidx);
+        var _roster4 = (_pid_match && scrCoopOnlineCount() == 4
+            && objCoopManager.slot_active[1] && objCoopManager.slot_active[2] && objCoopManager.slot_active[3] && objCoopManager.slot_active[4]
+            && objCoopManager.slot_room[1] == rm_16_12 && objCoopManager.slot_room[2] == rm_16_12 && objCoopManager.slot_room[3] == rm_16_12 && objCoopManager.slot_room[4] == rm_16_12
+            && scrCoopSameRoomCount() == 3 && instance_number(obj_remote_wum) == 3);
+        if (_roster4)
+        {
+            global.coop_at_cm[2] = 1;
+            scrCoopAutoTestWriteBarrier(545);
+        }
+        if ((global.coop_at_cm[2] == 1 && scrCoopAutoTestQuadAllReached(545, 15)) || _qt >= 600)
+        {
+            var _ok_q5 = (global.coop_at_cm[1] == 1 && global.coop_at_cm[2] == 1);
+            var _det_q5 = "hb_evict_p3=" + string(global.coop_at_cm[1]) + ",reuse_pid3_roster4=" + string(global.coop_at_cm[2]);
+            scrCoopAutoTestEmitQuadResult("QUAD_05", _ok_q5, _det_q5);
+            scrCoopAutoTestWriteBarrier(549);
+            global.coop_at_quad_step = 59;
+            global.coop_at_core_ticks = 0;
+        }
+        return 1;
+    }
+    if (_qs == 59)
+    {
+        if (scrCoopAutoTestQuadAllReached(549, 15) || _qt >= 35)
+        {
+            global.coop_autotest_state = 9;
+            global.coop_autotest_wait_ticks = 0;
+        }
+        return 1;
+    }
+
+    return 0;
+}
+
 function scrCoopAutoTestTick()
 {
     if (!scrCoopIsDebugHotkeysAllowed())
@@ -6322,6 +7591,81 @@ function scrCoopAutoTestTick()
     // Phase 2: Pure Localhost 127.0.0.1 Direct Connect (NO Steam Lobby)
     if (_st == 3)
     {
+        if (_mode == "QUAD")
+        {
+            var _qidx_c = global.coop_at_quad_role_idx;
+            if (_qidx_c == 1)
+            {
+                if (global.coop_mode != 1)
+                {
+                    global.coop_host_port = global.coop_autotest_port;
+                    global.coop_autotest_force_lan = true;
+                    scrCoopStartHost();
+                    scrCoopLog("[AUTOTEST_NET] role=P1 hosting_lan_port=" + string(global.coop_actual_host_port));
+                }
+                else
+                {
+                    scrCoopAutoTestWriteBarrier(1);
+                    if (objCoopManager.slot_active[2] && objCoopManager.slot_proto_ok[2] && objCoopManager.slot_room[2] >= 0
+                        && objCoopManager.slot_active[3] && objCoopManager.slot_proto_ok[3] && objCoopManager.slot_room[3] >= 0
+                        && objCoopManager.slot_active[4] && objCoopManager.slot_proto_ok[4] && objCoopManager.slot_room[4] >= 0
+                        && scrCoopAutoTestQuadAllReached(5, 14))
+                    {
+                        global.coop_autotest_wait_ticks += 1;
+                        if (global.coop_autotest_wait_ticks >= 12)
+                        {
+                            scrCoopLog("[AUTOTEST_NET] role=P1 quad_4_of_4_connected");
+                            scrCoopAutoTestWriteBarrier(6);
+                            global.coop_autotest_cursor = 0;
+                            global.coop_autotest_state = 4;
+                            global.coop_autotest_wait_ticks = 0;
+                            global.coop_autotest_phase_ms = _now;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                var _prev_q = _qidx_c - 1;
+                if (!scrCoopAutoTestQuadPeerReached(_prev_q, _prev_q))
+                {
+                    return 1;
+                }
+                if (global.coop_mode != 2 || (!objCoopManager.client_connecting && !objCoopManager.client_tcp_connected))
+                {
+                    if (global.coop_autotest_wait_ticks <= 0)
+                    {
+                        global.coop_join_addr = "127.0.0.1:" + string(global.coop_autotest_port);
+                        scrCoopStartJoinDirect("127.0.0.1", global.coop_autotest_port, false, "");
+                        global.coop_autotest_wait_ticks = 90;
+                    }
+                    else
+                    {
+                        global.coop_autotest_wait_ticks -= 1;
+                    }
+                }
+                else if (objCoopManager.client_tcp_connected && global.coop_local_pid == _qidx_c && objCoopManager.slot_active[1] && objCoopManager.slot_room[1] >= 0)
+                {
+                    if (_qidx_c == 2 || _qidx_c == 3)
+                    {
+                        scrCoopAutoTestWriteBarrier(_qidx_c);
+                    }
+                    if (scrCoopOnlineCount() == 4)
+                    {
+                        scrCoopAutoTestWriteBarrier(5);
+                        if (scrCoopAutoTestQuadPeerReached(1, 6))
+                        {
+                            scrCoopLog("[AUTOTEST_NET] role=" + _role + " joined_as_P" + string(global.coop_local_pid) + " quad_ready=1");
+                            global.coop_autotest_cursor = 0;
+                            global.coop_autotest_state = 4;
+                            global.coop_autotest_wait_ticks = 0;
+                            global.coop_autotest_phase_ms = _now;
+                        }
+                    }
+                }
+            }
+            return 1;
+        }
         if (_role == "HOST")
         {
             if (global.coop_mode != 1)
@@ -6395,11 +7739,16 @@ function scrCoopAutoTestTick()
         return 1;
     }
 
-    // Phase 4D (PATROL): Write Summary & Exit Process Cleanly
+    // Phase 4D (PATROL / CORE / QUAD): Write Summary & Exit Process Cleanly
     if (_st == 9)
     {
         global.coop_autotest_wait_ticks += 1;
         var _exit_delay = (_role == "CLIENT") ? 18 : 8;
+        if (_mode == "QUAD")
+        {
+            // Let clients P4->P3->P2 exit slightly before Host P1 so no shutdown disconnect toast fires
+            _exit_delay = (global.coop_at_quad_role_idx == 1) ? 26 : (6 + ((5 - global.coop_at_quad_role_idx) * 4));
+        }
         if (global.coop_autotest_wait_ticks == _exit_delay)
         {
             scrCoopAutoTestAppendReportLine("[AUTOTEST_DONE] role=" + _role + " pass=" + string(global.coop_autotest_pass_cnt) + " fail=" + string(global.coop_autotest_fail_cnt));
@@ -6410,6 +7759,11 @@ function scrCoopAutoTestTick()
             game_end();
         }
         return 1;
+    }
+
+    if (_mode == "QUAD" && _st >= 4 && _st < 9)
+    {
+        return scrCoopAutoTestTickQuadMode();
     }
 
     if (_mode == "CORE" && _st >= 4 && _st < 9)

@@ -654,11 +654,11 @@ function scrCoopEnsureBossHPForInstance(arg0, arg1, arg2, arg3)
             {
                 coop_base_hp2 = coop_orig_single_hp2;
             }
-            else
+            else if (!variable_instance_exists(id, "coop_base_hp2") || coop_base_hp2 <= 0)
             {
                 coop_base_hp2 = max(1, round(_want_hp2 / _ens_mult));
             }
-            coop_applied_mult = _ens_mult;
+            coop_applied_mult = (coop_base_hp2 > 0) ? (_want_hp2 / coop_base_hp2) : _ens_mult;
             if (object_index == objKnevis && !instance_exists(objBossCameraV2) && instance_exists(objCamera))
             {
                 scrBossCameraCreate();

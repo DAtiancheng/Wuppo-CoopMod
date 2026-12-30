@@ -172,7 +172,8 @@ function scrCoopSwitchRoleLog(arg0, arg1)
         global.coop_log_file = "coop_debug_P" + string(rpid) + "_client.log";
         if (verbose_on)
         {
-            var fc = file_text_open_write(global.coop_log_file);
+            var _append_reconn = (variable_global_exists("coop_autotest_active") && global.coop_autotest_active && file_exists(global.coop_log_file));
+            var fc = _append_reconn ? file_text_open_append(global.coop_log_file) : file_text_open_write(global.coop_log_file);
             if (fc >= 0)
             {
                 file_text_write_string(fc, "=== Wuppo Coop CLIENT (P" + string(rpid) + ") Session Log [inst=" + inst_tag + "] ===");
@@ -224,6 +225,8 @@ function scrCoopBootLogInit()
     global.coop_join_log_cache = "";
     global.coop_debug_hotkeys = false;
     global.coop_log_level = 1;
+    global.coop_last_pkt11_tx_bytes = 0;
+    global.coop_last_pkt11_rx_bytes = 0;
 
     if (file_exists("coop_debug.log"))
     {
@@ -1295,19 +1298,25 @@ function scrCoopNoteSlotEnteredBoss(arg0, arg1)
     with (objCoopManager)
     {
         var _peer_fighting = false;
+        var _min_seq = 2000000000;
         var _max_seq = slot_room_seq[pid];
         for (var _bi = 1; _bi <= 4; _bi += 1)
         {
             if (_bi != pid && slot_active[_bi] && slot_room[_bi] == cur_rm && slot_in_boss[_bi])
             {
                 _peer_fighting = true;
+                var _bseq = (slot_room_seq[_bi] > 0) ? slot_room_seq[_bi] : (1000000000 + _bi);
+                if (_bseq < _min_seq)
+                {
+                    _min_seq = _bseq;
+                }
                 if (slot_room_seq[_bi] > _max_seq)
                 {
                     _max_seq = slot_room_seq[_bi];
                 }
             }
         }
-        if (_peer_fighting)
+        if (_peer_fighting && (slot_room_seq[pid] <= 0 || slot_room_seq[pid] < _min_seq))
         {
             if (global.coop_mode == 1)
             {
@@ -1381,6 +1390,10 @@ function scrCoopBroadcastRoster()
 
 function scrCoopSendTxBufToRoomPeers(arg0, arg1)
 {
+    if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_autotest_suppress_all_tx") && global.coop_autotest_suppress_all_tx)
+    {
+        return 0;
+    }
     var rm_id = arg0;
     var boss_phase_only = arg1;
     if (!instance_exists(objCoopManager))
@@ -1398,7 +1411,7 @@ function scrCoopSendTxBufToRoomPeers(arg0, arg1)
         {
             for (var c = 2; c <= 4; c += 1)
             {
-                if (slot_active[c] && slot_tcp_sock[c] >= 0 && (rm_id < 0 || slot_room[c] == rm_id))
+                if (slot_active[c] && slot_proto_ok[c] && slot_tcp_sock[c] >= 0 && (rm_id < 0 || slot_room[c] == rm_id))
                 {
                     if (!boss_phase_only || slot_in_boss[c] || slot_boss_ready[c])
                     {
@@ -2386,7 +2399,8 @@ function scrCoopBuildHostStatePacket(arg0)
             scrCoopWriteAvatarOrLocalBlock(tx_buf, p);
         }
     }
-    return buffer_tell(tx_buf);
+    global.coop_last_pkt11_tx_bytes = buffer_tell(tx_buf);
+    return global.coop_last_pkt11_tx_bytes;
 }
 
 function scrCoopPushHostStateTcpNow(arg0)
@@ -2416,6 +2430,10 @@ function scrCoopPushHostStateTcpNow(arg0)
 
 function scrCoopSendStateTick()
 {
+    if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_autotest_suppress_all_tx") && global.coop_autotest_suppress_all_tx)
+    {
+        return 0;
+    }
     with (objCoopManager)
     {
         if (global.coop_mode == 2 && client_tcp_connected && global.coop_local_pid >= 2)
@@ -2505,6 +2523,7 @@ function scrCoopAsyncNetwork()
                 buffer_write(tx_buf, buffer_u8, 7);
                 buffer_write(tx_buf, buffer_u8, 255);
                 network_send_packet(sock, tx_buf, buffer_tell(tx_buf));
+                scrCoopLogLevel("[Host] Room full (4/4) -> rejected incoming connection with pkt=7 who=255", 1);
                 network_destroy(sock);
                 exit;
             }
@@ -2612,6 +2631,19 @@ function scrCoopAsyncNetwork()
         var magic = buffer_read(buf, buffer_u16);
         if (magic != 22352)
         {
+            exit;
+        }
+        if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_at_probe5_sock") && global.coop_at_probe5_sock >= 0 && n_id == global.coop_at_probe5_sock)
+        {
+            var _pr_pkt = buffer_read(buf, buffer_u8);
+            var _pr_who = (bsize >= 4) ? buffer_read(buf, buffer_u8) : 0;
+            if (_pr_pkt == 7 && _pr_who == 255)
+            {
+                global.coop_at_probe5_kicked255 = true;
+                scrCoopLog("[AUTOTEST_PROBE5] Received room-full kick pkt=7 who=255");
+            }
+            network_destroy(global.coop_at_probe5_sock);
+            global.coop_at_probe5_sock = -1;
             exit;
         }
         if (global.coop_mode == 2)
@@ -2828,31 +2860,44 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 5)
         {
+            if (bsize < 7) { exit; }
+            if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_autotest_suppress_all_tx") && global.coop_autotest_suppress_all_tx)
+            {
+                exit;
+            }
             var ts = buffer_read(buf, buffer_u32);
             buffer_seek(tx_buf, buffer_seek_start, 0);
             buffer_write(tx_buf, buffer_u16, 22352);
             buffer_write(tx_buf, buffer_u8, 6);
             buffer_write(tx_buf, buffer_u32, ts);
             buffer_write(tx_buf, buffer_u8, global.coop_local_pid);
-            if (global.coop_mode == 2 && tcp_client >= 0)
+            if (global.coop_mode == 2 && tcp_client >= 0 && n_id == tcp_client)
             {
                 network_send_packet(tcp_client, tx_buf, buffer_tell(tx_buf));
             }
             else if (global.coop_mode == 1)
             {
-                network_send_packet(n_id, tx_buf, buffer_tell(tx_buf));
+                for (var _pi = 2; _pi <= 4; _pi += 1)
+                {
+                    if (slot_active[_pi] && slot_proto_ok[_pi] && slot_tcp_sock[_pi] == n_id)
+                    {
+                        network_send_packet(n_id, tx_buf, buffer_tell(tx_buf));
+                        break;
+                    }
+                }
             }
         }
         else if (pkt == 6)
         {
+            if (bsize < 8) { exit; }
             var ts = buffer_read(buf, buffer_u32);
             var from_pid = buffer_read(buf, buffer_u8);
             var rtt = clamp(current_time - ts, 0, 9999);
-            if (global.coop_mode == 1 && from_pid >= 2 && from_pid <= 4 && slot_active[from_pid])
+            if (global.coop_mode == 1 && scrCoopVerifyPeerPacketOrigin(n_id, from_pid))
             {
                 slot_ping[from_pid] = rtt;
             }
-            else if (global.coop_mode == 2 && global.coop_local_pid >= 2)
+            else if (global.coop_mode == 2 && global.coop_local_pid >= 2 && n_id == tcp_client)
             {
                 slot_ping[global.coop_local_pid] = rtt;
                 slot_ping[1] = rtt;
@@ -2860,8 +2905,9 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 7)
         {
+            if (bsize < 4) { exit; }
             var who = buffer_read(buf, buffer_u8);
-            if (global.coop_mode == 2)
+            if (global.coop_mode == 2 && n_id == tcp_client)
             {
                 if (who == 255)
                 {
@@ -2975,6 +3021,7 @@ function scrCoopAsyncNetwork()
             if (seq > host_last_seq || (host_last_seq - seq) > 10000)
             {
                 host_last_seq = seq;
+                global.coop_last_pkt11_rx_bytes = bsize;
                 for (var k = 0; k < cnt; k += 1)
                 {
                     var pid = buffer_read(buf, buffer_u8);
@@ -3046,6 +3093,14 @@ function scrCoopAsyncNetwork()
             var auth_hp2 = buffer_read(buf, buffer_f32);
             if (global.coop_mode == 1)
             {
+                if (auth_hp1 > 0 && slot_room[s_pid] == rm_id)
+                {
+                    if (!slot_in_boss[s_pid])
+                    {
+                        scrCoopNoteSlotEnteredBoss(s_pid, rm_id);
+                    }
+                    slot_in_boss[s_pid] = true;
+                }
                 scrCoopRelayPacketToRoomPeers(s_pid, rm_id, buf, bsize);
             }
             scrCoopApplyBossHpSync(s_pid, rm_id, b_obj, auth_hp1, auth_hp2);
@@ -3074,11 +3129,11 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 31)
         {
-            scrCoopHandleEnemyProjPacket(buf, bsize);
+            scrCoopHandleEnemyProjPacket(n_id, buf, bsize);
         }
         else if (pkt == 32)
         {
-            scrCoopHandleReqRoomSyncPacket(buf, bsize);
+            scrCoopHandleReqRoomSyncPacket(n_id, buf, bsize);
         }
         else if (pkt == 33)
         {
@@ -3086,31 +3141,31 @@ function scrCoopAsyncNetwork()
         }
         else if (pkt == 34)
         {
-            scrCoopHandleBossProjPacket(buf, bsize);
+            scrCoopHandleBossProjPacket(n_id, buf, bsize);
         }
         else if (pkt == 35)
         {
-            scrCoopHandleBossTriggerPacket(buf, bsize);
+            scrCoopHandleBossTriggerPacket(n_id, buf, bsize);
         }
         else if (pkt == 36)
         {
-            scrCoopHandlePlayerDownedPacket(buf, bsize);
+            scrCoopHandlePlayerDownedPacket(n_id, buf, bsize);
         }
         else if (pkt == 37)
         {
-            scrCoopHandlePlayerRevivePacket(buf, bsize);
+            scrCoopHandlePlayerRevivePacket(n_id, buf, bsize);
         }
         else if (pkt == 38)
         {
-            scrCoopHandlePartyWipePacket(buf, bsize);
+            scrCoopHandlePartyWipePacket(n_id, buf, bsize);
         }
         else if (pkt == 39)
         {
-            scrCoopHandleBossDefeatedPacket(buf, bsize);
+            scrCoopHandleBossDefeatedPacket(n_id, buf, bsize);
         }
         else if (pkt == 40)
         {
-            scrCoopHandleDebugInstaKillPacket(buf, bsize);
+            scrCoopHandleDebugInstaKillPacket(n_id, buf, bsize);
         }
     }
 }

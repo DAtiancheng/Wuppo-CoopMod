@@ -572,6 +572,10 @@ function scrCoopWriteEnemyRecord(arg0, arg1, arg2)
 
 function scrCoopSendUdpOrTcpToPeer(arg0, arg1, arg2)
 {
+    if (scrCoopIsDebugHotkeysAllowed() && variable_global_exists("coop_autotest_suppress_all_tx") && global.coop_autotest_suppress_all_tx)
+    {
+        return 0;
+    }
     var pid = arg0;
     var buf = arg1;
     var sz = arg2;
@@ -579,7 +583,7 @@ function scrCoopSendUdpOrTcpToPeer(arg0, arg1, arg2)
     {
         if (global.coop_mode == 1)
         {
-            if (slot_active[pid])
+            if (slot_active[pid] && slot_proto_ok[pid])
             {
                 if (udp_sock >= 0 && slot_udp_verified[pid] && slot_udp_port[pid] > 0 && string_length(slot_udp_ip[pid]) > 0)
                 {
@@ -761,7 +765,7 @@ function scrCoopSendEnemySnapshotTick()
         {
             for (var c = 2; c <= 4; c += 1)
             {
-                if (slot_active[c] && slot_room[c] == my_rm)
+                if (slot_active[c] && slot_proto_ok[c] && slot_room[c] == my_rm)
                 {
                     scrCoopSendUdpOrTcpToPeer(c, tx_buf, sz);
                 }
@@ -891,13 +895,24 @@ function scrCoopHandleEnemySnapshotPacket(arg0, arg1, arg2)
         return 0;
     }
 
-    if (global.coop_mode == 1)
+    if (global.coop_mode == 1 && instance_exists(objCoopManager))
     {
+        var _force_tcp_e30 = (is_full >= 2 || n_id != objCoopManager.udp_sock);
         for (var c = 2; c <= 4; c += 1)
         {
-            if (c != s_pid && slot_active[c] && slot_room[c] == rm_id)
+            if (c != s_pid && objCoopManager.slot_active[c] && objCoopManager.slot_proto_ok[c] && objCoopManager.slot_room[c] == rm_id)
             {
-                scrCoopSendUdpOrTcpToPeer(c, buf, bsize);
+                if (_force_tcp_e30)
+                {
+                    if (objCoopManager.slot_tcp_sock[c] >= 0)
+                    {
+                        network_send_packet(objCoopManager.slot_tcp_sock[c], buf, bsize);
+                    }
+                }
+                else
+                {
+                    scrCoopSendUdpOrTcpToPeer(c, buf, bsize);
+                }
             }
         }
     }
@@ -1449,12 +1464,21 @@ function scrCoopSendEnemyProj(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)
     return 1;
 }
 
-function scrCoopHandleEnemyProjPacket(arg0, arg1)
+function scrCoopHandleEnemyProjPacket(arg0, arg1, arg2)
 {
-    var buf = arg0;
-    var bsize = arg1;
+    var n_id = arg0;
+    var buf = arg1;
+    var bsize = arg2;
+    if (bsize < 34)
+    {
+        return 0;
+    }
 
     var s_pid = buffer_read(buf, buffer_u8);
+    if (!scrCoopVerifyPeerPacketOrigin(n_id, s_pid))
+    {
+        return 0;
+    }
     var rm_id = buffer_read(buf, buffer_s16);
     var obj_idx = buffer_read(buf, buffer_u16);
     var px = buffer_read(buf, buffer_f32);
@@ -1465,7 +1489,11 @@ function scrCoopHandleEnemyProjPacket(arg0, arg1)
     var spr = buffer_read(buf, buffer_u16);
     var ang_plus = buffer_read(buf, buffer_f32);
 
-    if (s_pid <= 0 || s_pid > 4 || s_pid == global.coop_local_pid)
+    if (rm_id < 0 || !room_exists(rm_id))
+    {
+        return 0;
+    }
+    if (global.coop_mode == 1 && instance_exists(objCoopManager) && objCoopManager.slot_room[s_pid] != rm_id)
     {
         return 0;
     }
