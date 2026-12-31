@@ -19,6 +19,15 @@ else if (dialogue_grace_ticks > 0)
     dialogue_grace_ticks -= 1;
 }
 scrCoopSteamTick();
+var _cur_lang = variable_global_exists("language") ? string(global.language) : "ENG";
+if (_cur_lang != last_ui_lang)
+{
+    last_ui_lang = _cur_lang;
+    if (global.coop_mode == 0 && variable_global_exists("coop_status_is_idle") && global.coop_status_is_idle)
+    {
+        global.coop_status_msg = scrCoopTr("status_ready");
+    }
+}
 if (global.coop_suppress_pause > 0)
 {
     global.coop_suppress_pause -= 1;
@@ -125,11 +134,11 @@ if (global.coop_mode == 2)
         {
             if (variable_global_exists("coop_steam_transport") && global.coop_steam_transport)
             {
-                scrCoopDisconnect(scrCoopText("Steam P2P 握手超时，请确认房主仍在房间内", "Steam P2P handshake timeout!"));
+                scrCoopDisconnect(scrCoopTr("msg_p2p_timeout"));
             }
             else
             {
-                scrCoopDisconnect(scrCoopText("直连超时, 请检查房主 IP:Port 与防火墙", "Connect timeout! Check IP:Port & firewall"));
+                scrCoopDisconnect(scrCoopTr("msg_direct_timeout"));
             }
         }
     }
@@ -304,7 +313,7 @@ if (global.coop_mode != 0)
             if ((current_time - host_last_seen) > 18000)
             {
                 scrCoopLogLevel("[Client] Host heartbeat timeout (>18s without packets), disconnecting.", 1);
-                scrCoopDisconnect(scrCoopText("与房主连接超时 (18s 无响应)", "Connection to Host timed out (18s)"));
+                scrCoopDisconnect(scrCoopTr("msg_hb_timeout_18s"));
             }
             else
             {
@@ -333,7 +342,8 @@ if (global.coop_mode != 0)
                         scrCoopClearSlot(_ti);
                         if (_tmo_ok)
                         {
-                            global.coop_status_msg = scrCoopText(_tmo_name + " 连接超时已掉线 (" + string(scrCoopOnlineCount()) + "/4)", _tmo_name + " timed out (" + string(scrCoopOnlineCount()) + "/4)");
+                            global.coop_status_is_idle = false;
+                            global.coop_status_msg = scrCoopTr2("p_peer_timeout_cnt", _tmo_name, scrCoopOnlineCount());
                             scrCoopShowNetToast(global.coop_status_msg, 1);
                         }
                         if (_tmo_rm >= 0 && _tmo_rm == _my_cur_rm_hb)

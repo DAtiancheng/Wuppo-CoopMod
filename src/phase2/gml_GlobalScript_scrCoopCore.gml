@@ -330,7 +330,7 @@ function scrCoopText(arg0, arg1)
 
 function scrCoopLabel()
 {
-    return scrCoopText("在线联机", "Online Co-op");
+    return scrCoopTr("menu_entry");
 }
 
 function scrCoopDrawText(arg0, arg1, arg2, arg3, arg4, arg5)
@@ -371,6 +371,7 @@ function scrCoopDrawText(arg0, arg1, arg2, arg3, arg4, arg5)
     }
     else
     {
+        tstr = scrCoopSanitizeForFont(tstr);
         draw_text(tx, ty, string_hash_to_newline(tstr));
     }
     draw_set_halign(fa_left);
@@ -404,19 +405,19 @@ function scrCoopGetColorName(arg0)
     switch (arg0)
     {
         case 1:
-            return scrCoopText("天蓝", "Sky Blue");
+            return scrCoopTr("col_sky");
         case 2:
-            return scrCoopText("樱粉", "Sakura Pink");
+            return scrCoopTr("col_pink");
         case 3:
-            return scrCoopText("薄荷绿", "Mint Green");
+            return scrCoopTr("col_mint");
         case 4:
-            return scrCoopText("柠檬黄", "Lemon");
+            return scrCoopTr("col_lemon");
         case 5:
-            return scrCoopText("薰衣草紫", "Lavender");
+            return scrCoopTr("col_lavender");
         case 6:
-            return scrCoopText("珊瑚橙", "Coral");
+            return scrCoopTr("col_coral");
         default:
-            return scrCoopText("原版默认", "Default");
+            return scrCoopTr("col_default");
     }
 }
 
@@ -520,11 +521,11 @@ function scrCoopGetBossScaleName(arg0)
     switch (arg0)
     {
         case 0:
-            return scrCoopText("关闭 1.0x", "Off 1.0x");
+            return scrCoopTr("bscale_off");
         case 2:
-            return scrCoopText("高难 每人+1.0x", "Hard +1.0x/P");
+            return scrCoopTr("bscale_hard");
         default:
-            return scrCoopText("标准 每人+0.5x", "Auto +0.5x/P");
+            return scrCoopTr("bscale_auto");
     }
 }
 
@@ -716,13 +717,13 @@ function scrCoopRoomLabel(arg0)
 {
     if (arg0 < 0)
     {
-        return scrCoopText("主菜单", "Title");
+        return scrCoopTr("loc_title");
     }
     if (room_exists(arg0))
     {
         return room_get_name(arg0);
     }
-    return "rm#" + string(arg0);
+    return "rm" + string(arg0);
 }
 
 function scrCoopEnsureAvatar(arg0)
@@ -869,29 +870,29 @@ function scrCoopFormatSteamError(arg0)
     var ek = string(arg0);
     if (ek == "self_lobby")
     {
-        return scrCoopText("不能加入同账号 Steam 房，本机双开请用 IP 直连", "Cannot join own Steam lobby (use 127.0.0.1 for dual-box)");
+        return scrCoopTr("msg_self_lobby");
     }
     if (ek == "lobby_full")
     {
-        return scrCoopText("房间人数已满 4/4", "Lobby is full (4/4)");
+        return scrCoopTr("msg_lobby_full");
     }
     if (ek == "lobby_not_found")
     {
-        return scrCoopText("房间已关闭或不存在", "Lobby closed or not found");
+        return scrCoopTr("msg_lobby_not_found");
     }
     if (ek == "steam_offline")
     {
-        return scrCoopText("Steam 未登录或离线", "Steam is offline");
+        return scrCoopTr("msg_steam_offline");
     }
     if (ek == "invalid_lobby_id")
     {
-        return scrCoopText("无效的房间号或邀请链接", "Invalid Lobby ID or link");
+        return scrCoopTr("msg_invalid_lobby");
     }
     if (string_length(ek) <= 0)
     {
-        return scrCoopText("加入房间失败", "Failed to join lobby");
+        return scrCoopTr("msg_join_failed");
     }
-    return scrCoopText("加入房间失败: " + ek, "Join failed: " + ek);
+    return scrCoopTr1("p_join_fail_err", ek);
 }
 
 function scrCoopIsSteamLobbyTargetStr(arg0)
@@ -917,20 +918,23 @@ function scrCoopTriggerSteamInvite()
 {
     if (!scrCoopSteamIsReady())
     {
-        global.coop_status_msg = scrCoopText("未检测到 Steam 登录", "Steam is offline");
+        global.coop_status_is_idle = false;
+        global.coop_status_msg = scrCoopTr("msg_steam_offline");
         scrSound(1);
         return 0;
     }
     if (global.coop_mode == 1 && (!variable_global_exists("coop_steam_transport") || !global.coop_steam_transport))
     {
-        global.coop_status_msg = scrCoopText("当前为端口直连，点【重开房间】可重试 Steam 建房", "Direct port mode - Click Re-Host to retry Steam Lobby");
+        global.coop_status_is_idle = false;
+        global.coop_status_msg = scrCoopTr("msg_direct_mode_rehost");
         scrSound(1);
         return 0;
     }
     var lid = wuppo_steam_get_lobby_id_str();
     if (string_length(lid) <= 0)
     {
-        global.coop_status_msg = scrCoopText("房间创建中，请稍候", "Lobby creating, please wait");
+        global.coop_status_is_idle = false;
+        global.coop_status_msg = scrCoopTr("msg_lobby_creating");
         scrSound(1);
         return 0;
     }
@@ -942,13 +946,15 @@ function scrCoopTriggerSteamInvite()
     var ov_rc = round(wuppo_steam_open_invite_dialog());
     if (ov_rc == 1)
     {
-        global.coop_status_msg = scrCoopText("已打开 Steam 好友邀请", "Steam Invite opened");
-        scrCoopShowNetToast(scrCoopText("已打开 Steam 好友邀请", "Steam Invite opened"), 0);
+        global.coop_status_is_idle = false;
+        global.coop_status_msg = scrCoopTr("msg_invite_opened");
+        scrCoopShowNetToast(global.coop_status_msg, 0);
     }
     else
     {
-        global.coop_status_msg = scrCoopText("Steam 覆盖未开启，已复制进房链接", "Overlay disabled - Join link copied");
-        scrCoopShowNetToast(scrCoopText("已复制进房链接", "Copied Steam join link"), 0);
+        global.coop_status_is_idle = false;
+        global.coop_status_msg = scrCoopTr("msg_overlay_copied");
+        scrCoopShowNetToast(scrCoopTr("msg_link_copied"), 0);
     }
     scrSound(3);
     return 1;
@@ -989,15 +995,16 @@ function scrCoopSteamTick()
             host_steam_lobby_announced = true;
             var act_p = scrCoopGetActiveHostPort();
             wuppo_steam_host_update_meta(scrCoopOnlineCount(), global.coop_steam_public ? 1 : 0, global.coop_nickname);
-            var vis_lbl = global.coop_steam_public ? scrCoopText("公开大厅", "Public") : scrCoopText("仅好友", "Friends");
-            global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(act_p) + " · " + vis_lbl, "Lobby Ready :" + string(act_p) + " - " + vis_lbl);
+            var vis_lbl = global.coop_steam_public ? scrCoopTr("vis_public") : scrCoopTr("vis_friends_short");
+            global.coop_status_is_idle = false;
+            global.coop_status_msg = scrCoopTr2("p_lobby_ready_port_vis", act_p, vis_lbl);
             if (act_p != global.coop_host_port)
             {
-                scrCoopShowNetToast(scrCoopText("房间已创建 · 自动切换至端口 " + string(act_p), "Lobby Ready · Port " + string(act_p)), 0);
+                scrCoopShowNetToast(scrCoopTr1("p_lobby_ready_port", act_p), 0);
             }
             else
             {
-                scrCoopShowNetToast(scrCoopText("房间已创建", "Lobby Ready"), 0);
+                scrCoopShowNetToast(scrCoopTr("msg_lobby_ready_toast"), 0);
             }
             scrCoopLog("[Steam] Host lobby ready: id=" + hlid + " port=" + string(act_p) + " public=" + string(global.coop_steam_public));
         }
@@ -1009,7 +1016,8 @@ function scrCoopSteamTick()
             host_steam_lobby_announced = true;
             steam_host_timer = 0;
             var fb_port = scrCoopGetActiveHostPort();
-            var fb_msg = scrCoopText("Steam 建房超时，已降级为端口 " + string(fb_port) + " 直连", "Steam Lobby failed, fallback to :" + string(fb_port) + " direct");
+            var fb_msg = scrCoopTr1("p_steam_fb_port", fb_port);
+            global.coop_status_is_idle = false;
             global.coop_status_msg = fb_msg;
             scrCoopShowNetToast(fb_msg, 1);
             scrCoopLogLevel("[Steam] CreateLobby failed/timed out (hst=" + string(hst) + " err=" + string(herr) + ") -> fallback to direct port " + string(fb_port), 1);
@@ -1027,11 +1035,12 @@ function scrCoopSteamTick()
             var cur_lid = wuppo_steam_get_lobby_id_str();
             if (global.coop_mode != 0 && string_length(cur_lid) > 0 && cur_lid == inv_lob)
             {
-                scrCoopShowNetToast(scrCoopText("你当前已在该 Steam 房间中", "Already in this Steam lobby"), 0);
+                scrCoopShowNetToast(scrCoopTr("msg_already_in_this_lobby"), 0);
             }
             else if (global.coop_mode != 0)
             {
-                var busy_inv_msg = scrCoopText("当前已在联机房间中，请先断开连接再接受新邀请", "Already in a co-op room - Disconnect before joining another");
+                var busy_inv_msg = scrCoopTr("msg_already_in_room");
+                global.coop_status_is_idle = false;
                 global.coop_status_msg = busy_inv_msg;
                 scrCoopShowNetToast(busy_inv_msg, 1);
                 scrCoopLog("[Steam] Ignored external invite lobby=" + inv_lob + " while active in coop_mode=" + string(global.coop_mode));
@@ -1060,7 +1069,7 @@ function scrCoopSteamTick()
         else if (jst < 0 || steam_join_timer <= 0)
         {
             var ecode = (jst < 0) ? wuppo_steam_get_last_error() : "lobby_timeout";
-            var emsg = (ecode == "lobby_timeout") ? scrCoopText("加入 Steam 大厅超时，请重试", "Joining Steam lobby timed out") : scrCoopFormatSteamError(ecode);
+            var emsg = (ecode == "lobby_timeout") ? scrCoopTr("msg_steam_join_timeout") : scrCoopFormatSteamError(ecode);
             scrCoopDisconnectExt(emsg, false);
             scrCoopShowNetToast(emsg, 1);
         }
@@ -1171,6 +1180,7 @@ function scrCoopDisconnectExt(arg0, arg1)
         diag_missing_bosshp_logged_rm = -99;
         if (string_length(msg) > 0)
         {
+            global.coop_status_is_idle = false;
             global.coop_status_msg = msg;
             if (was_online)
             {
@@ -1180,7 +1190,8 @@ function scrCoopDisconnectExt(arg0, arg1)
         }
         else
         {
-            global.coop_status_msg = scrCoopText("已断开联机", "Disconnected");
+            global.coop_status_is_idle = false;
+            global.coop_status_msg = scrCoopTr("msg_disconnected");
         }
     }
 }
@@ -1613,7 +1624,7 @@ function scrCoopStartHost()
         {
             var end_p = base_port + max_offset;
             scrCoopLog("[Host] Failed to bind TCP/UDP on ports " + string(base_port) + ".." + string(end_p));
-            scrCoopDisconnect(scrCoopText("创建失败: 端口 " + string(base_port) + "-" + string(end_p) + " 均被占用", "Host failed: ports " + string(base_port) + "-" + string(end_p) + " busy"));
+            scrCoopDisconnect(scrCoopTr2("p_ports_busy", base_port, end_p));
             exit;
         }
         global.coop_actual_host_port = actual_port;
@@ -1646,31 +1657,35 @@ function scrCoopStartHost()
                 steam_host_timer = 600;
                 if (shifted_port)
                 {
-                    var sp_msg = scrCoopText("端口 " + string(base_port) + " 被占用，已切换至 " + string(actual_port) + " · 正在创建房间...", "Port " + string(base_port) + " busy -> :" + string(actual_port) + " · Creating Lobby...");
+                    var sp_msg = scrCoopTr2("p_port_shift_creating", base_port, actual_port);
+                    global.coop_status_is_idle = false;
                     global.coop_status_msg = sp_msg;
-                    scrCoopShowNetToast(scrCoopText("端口被占用，已自动切换至 " + string(actual_port), "Auto-switched to port " + string(actual_port)), 0);
+                    scrCoopShowNetToast(scrCoopTr1("p_port_shifted", actual_port), 0);
                 }
                 else
                 {
-                    global.coop_status_msg = scrCoopText("正在创建房间...", "Creating Lobby...");
+                    global.coop_status_is_idle = false;
+                    global.coop_status_msg = scrCoopTr("p_creating_lobby");
                 }
                 scrCoopLog("[Steam] Started CreateLobby (port=" + string(actual_port) + ", public=" + string(global.coop_steam_public) + ")");
             }
             else
             {
-                global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(actual_port), "Hosting on :" + string(actual_port));
+                global.coop_status_is_idle = false;
+                global.coop_status_msg = scrCoopTr1("p_hosting_on", actual_port);
                 if (shifted_port)
                 {
-                    scrCoopShowNetToast(scrCoopText("端口被占用，已自动切换至 " + string(actual_port), "Auto-switched to port " + string(actual_port)), 0);
+                    scrCoopShowNetToast(scrCoopTr1("p_port_shifted", actual_port), 0);
                 }
             }
         }
         else
         {
-            global.coop_status_msg = scrCoopText("房间已创建 · 端口 " + string(actual_port), "Hosting on :" + string(actual_port));
+            global.coop_status_is_idle = false;
+            global.coop_status_msg = scrCoopTr1("p_hosting_on", actual_port);
             if (shifted_port)
             {
-                scrCoopShowNetToast(scrCoopText("端口被占用，已自动切换至 " + string(actual_port), "Auto-switched to port " + string(actual_port)), 0);
+                scrCoopShowNetToast(scrCoopTr1("p_port_shifted", actual_port), 0);
             }
         }
         scrCoopLog("[Host] Hosting started on port " + string(actual_port) + " (cfg=" + string(base_port) + ") tcp=" + string(tcp_server) + " udp=" + string(udp_sock));
@@ -1878,7 +1893,8 @@ function scrCoopJoinSteamLobby(arg0, arg1)
 
     if (!scrCoopSteamIsReady())
     {
-        var no_st_msg = scrCoopText("Steam 未就绪或未登录，无法通过 Steam 加入房间!", "Steam not ready! Cannot join Steam lobby.");
+        var no_st_msg = scrCoopTr("msg_steam_not_ready");
+        global.coop_status_is_idle = false;
         global.coop_status_msg = no_st_msg;
         scrCoopShowNetToast(no_st_msg, 1);
         exit;
@@ -1886,6 +1902,7 @@ function scrCoopJoinSteamLobby(arg0, arg1)
     if (wuppo_steam_join_start(lob_target) < 0.5)
     {
         var jerr = scrCoopFormatSteamError(wuppo_steam_get_last_error());
+        global.coop_status_is_idle = false;
         global.coop_status_msg = jerr;
         scrCoopShowNetToast(jerr, 1);
         exit;
@@ -1897,7 +1914,8 @@ function scrCoopJoinSteamLobby(arg0, arg1)
     {
         steam_join_timer = 480;
     }
-    global.coop_status_msg = scrCoopText("正在加入 " + lob_label + " 的 Steam 房间...", "Joining " + lob_label + "'s Steam lobby...");
+    global.coop_status_is_idle = false;
+    global.coop_status_msg = scrCoopTr1("p_joining_steam", lob_label);
     scrCoopShowNetToast(global.coop_status_msg, 0);
     scrCoopLog("[Steam] Joining Steam lobby=" + lob_target + " label=" + lob_label);
 
@@ -1939,7 +1957,7 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
     scrCoopDisconnectExt("", via_steam);
     if (!scrCoopIsValidHostAddress(tip))
     {
-        scrCoopDisconnect(scrCoopText("IP 地址格式错误: " + tip, "Invalid IP address: " + tip));
+        scrCoopDisconnect(scrCoopTr1("p_bad_ip", tip));
         exit;
     }
     global.coop_steam_transport = via_steam;
@@ -1955,7 +1973,7 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
         tcp_client = network_create_socket(network_socket_tcp);
         if (tcp_client < 0)
         {
-            scrCoopDisconnect(scrCoopText("创建客户端套接字失败!", "Failed to create TCP socket!"));
+            scrCoopDisconnect(scrCoopTr("msg_socket_fail"));
             exit;
         }
         udp_sock = -1;
@@ -2008,18 +2026,19 @@ function scrCoopStartJoinDirect(arg0, arg1, arg2, arg3)
         boss_tx_seq = 1;
         last_synced_room = -99;
         last_req_sync_room = -99;
+        global.coop_status_is_idle = false;
         if (via_steam)
         {
-            global.coop_status_msg = scrCoopText("正在连接 " + steam_lbl + "...", "Connecting to " + steam_lbl + "...");
+            global.coop_status_msg = scrCoopTr1("p_connecting_to", steam_lbl);
         }
         else
         {
-            global.coop_status_msg = scrCoopText("正在连接 " + tip + ":" + string(tport) + "...", "Connecting to " + tip + ":" + string(tport) + "...");
+            global.coop_status_msg = scrCoopTr1("p_connecting_to", tip + ":" + string(tport));
         }
         var rc = network_connect_async(tcp_client, tip, tport);
         if (rc < 0)
         {
-            scrCoopDisconnect(scrCoopText("无法发起连接: " + tip + ":" + string(tport), "Connect error: " + tip + ":" + string(tport)));
+            scrCoopDisconnect(scrCoopTr1("p_connect_err", tip + ":" + string(tport)));
             exit;
         }
     }
@@ -2653,7 +2672,8 @@ function scrCoopAsyncNetwork()
             buffer_write(tx_buf, buffer_u8, _w_ddiff);
             network_send_packet(sock, tx_buf, buffer_tell(tx_buf));
 
-            global.coop_status_msg = scrCoopText("玩家 P" + string(free_pid) + " 正在握手...", "Player P" + string(free_pid) + " handshaking...");
+            global.coop_status_is_idle = false;
+            global.coop_status_msg = scrCoopTr1("p_handshaking_p", free_pid);
         }
         exit;
     }
@@ -2672,7 +2692,8 @@ function scrCoopAsyncNetwork()
                     var was_ok_dc = slot_proto_ok[i];
                     slot_tcp_sock[i] = -1;
                     scrCoopClearSlot(i);
-                    global.coop_status_msg = scrCoopText(left_name + " 已离开房间 (" + string(scrCoopOnlineCount()) + "/4)", left_name + " left (" + string(scrCoopOnlineCount()) + "/4)");
+                    global.coop_status_is_idle = false;
+                    global.coop_status_msg = scrCoopTr2("p_peer_left_cnt", left_name, scrCoopOnlineCount());
                     if (was_ok_dc)
                     {
                         scrCoopShowNetToast(global.coop_status_msg, 1);
@@ -2689,7 +2710,7 @@ function scrCoopAsyncNetwork()
         }
         else if (global.coop_mode == 2 && n_id == tcp_client)
         {
-            scrCoopDisconnect(scrCoopText("与房主连接已断开", "Lost connection to Host"));
+            scrCoopDisconnect(scrCoopTr("msg_lost_host"));
         }
         exit;
     }
@@ -2703,12 +2724,13 @@ function scrCoopAsyncNetwork()
             {
                 client_connecting = false;
                 client_tcp_connected = true;
-                global.coop_status_msg = scrCoopText("TCP 已连通, 正在握手...", "TCP connected, handshaking...");
+                global.coop_status_is_idle = false;
+                global.coop_status_msg = scrCoopTr("msg_tcp_handshaking");
                 scrCoopSendClientHello();
             }
             else
             {
-                scrCoopDisconnect(scrCoopText("连接超时或被拒绝 (" + target_ip + ":" + string(target_port) + ")", "Connection refused (" + target_ip + ":" + string(target_port) + ")"));
+                scrCoopDisconnect(scrCoopTr1("p_conn_refused", target_ip + ":" + string(target_port)));
             }
         }
         exit;
@@ -2780,7 +2802,8 @@ function scrCoopAsyncNetwork()
                         network_send_packet(n_id, tx_buf, buffer_tell(tx_buf));
                         scrCoopLogLevel("[Host] Rejected client on P" + string(i) + " (" + cname + "): protocol v" + string(pver) + " != v" + string(scrCoopProtocolVersion()), 1);
                         scrCoopClearSlot(i);
-                        global.coop_status_msg = scrCoopText("已拒绝旧版/不兼容客户端连接 (协议 v" + string(pver) + " != v" + string(scrCoopProtocolVersion()) + ")", "Rejected mismatched client (proto v" + string(pver) + " != v" + string(scrCoopProtocolVersion()) + ")");
+                        global.coop_status_is_idle = false;
+                        global.coop_status_msg = scrCoopTr2("p_reject_proto", pver, scrCoopProtocolVersion());
                         scrCoopShowNetToast(global.coop_status_msg, 1);
                         scrCoopBroadcastRoster();
                         break;
@@ -2795,7 +2818,8 @@ function scrCoopAsyncNetwork()
                     scrCoopHostUpdateSlotRoom(i, crm);
                     if (!_was_proto_ok)
                     {
-                        global.coop_status_msg = scrCoopText(slot_name[i] + " 加入联机! (" + string(scrCoopOnlineCount()) + "/4)", slot_name[i] + " joined! (" + string(scrCoopOnlineCount()) + "/4)");
+                        global.coop_status_is_idle = false;
+                        global.coop_status_msg = scrCoopTr2("p_peer_joined_cnt", slot_name[i], scrCoopOnlineCount());
                         scrCoopShowNetToast(global.coop_status_msg, 0);
                         scrCoopLogLevel("[Host] Client P" + string(i) + " (" + slot_name[i] + ") joined on rm=" + string(crm) + " proto=v" + string(pver), 1);
                     }
@@ -2817,7 +2841,7 @@ function scrCoopAsyncNetwork()
             var host_pver = (bsize >= 10) ? buffer_read(buf, buffer_u8) : 1;
             if (host_pver != scrCoopProtocolVersion())
             {
-                scrCoopDisconnect(scrCoopText("联机协议版本不匹配 (房主 v" + string(host_pver) + " / 本地 v" + string(scrCoopProtocolVersion()) + ")，请双方更新至同一版 MOD!", "Protocol mismatch (Host v" + string(host_pver) + " / Local v" + string(scrCoopProtocolVersion()) + ")! Update MOD on both sides."));
+                scrCoopDisconnect(scrCoopTr2("p_host_proto_mismatch", host_pver, scrCoopProtocolVersion()));
                 exit;
             }
             var _rx_dvalid = 0;
@@ -2847,7 +2871,8 @@ function scrCoopAsyncNetwork()
             slot_name[my_pid] = global.coop_nickname;
             slot_color_idx[my_pid] = global.coop_color_idx;
             slot_room[my_pid] = scrCoopGetActualRoom();
-            global.coop_status_msg = scrCoopText("已加入房间 P" + string(my_pid), "Connected as P" + string(my_pid));
+            global.coop_status_is_idle = false;
+            global.coop_status_msg = scrCoopTr1("p_connected_as", my_pid);
             scrCoopShowNetToast(global.coop_status_msg, 0);
             scrCoopLog("[Client] Assigned PID=P" + string(my_pid) + " host_boss_scale=" + string(host_bscale) + " log=" + string(global.coop_log_file));
             scrCoopSendClientHello();
@@ -2889,7 +2914,7 @@ function scrCoopAsyncNetwork()
                         }
                         if (client_roster_init && !was_act && i >= 2)
                         {
-                            scrCoopShowNetToast(scrCoopText(nm + " 加入联机!", nm + " joined!"), 0);
+                            scrCoopShowNetToast(scrCoopTr1("p_peer_joined", nm), 0);
                         }
                     }
                 }
@@ -2898,7 +2923,7 @@ function scrCoopAsyncNetwork()
                     scrCoopClearSlot(i);
                     if (client_roster_init && was_act && i >= 2)
                     {
-                        scrCoopShowNetToast(scrCoopText(old_nm + " 已离开房间", old_nm + " left"), 1);
+                        scrCoopShowNetToast(scrCoopTr1("p_peer_left", old_nm), 1);
                     }
                 }
             }
@@ -3006,7 +3031,7 @@ function scrCoopAsyncNetwork()
             {
                 if (who == 255)
                 {
-                    scrCoopDisconnect(scrCoopText("房间已满 (最多 4 人)!", "Room is full (Max 4)!"));
+                    scrCoopDisconnect(scrCoopTr("msg_room_full_4"));
                 }
                 else if (who == 254)
                 {
@@ -3015,11 +3040,11 @@ function scrCoopAsyncNetwork()
                         global.coop_at_legacy_probe_kicked = true;
                         scrCoopLog("[Client] Received version-mismatch kick pkt=7 who=254");
                     }
-                    scrCoopDisconnect(scrCoopText("联机协议版本不匹配，请与房主更新至同一版 MOD!", "Protocol version mismatch! Please update MOD to match Host."));
+                    scrCoopDisconnect(scrCoopTr("msg_proto_mismatch_kick"));
                 }
                 else
                 {
-                    scrCoopDisconnect(scrCoopText("房主已关闭房间", "Host closed the room"));
+                    scrCoopDisconnect(scrCoopTr("msg_host_closed"));
                 }
             }
             else if (global.coop_mode == 1 && who >= 2 && who <= 4 && slot_active[who] && slot_tcp_sock[who] == n_id)
@@ -3027,7 +3052,8 @@ function scrCoopAsyncNetwork()
                 var left_nm = slot_name[who];
                 var left_rm = slot_room[who];
                 scrCoopClearSlot(who);
-                global.coop_status_msg = scrCoopText(left_nm + " 已断开连接", left_nm + " disconnected");
+                global.coop_status_is_idle = false;
+                global.coop_status_msg = scrCoopTr1("p_peer_disc", left_nm);
                 scrCoopShowNetToast(global.coop_status_msg, 1);
                 scrCoopBroadcastRoster();
                 if (left_rm >= 0 && left_rm == scrCoopGetActualRoom() && scrCoopAmIRoomAuthority(left_rm))
@@ -3269,10 +3295,10 @@ function scrCoopGetDifficultyName(arg0)
 {
     switch (round(arg0))
     {
-        case 0: return scrCoopText("简单", "Easy");
-        case 2: return scrCoopText("困难", "Hard");
-        case 3: return scrCoopText("疯狂", "Insane");
-        default: return scrCoopText("普通", "Normal");
+        case 0: return scrCoopTr("diff_easy");
+        case 2: return scrCoopTr("diff_hard");
+        case 3: return scrCoopTr("diff_insane");
+        default: return scrCoopTr("diff_normal");
     }
 }
 

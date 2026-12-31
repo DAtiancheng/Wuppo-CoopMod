@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -62,7 +63,26 @@ namespace WuppoCoop
                             Console.Error.WriteLine("[Verify] Missing extracted wuppo_steam.dll in " + dir);
                             return 4;
                         }
-                        Console.WriteLine("[Verify] OK! Synthesized & verified: " + coopWin + " + wuppo_steam.dll (SHA256=" + DeltaCodec.BytesToHex(actualSha) + ")");
+                        Application.EnableVisualStyles();
+                        Application.SetCompatibleTextRenderingDefault(false);
+                        using (LauncherForm smokeForm = new LauncherForm())
+                        {
+                            IntPtr hwnd = smokeForm.Handle;
+                            if (hwnd == IntPtr.Zero)
+                            {
+                                Console.Error.WriteLine("[Verify] Failed to create LauncherForm window handle.");
+                                return 5;
+                            }
+                            using (Bitmap smokeBmp = new Bitmap(smokeForm.Width, smokeForm.Height))
+                            {
+                                smokeForm.DrawToBitmap(smokeBmp, new Rectangle(0, 0, smokeBmp.Width, smokeBmp.Height));
+                                smokeForm.SmokeTestCycleLanguage();
+                                smokeForm.DrawToBitmap(smokeBmp, new Rectangle(0, 0, smokeBmp.Width, smokeBmp.Height));
+                                smokeForm.SmokeTestCycleLanguage();
+                                smokeForm.DrawToBitmap(smokeBmp, new Rectangle(0, 0, smokeBmp.Width, smokeBmp.Height));
+                            }
+                        }
+                        Console.WriteLine("[Verify] OK! Synthesized & verified: " + coopWin + " + wuppo_steam.dll + UI smoke test (SHA256=" + DeltaCodec.BytesToHex(actualSha) + ")");
                         return 0;
                     }
                     catch (Exception ex)
@@ -112,6 +132,114 @@ namespace WuppoCoop
         }
     }
 
+    internal enum LauncherLang
+    {
+        ZhHans = 0,
+        ZhHant = 1,
+        En = 2
+    }
+
+    internal static class LauncherI18n
+    {
+        public static LauncherLang Current = DetectInitialLanguage();
+
+        public static LauncherLang DetectInitialLanguage()
+        {
+            try
+            {
+                string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string cfgPath = Path.Combine(appData, "Wuppo", "config.ini");
+                if (File.Exists(cfgPath))
+                {
+                    string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
+                    bool inLangSection = false;
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        string line = lines[i].Trim();
+                        if (line.Length == 0 || line[0] == ';' || line[0] == '#') continue;
+                        if (line[0] == '[' && line[line.Length - 1] == ']')
+                        {
+                            string sec = line.Substring(1, line.Length - 2).Trim();
+                            inLangSection = string.Equals(sec, "language", StringComparison.OrdinalIgnoreCase);
+                            continue;
+                        }
+                        if (inLangSection)
+                        {
+                            int eq = line.IndexOf('=');
+                            if (eq > 0)
+                            {
+                                string key = line.Substring(0, eq).Trim();
+                                if (string.Equals(key, "language", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    string val = line.Substring(eq + 1).Trim().Trim('"', '\'');
+                                    if (val.Length > 0)
+                                    {
+                                        if (string.Equals(val, "CHI", StringComparison.OrdinalIgnoreCase) ||
+                                            string.Equals(val, "CHIwg", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            return LauncherLang.ZhHans;
+                                        }
+                                        if (string.Equals(val, "TRA", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            return LauncherLang.ZhHant;
+                                        }
+                                        return LauncherLang.En;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                string uiName = CultureInfo.CurrentUICulture.Name ?? "";
+                if (uiName.StartsWith("zh-TW", StringComparison.OrdinalIgnoreCase) ||
+                    uiName.StartsWith("zh-HK", StringComparison.OrdinalIgnoreCase) ||
+                    uiName.StartsWith("zh-MO", StringComparison.OrdinalIgnoreCase) ||
+                    uiName.IndexOf("Hant", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return LauncherLang.ZhHant;
+                }
+                if (uiName.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                {
+                    return LauncherLang.ZhHans;
+                }
+            }
+            catch { }
+
+            return LauncherLang.En;
+        }
+
+        public static LauncherLang NextLanguage(LauncherLang cur)
+        {
+            if (cur == LauncherLang.ZhHans) return LauncherLang.ZhHant;
+            if (cur == LauncherLang.ZhHant) return LauncherLang.En;
+            return LauncherLang.ZhHans;
+        }
+
+        public static string FontFamilyName()
+        {
+            return Current == LauncherLang.En ? "Segoe UI" : "Microsoft YaHei UI";
+        }
+
+        public static string ToggleButtonLabel()
+        {
+            if (Current == LauncherLang.ZhHans) return "【简】/ 繁 / EN";
+            if (Current == LauncherLang.ZhHant) return "简 /【繁】/ EN";
+            return "简 / 繁 / [EN]";
+        }
+
+        public static string T(string zhHans, string zhHant, string en)
+        {
+            if (Current == LauncherLang.ZhHans) return zhHans;
+            if (Current == LauncherLang.ZhHant) return zhHant;
+            return en;
+        }
+    }
+
     internal enum GameDirState
     {
         Invalid,
@@ -156,7 +284,11 @@ namespace WuppoCoop
             Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(LauncherProgram.PatchResourceName);
             if (s == null)
             {
-                throw new InvalidOperationException("启动器内置联机补丁资源缺失 (" + LauncherProgram.PatchResourceName + ")。");
+                throw new InvalidOperationException(
+                    LauncherI18n.T(
+                        "启动器内置联机补丁资源缺失 (" + LauncherProgram.PatchResourceName + ")。",
+                        "啟動器內建連線補丁資源缺失 (" + LauncherProgram.PatchResourceName + ")。",
+                        "Missing embedded co-op patch resource (" + LauncherProgram.PatchResourceName + ")."));
             }
             return s;
         }
@@ -249,7 +381,10 @@ namespace WuppoCoop
             detailText = "";
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
             {
-                detailText = "未选择有效的游戏安装目录";
+                detailText = LauncherI18n.T(
+                    "未选择有效的游戏安装目录",
+                    "未選擇有效的遊戲安裝目錄",
+                    "Please select a valid Wuppo game folder");
                 return GameDirState.Invalid;
             }
 
@@ -257,7 +392,10 @@ namespace WuppoCoop
             string dataWin = Path.Combine(dir, "data.win");
             if (!File.Exists(exePath) || !File.Exists(dataWin))
             {
-                detailText = "所选目录下未找到 Wuppo.exe 或 data.win";
+                detailText = LauncherI18n.T(
+                    "所选目录下未找到 Wuppo.exe 或 data.win",
+                    "所選目錄下未找到 Wuppo.exe 或 data.win",
+                    "Wuppo.exe or data.win not found in the selected folder");
                 return GameDirState.Invalid;
             }
 
@@ -272,10 +410,16 @@ namespace WuppoCoop
                 bool hasValidCoop = MatchesExpectedFile(coopWin, ExpectedPatchedLen, ExpectedPatchedSha);
                 if (hasValidCoop)
                 {
-                    detailText = "✔ 免覆盖就绪：Wuppo v1.0.65 原版完好无损，联机缓存包已生成（可直接秒进联机）";
+                    detailText = LauncherI18n.T(
+                        "✔ 免覆盖就绪：Wuppo v1.0.65 原版完好无损，联机缓存包已生成（可直接秒进联机）",
+                        "✔ 免覆蓋就緒：Wuppo v1.0.65 原版完好無損，連線快取包已產生（可直接秒進連線）",
+                        "✔ Zero-Overwrite Ready: Vanilla v1.0.65 intact, data_coop.win cached & verified");
                     return GameDirState.VanillaWithCoopCache;
                 }
-                detailText = "✔ 检测通过：Wuppo v1.0.65 原版底包（可解压到游戏根目录，或启动免解压覆盖版）";
+                detailText = LauncherI18n.T(
+                    "✔ 检测通过：Wuppo v1.0.65 原版底包（可解压到游戏根目录，或启动免解压覆盖版）",
+                    "✔ 檢測通過：Wuppo v1.0.65 原版底包（可解壓到遊戲根目錄，或啟動免解壓覆蓋版）",
+                    "✔ Verified: Wuppo v1.0.65 clean vanilla (Ready to Install to Root or Launch Zero-Overwrite)");
                 return GameDirState.VanillaClean;
             }
 
@@ -285,20 +429,32 @@ namespace WuppoCoop
             {
                 if (hasValidBak)
                 {
-                    detailText = "✔ 已解压到游戏根目录（已妥善备份原版，Steam 启动或双击 Wuppo.exe 均直进联机）";
+                    detailText = LauncherI18n.T(
+                        "✔ 已解压到游戏根目录（已妥善备份原版，Steam 启动或双击 Wuppo.exe 均直进联机）",
+                        "✔ 已解壓到遊戲根目錄（已妥善備份原版，Steam 啟動或雙擊 Wuppo.exe 均直進連線）",
+                        "✔ Installed to Game Root (Vanilla backup verified; Steam Play & Wuppo.exe launch Co-op)");
                     return GameDirState.SteamDefaultCoopWithBackup;
                 }
-                detailText = "✔ 当前游戏目录已是最新联机版 data.win（可直接启动联机）";
+                detailText = LauncherI18n.T(
+                    "✔ 当前游戏目录已是最新联机版 data.win（可直接启动联机）",
+                    "✔ 目前遊戲目錄已是最新連線版 data.win（可直接啟動連線）",
+                    "✔ Game folder already has the latest Online Co-op data.win (Ready to play)");
                 return GameDirState.SteamDefaultCoopNoBackup;
             }
 
             if (hasValidBak)
             {
-                detailText = "✔ 检测到旧版联机补丁与原版备份（点击启动或解压到根目录将自动升级至最新版）";
+                detailText = LauncherI18n.T(
+                    "✔ 检测到旧版联机补丁与原版备份（点击启动或解压到根目录将自动升级至最新版）",
+                    "✔ 偵測到舊版連線補丁與原版備份（點擊啟動或解壓到根目錄將自動升級至最新版）",
+                    "✔ Older Co-op patch + vanilla backup found (Click Launch or Install to auto-upgrade)");
                 return GameDirState.SteamDefaultCoopWithBackup;
             }
 
-            detailText = "⚠ data.win 与 v1.0.65 标准原版不匹配（Steam 版请验证完整性，免安装版请使用纯净 v1.0.65 底包）";
+            detailText = LauncherI18n.T(
+                "⚠ data.win 与 v1.0.65 标准原版不匹配（Steam 版请验证完整性，免安装版请使用纯净 v1.0.65 底包）",
+                "⚠ data.win 與 v1.0.65 標準原版不符（Steam 版請驗證完整性，免安裝版請使用純淨 v1.0.65 底包）",
+                "⚠ data.win does not match clean v1.0.65 (Verify game files on Steam or use clean v1.0.65)");
             return GameDirState.UnknownModified;
         }
 
@@ -420,7 +576,11 @@ namespace WuppoCoop
             Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(LauncherProgram.SteamDllResourceName);
             if (s == null)
             {
-                throw new InvalidOperationException("启动器内置 Steam 联机扩展资源缺失 (" + LauncherProgram.SteamDllResourceName + ")。");
+                throw new InvalidOperationException(
+                    LauncherI18n.T(
+                        "启动器内置 Steam 联机扩展资源缺失 (" + LauncherProgram.SteamDllResourceName + ")。",
+                        "啟動器內建 Steam 連線擴充資源缺失 (" + LauncherProgram.SteamDllResourceName + ")。",
+                        "Missing embedded Steam extension resource (" + LauncherProgram.SteamDllResourceName + ")."));
             }
             byte[] dllBytes;
             using (s)
@@ -449,7 +609,10 @@ namespace WuppoCoop
             catch (Exception ex)
             {
                 throw new IOException(
-                    "无法更新 wuppo_steam.dll（文件可能正被运行中的 Wuppo.exe 占用），请先关闭所有游戏窗口后重试。\n详情: " + ex.Message,
+                    LauncherI18n.T(
+                        "无法更新 wuppo_steam.dll（文件可能正被运行中的 Wuppo.exe 占用），请先关闭所有游戏窗口后重试。\n详情: " + ex.Message,
+                        "無法更新 wuppo_steam.dll（檔案可能正被執行中的 Wuppo.exe 佔用），請先關閉所有遊戲視窗後重試。\n詳情: " + ex.Message,
+                        "Cannot update wuppo_steam.dll (file may be locked by a running Wuppo.exe). Close all game windows and try again.\nDetails: " + ex.Message),
                     ex);
             }
         }
@@ -459,7 +622,11 @@ namespace WuppoCoop
             string exePath = Path.Combine(dir, "Wuppo.exe");
             if (!File.Exists(exePath))
             {
-                throw new FileNotFoundException("未找到 Wuppo.exe: " + exePath);
+                throw new FileNotFoundException(
+                    LauncherI18n.T(
+                        "未找到 Wuppo.exe: " + exePath,
+                        "未找到 Wuppo.exe: " + exePath,
+                        "Wuppo.exe not found: " + exePath));
             }
 
             EnsureCoopDataWin(dir);
@@ -484,7 +651,11 @@ namespace WuppoCoop
         {
             if (IsWuppoRunningInDir(dir))
             {
-                throw new InvalidOperationException("检测到 Wuppo 正在运行中，请先关闭游戏窗口后再解压联机补丁到游戏根目录。");
+                throw new InvalidOperationException(
+                    LauncherI18n.T(
+                        "检测到 Wuppo 正在运行中，请先关闭游戏窗口后再解压联机补丁到游戏根目录。",
+                        "偵測到 Wuppo 正在執行中，請先關閉遊戲視窗後再解壓連線補丁到遊戲根目錄。",
+                        "Wuppo is currently running. Please close the game before installing the Co-op patch to the game root."));
             }
 
             string dataWin = Path.Combine(dir, "data.win");
@@ -504,7 +675,11 @@ namespace WuppoCoop
             }
             else if (!TryReadBytesWithExpectedHash(bakWin, ExpectedVanillaLen, ExpectedVanillaSha, out vanillaBytes))
             {
-                throw new InvalidOperationException("当前 data.win 不是标准 v1.0.65 原版且未找到有效原版备份，无法安全覆盖。建议先在 Steam 验证游戏文件完整性。");
+                throw new InvalidOperationException(
+                    LauncherI18n.T(
+                        "当前 data.win 不是标准 v1.0.65 原版且未找到有效原版备份，无法安全覆盖。建议先在 Steam 验证游戏文件完整性。",
+                        "目前 data.win 不是標準 v1.0.65 原版且未找到有效原版備份，無法安全覆蓋。建議先在 Steam 驗證遊戲檔案完整性。",
+                        "Current data.win does not match clean v1.0.65 and no valid vanilla backup was found. Verify game file integrity on Steam first."));
             }
 
             byte[] patchedBytes;
@@ -521,7 +696,11 @@ namespace WuppoCoop
         {
             if (IsWuppoRunningInDir(dir))
             {
-                throw new InvalidOperationException("检测到 Wuppo 正在运行中，请先关闭游戏窗口后再执行还原与清理。");
+                throw new InvalidOperationException(
+                    LauncherI18n.T(
+                        "检测到 Wuppo 正在运行中，请先关闭游戏窗口后再执行还原与清理。",
+                        "偵測到 Wuppo 正在執行中，請先關閉遊戲視窗後再執行還原與清理。",
+                        "Wuppo is currently running. Please close the game before restoring pure vanilla files."));
             }
 
             string dataWin     = Path.Combine(dir, "data.win");
@@ -540,7 +719,11 @@ namespace WuppoCoop
             {
                 if (!MatchesExpectedFile(bakWin, ExpectedVanillaLen, ExpectedVanillaSha))
                 {
-                    throw new InvalidDataException("备份文件 data.win.vanilla_bak 校验异常；Steam 版请通过【验证游戏文件的完整性】恢复原版，免安装版请重新解压纯净 v1.0.65 data.win。");
+                    throw new InvalidDataException(
+                        LauncherI18n.T(
+                            "备份文件 data.win.vanilla_bak 校验异常；Steam 版请通过【验证游戏文件的完整性】恢复原版，免安装版请重新解压纯净 v1.0.65 data.win。",
+                            "備份檔案 data.win.vanilla_bak 校驗異常；Steam 版請透過【驗證遊戲檔案的完整性】恢復原版，免安裝版請重新解壓純淨 v1.0.65 data.win。",
+                            "Backup file data.win.vanilla_bak failed SHA-256 check. Verify game files on Steam or restore a clean v1.0.65 data.win."));
                 }
                 File.Copy(bakWin, dataWin, true);
                 File.Delete(bakWin);
@@ -593,14 +776,26 @@ namespace WuppoCoop
             if (restoredDataWin || deletedCoopCache)
             {
                 resultMsg = isPureVanilla
-                    ? "已成功恢复 100% 纯净原版 data.win，并清理了联机补丁与缓存文件。"
-                    : "已清理免覆盖联机缓存文件（当前 data.win 未附带本地备份，若需还原原版请在 Steam 验证游戏文件完整性）。";
+                    ? LauncherI18n.T(
+                        "已成功恢复 100% 纯净原版 data.win，并清理了联机补丁与缓存文件。",
+                        "已成功恢復 100% 純淨原版 data.win，並清理了連線補丁與快取檔案。",
+                        "Restored 100% clean vanilla data.win and removed all co-op patch/cache files.")
+                    : LauncherI18n.T(
+                        "已清理免覆盖联机缓存文件（当前 data.win 未附带本地备份，若需还原原版请在 Steam 验证游戏文件完整性）。",
+                        "已清理免覆蓋連線快取檔案（目前 data.win 未附帶本機備份，若需還原原版請在 Steam 驗證遊戲檔案完整性）。",
+                        "Removed co-op cache files (no local backup found for data.win; verify files on Steam to restore vanilla).");
                 return true;
             }
 
             resultMsg = isPureVanilla
-                ? "当前游戏目录已经是 100% 纯净原版状态，无需清理。"
-                : "未找到本启动器生成的备份文件；若需恢复原版，请在 Steam 中右键 Wuppo -> 属性 -> 已安装文件 -> 验证游戏文件的完整性。";
+                ? LauncherI18n.T(
+                    "当前游戏目录已经是 100% 纯净原版状态，无需清理。",
+                    "目前遊戲目錄已經是 100% 純淨原版狀態，無需清理。",
+                    "Game folder is already 100% clean vanilla — nothing to clean.")
+                : LauncherI18n.T(
+                    "未找到本启动器生成的备份文件；若需恢复原版，请在 Steam 中右键 Wuppo -> 属性 -> 已安装文件 -> 验证游戏文件的完整性。",
+                    "未找到本啟動器產生的備份檔案；若需恢復原版，請在 Steam 中右鍵 Wuppo -> 內容 -> 已安裝檔案 -> 驗證遊戲檔案的完整性。",
+                    "No backup created by this launcher was found. On Steam, right-click Wuppo -> Properties -> Installed Files -> Verify integrity of game files.");
             return isPureVanilla;
         }
     }
@@ -1627,8 +1822,8 @@ namespace WuppoCoop
 
         private readonly Func<WuppoSpriteBank> _bankProvider;
         private readonly float _dpiScale;
-        private readonly Font _fontHeader;
-        private readonly Font _fontBody;
+        private Font _fontHeader;
+        private Font _fontBody;
         private readonly List<GuideSection> _sections = new List<GuideSection>();
 
         private int _scrollY;
@@ -1666,6 +1861,20 @@ namespace WuppoCoop
         private int S(int px)
         {
             return (int)Math.Round(px * _dpiScale);
+        }
+
+        public void SetFonts(Font fontHeader, Font fontBody)
+        {
+            _fontHeader = fontHeader;
+            _fontBody = fontBody;
+            Invalidate();
+        }
+
+        public void ClearSections()
+        {
+            _sections.Clear();
+            _scrollY = 0;
+            Invalidate();
         }
 
         public void AddSection(string header, Color headerColor, string body)
@@ -1970,18 +2179,25 @@ namespace WuppoCoop
 
         private WuppoSpriteButton _btnBrowse;
         private WuppoSpriteButton _btnDetect;
+        private WuppoSpriteButton _btnLang;
         private WuppoSpriteButton _btnLaunch;
         private WuppoSpriteButton _btnUnpackRoot;
         private WuppoSpriteButton _btnRestore;
         private WuppoSpriteButton _btnOpenLogs;
         private WuppoScrollGuideBox _guideScrollBox;
 
+        private Font _ownedFormFont;
         private Font _fontTitle;
         private Font _fontSubtitle;
         private Font _fontSection;
         private Font _fontStatus;
         private Font _fontGuideHdr;
         private Font _fontGuideBody;
+        private Font _fontInput;
+        private Font _fontBtnSmall;
+        private Font _fontBtnLang;
+        private Font _fontBtnHero;
+        private Font _fontBtnRow;
 
         private static readonly Color SkyTop       = Color.FromArgb(22, 32, 48);
         private static readonly Color SkyBottom    = Color.FromArgb(38, 53, 74);
@@ -2015,21 +2231,14 @@ namespace WuppoCoop
 
             _engine = new LauncherEngine();
 
-            Text = "Wuppo: Definitive Edition 在线联机启动器 (免安装绿色版)";
             BackColor = SkyTop;
             ForeColor = TextCream;
-            Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Regular);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(S(720), S(608));
 
-            _fontTitle     = new Font("Microsoft YaHei UI", 13.0f, FontStyle.Bold);
-            _fontSubtitle  = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular);
-            _fontSection   = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
-            _fontStatus    = new Font("Microsoft YaHei UI", 8.8f, FontStyle.Bold);
-            _fontGuideHdr  = new Font("Microsoft YaHei UI", 8.8f, FontStyle.Bold);
-            _fontGuideBody = new Font("Microsoft YaHei UI", 8.4f, FontStyle.Regular);
+            RebuildFonts(LauncherI18n.FontFamilyName());
 
             try
             {
@@ -2039,7 +2248,90 @@ namespace WuppoCoop
             catch { }
 
             BuildUi();
+            ApplyLanguage(false);
             AutoDetectAndRefresh();
+        }
+
+        private void DisposeUiFonts()
+        {
+            if (_ownedFormFont != null)
+            {
+                if (!ReferenceEquals(_ownedFormFont, Control.DefaultFont))
+                {
+                    try { _ownedFormFont.Dispose(); } catch { }
+                }
+                _ownedFormFont = null;
+            }
+            if (_fontTitle != null) { _fontTitle.Dispose(); _fontTitle = null; }
+            if (_fontSubtitle != null) { _fontSubtitle.Dispose(); _fontSubtitle = null; }
+            if (_fontSection != null) { _fontSection.Dispose(); _fontSection = null; }
+            if (_fontStatus != null) { _fontStatus.Dispose(); _fontStatus = null; }
+            if (_fontGuideHdr != null) { _fontGuideHdr.Dispose(); _fontGuideHdr = null; }
+            if (_fontGuideBody != null) { _fontGuideBody.Dispose(); _fontGuideBody = null; }
+            if (_fontInput != null) { _fontInput.Dispose(); _fontInput = null; }
+            if (_fontBtnSmall != null) { _fontBtnSmall.Dispose(); _fontBtnSmall = null; }
+            if (_fontBtnLang != null) { _fontBtnLang.Dispose(); _fontBtnLang = null; }
+            if (_fontBtnHero != null) { _fontBtnHero.Dispose(); _fontBtnHero = null; }
+            if (_fontBtnRow != null) { _fontBtnRow.Dispose(); _fontBtnRow = null; }
+        }
+
+        private void RebuildFonts(string family)
+        {
+            Font prevFormFont = _ownedFormFont;
+            Font newFormFont = new Font(family, 9.2f, FontStyle.Regular);
+            _ownedFormFont = newFormFont;
+            Font = newFormFont;
+
+            Font prevTitle     = _fontTitle;
+            Font prevSubtitle  = _fontSubtitle;
+            Font prevSection   = _fontSection;
+            Font prevStatus    = _fontStatus;
+            Font prevGuideHdr  = _fontGuideHdr;
+            Font prevGuideBody = _fontGuideBody;
+            Font prevInput     = _fontInput;
+            Font prevBtnSmall  = _fontBtnSmall;
+            Font prevBtnLang   = _fontBtnLang;
+            Font prevBtnHero   = _fontBtnHero;
+            Font prevBtnRow    = _fontBtnRow;
+
+            bool isEn = (LauncherI18n.Current == LauncherLang.En);
+            _fontTitle     = new Font(family, isEn ? 12.6f : 13.0f, FontStyle.Bold);
+            _fontSubtitle  = new Font(family, 8.4f, FontStyle.Regular);
+            _fontSection   = new Font(family, 9.1f, FontStyle.Bold);
+            _fontStatus    = new Font(family, 8.7f, FontStyle.Bold);
+            _fontGuideHdr  = new Font(family, 8.8f, FontStyle.Bold);
+            _fontGuideBody = new Font(family, 8.4f, FontStyle.Regular);
+            _fontInput     = new Font(family, 9.5f, FontStyle.Regular);
+            _fontBtnSmall  = new Font(family, isEn ? 8.8f : 9.0f, FontStyle.Bold);
+            _fontBtnLang   = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
+            _fontBtnHero   = new Font(family, isEn ? 11.4f : 11.8f, FontStyle.Bold);
+            _fontBtnRow    = new Font(family, isEn ? 9.0f : 9.3f, FontStyle.Bold);
+
+            if (_txtDir != null) _txtDir.Font = _fontInput;
+            if (_btnBrowse != null) _btnBrowse.Font = _fontBtnSmall;
+            if (_btnDetect != null) _btnDetect.Font = _fontBtnSmall;
+            if (_btnLang != null) _btnLang.Font = _fontBtnLang;
+            if (_btnUnpackRoot != null) _btnUnpackRoot.Font = _fontBtnHero;
+            if (_btnLaunch != null) _btnLaunch.Font = _fontBtnRow;
+            if (_btnRestore != null) _btnRestore.Font = _fontBtnRow;
+            if (_btnOpenLogs != null) _btnOpenLogs.Font = _fontBtnRow;
+            if (_guideScrollBox != null) _guideScrollBox.SetFonts(_fontGuideHdr, _fontGuideBody);
+
+            if (prevFormFont != null && !ReferenceEquals(prevFormFont, newFormFont) && !ReferenceEquals(prevFormFont, Control.DefaultFont))
+            {
+                try { prevFormFont.Dispose(); } catch { }
+            }
+            if (prevTitle != null) prevTitle.Dispose();
+            if (prevSubtitle != null) prevSubtitle.Dispose();
+            if (prevSection != null) prevSection.Dispose();
+            if (prevStatus != null) prevStatus.Dispose();
+            if (prevGuideHdr != null) prevGuideHdr.Dispose();
+            if (prevGuideBody != null) prevGuideBody.Dispose();
+            if (prevInput != null) prevInput.Dispose();
+            if (prevBtnSmall != null) prevBtnSmall.Dispose();
+            if (prevBtnLang != null) prevBtnLang.Dispose();
+            if (prevBtnHero != null) prevBtnHero.Dispose();
+            if (prevBtnRow != null) prevBtnRow.Dispose();
         }
 
         protected override void Dispose(bool disposing)
@@ -2047,12 +2339,7 @@ namespace WuppoCoop
             if (disposing)
             {
                 if (_sprites != null) { _sprites.Dispose(); _sprites = null; }
-                if (_fontTitle != null) _fontTitle.Dispose();
-                if (_fontSubtitle != null) _fontSubtitle.Dispose();
-                if (_fontSection != null) _fontSection.Dispose();
-                if (_fontStatus != null) _fontStatus.Dispose();
-                if (_fontGuideHdr != null) _fontGuideHdr.Dispose();
-                if (_fontGuideBody != null) _fontGuideBody.Dispose();
+                DisposeUiFonts();
             }
             base.Dispose(disposing);
         }
@@ -2091,49 +2378,56 @@ namespace WuppoCoop
             _txtDir.BorderStyle = BorderStyle.None;
             _txtDir.BackColor = WellInputBg;
             _txtDir.ForeColor = TextCream;
-            _txtDir.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
+            _txtDir.Font = _fontInput;
             _txtDir.Location = new Point(S(46), S(150));
             _txtDir.Size = new Size(S(440), S(20));
             _txtDir.TextChanged += OnDirTextChanged;
             Controls.Add(_txtDir);
 
-            _btnBrowse = new WuppoSpriteButton("浏览选择...", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.None);
-            _btnBrowse.Font = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Bold);
+            _btnLang = new WuppoSpriteButton(LauncherI18n.ToggleButtonLabel(), GetSpriteBank, _dpiScale, false, WuppoButtonIcon.None);
+            _btnLang.Font = _fontBtnLang;
+            _btnLang.Location = new Point(S(592), S(111));
+            _btnLang.Size = new Size(S(94), S(25));
+            _btnLang.Click += OnCycleLanguageClick;
+            Controls.Add(_btnLang);
+
+            _btnBrowse = new WuppoSpriteButton("", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.None);
+            _btnBrowse.Font = _fontBtnSmall;
             _btnBrowse.Location = new Point(S(506), S(142));
             _btnBrowse.Size = new Size(S(94), S(34));
             _btnBrowse.Click += OnBrowseClick;
             Controls.Add(_btnBrowse);
 
-            _btnDetect = new WuppoSpriteButton("自动定位", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.None);
-            _btnDetect.Font = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Bold);
+            _btnDetect = new WuppoSpriteButton("", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.None);
+            _btnDetect.Font = _fontBtnSmall;
             _btnDetect.Location = new Point(S(606), S(142));
             _btnDetect.Size = new Size(S(80), S(34));
             _btnDetect.Click += delegate { AutoDetectAndRefresh(); };
             Controls.Add(_btnDetect);
 
-            _btnUnpackRoot = new WuppoSpriteButton("解压到游戏根目录", GetSpriteBank, _dpiScale, true, WuppoButtonIcon.UnpackRoot);
-            _btnUnpackRoot.Font = new Font("Microsoft YaHei UI", 11.8f, FontStyle.Bold);
+            _btnUnpackRoot = new WuppoSpriteButton("", GetSpriteBank, _dpiScale, true, WuppoButtonIcon.UnpackRoot);
+            _btnUnpackRoot.Font = _fontBtnHero;
             _btnUnpackRoot.Location = new Point(S(34), S(220));
             _btnUnpackRoot.Size = new Size(S(652), S(50));
             _btnUnpackRoot.Click += OnUnpackToGameRootClick;
             Controls.Add(_btnUnpackRoot);
 
-            _btnLaunch = new WuppoSpriteButton("启动免解压覆盖版", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.PlayHero);
-            _btnLaunch.Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Bold);
+            _btnLaunch = new WuppoSpriteButton("", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.PlayHero);
+            _btnLaunch.Font = _fontBtnRow;
             _btnLaunch.Location = new Point(S(34), S(278));
             _btnLaunch.Size = new Size(S(210), S(36));
             _btnLaunch.Click += OnLaunchSingleClick;
             Controls.Add(_btnLaunch);
 
-            _btnRestore = new WuppoSpriteButton("还原纯原版并清理", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.RestoreClean);
-            _btnRestore.Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Bold);
+            _btnRestore = new WuppoSpriteButton("", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.RestoreClean);
+            _btnRestore.Font = _fontBtnRow;
             _btnRestore.Location = new Point(S(255), S(278));
             _btnRestore.Size = new Size(S(210), S(36));
             _btnRestore.Click += OnRestoreVanillaClick;
             Controls.Add(_btnRestore);
 
-            _btnOpenLogs = new WuppoSpriteButton("打开存档与日志目录", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.OpenFolder);
-            _btnOpenLogs.Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Bold);
+            _btnOpenLogs = new WuppoSpriteButton("", GetSpriteBank, _dpiScale, false, WuppoButtonIcon.OpenFolder);
+            _btnOpenLogs.Font = _fontBtnRow;
             _btnOpenLogs.Location = new Point(S(476), S(278));
             _btnOpenLogs.Size = new Size(S(210), S(36));
             _btnOpenLogs.Click += OnOpenLogsClick;
@@ -2142,25 +2436,116 @@ namespace WuppoCoop
             _guideScrollBox = new WuppoScrollGuideBox(GetSpriteBank, _dpiScale, _fontGuideHdr, _fontGuideBody);
             _guideScrollBox.Location = new Point(S(34), S(350));
             _guideScrollBox.Size = new Size(S(652), S(228));
-            _guideScrollBox.AddSection(
-                "【1. Steam 正版好友免组网穿透联机（推荐 · 无需虚拟局域网）】",
-                Color.FromArgb(145, 255, 192),
-                "• 房主 (1P)：进入主菜单【在线联机】或局内按 F8 点【创建房间】；点【邀请好友】即可呼出 Shift+Tab 发送邀请。\n" +
-                "• 好友 (2P~4P)：免覆盖模式下请先点【启动免解压覆盖版】进游戏再接邀请或点【搜 Steam 房】（若想未开游戏直接点邀请冷启动进房，点上方【解压到游戏根目录】即可）。");
-            _guideScrollBox.AddSection(
-                "【2. 免 Steam 版 & 正版与免 Steam 版混合联机（默认端口 25777）】",
-                Color.FromArgb(155, 226, 255),
-                "• 免 Steam 版建房自动启用 25777 端口直连；同局域网或虚拟局域网（Radmin LAN / Tailscale / ZeroTier）下输入 房主IP:25777 点【加入房间】即可进同一房间（正版房主可同时接待 Steam 好友与 IP 直连好友）。");
-            _guideScrollBox.AddSection(
-                "【3. 局内快捷键与核心联机特性】",
-                Color.FromArgb(255, 225, 138),
-                "• F8 管理房间 / Boss 血量倍率 / 乌姆配色；Esc 暂停地图查看延迟与队友位置；Boss 战倒地自动移交控怪权、击败 Boss 自动 45% 血起身，全队阵亡统一回档；返回主菜单切换存档不断联。");
-            _guideScrollBox.AddSection(
-                "【4. 两种模式区别与一键纯净还原】",
-                Color.FromArgb(255, 198, 176),
-                "• 【解压到游戏根目录】：自动备份原版后将联机补丁解压进根目录，之后从 Steam 直接点开始游戏或双击 Wuppo.exe 均直进联机。\n" +
-                "• 【启动免解压覆盖版】：不改动原有 data.win，通过独立缓存包 data_coop.win 免覆盖启动；随时点【还原纯原版并清理】即可一键恢复纯原版。");
             Controls.Add(_guideScrollBox);
+        }
+
+        internal void SmokeTestCycleLanguage()
+        {
+            OnCycleLanguageClick(this, EventArgs.Empty);
+        }
+
+        private void OnCycleLanguageClick(object sender, EventArgs e)
+        {
+            LauncherI18n.Current = LauncherI18n.NextLanguage(LauncherI18n.Current);
+            RebuildFonts(LauncherI18n.FontFamilyName());
+            ApplyLanguage(true);
+        }
+
+        private void ApplyLanguage(bool refreshDirStatus)
+        {
+            Text = LauncherI18n.T(
+                "Wuppo: Definitive Edition 在线联机启动器 (免安装绿色版)",
+                "Wuppo: Definitive Edition 線上聯機啟動器 (免安裝綠色版)",
+                "Wuppo: Definitive Edition Online Co-op Launcher (Portable)");
+
+            _btnLang.Text = LauncherI18n.ToggleButtonLabel();
+            _btnBrowse.Text = LauncherI18n.T("浏览选择...", "瀏覽選擇...", "Browse...");
+            _btnDetect.Text = LauncherI18n.T("自动定位", "自動定位", "Auto-Find");
+            _btnUnpackRoot.Text = LauncherI18n.T("解压到游戏根目录", "解壓到遊戲根目錄", "Install Co-op Patch to Game Root");
+            _btnLaunch.Text = LauncherI18n.T("启动免解压覆盖版", "啟動免解壓覆蓋版", "Launch (Zero-Overwrite)");
+            _btnRestore.Text = LauncherI18n.T("还原纯原版并清理", "還原純原版並清理", "Restore Pure Vanilla");
+            _btnOpenLogs.Text = LauncherI18n.T("打开存档与日志目录", "開啟存檔與日誌目錄", "Open Saves & Logs");
+
+            PopulateGuideSections();
+
+            if (refreshDirStatus)
+            {
+                RefreshStatus();
+            }
+            else
+            {
+                Invalidate(true);
+            }
+        }
+
+        private void PopulateGuideSections()
+        {
+            if (_guideScrollBox == null) return;
+            _guideScrollBox.ClearSections();
+
+            if (LauncherI18n.Current == LauncherLang.ZhHant)
+            {
+                _guideScrollBox.AddSection(
+                    "【1. Steam 正版好友免組網穿透連線（推薦 · 無需虛擬區域網路）】",
+                    Color.FromArgb(145, 255, 192),
+                    "• 房主 (1P)：進入主選單【線上聯機】或局內按 F8 點【建立房間】；點【邀請好友】即可呼出 Shift+Tab 發送邀請。\n" +
+                    "• 好友 (2P~4P)：免覆蓋模式下請先點【啟動免解壓覆蓋版】進遊戲再接邀請或點【搜 Steam 房】（若想未開遊戲直接點邀請冷啟動進房，點上方【解壓到遊戲根目錄】即可）。");
+                _guideScrollBox.AddSection(
+                    "【2. 免 Steam 版 & 正版與免 Steam 版混合連線（預設連接埠 25777）】",
+                    Color.FromArgb(155, 226, 255),
+                    "• 免 Steam 版開房自動啟用 25777 連接埠直連；同區域網路或虛擬區域網路（Radmin LAN / Tailscale / ZeroTier）下輸入 房主IP:25777 點【加入房間】即可進同一房間（正版房主可同時接待 Steam 好友與 IP 直連好友）。");
+                _guideScrollBox.AddSection(
+                    "【3. 局內快捷鍵與核心連線特性】",
+                    Color.FromArgb(255, 225, 138),
+                    "• F8 管理房間 / Boss 血量倍率 / 烏姆配色；Esc 暫停地圖查看延遲與隊友位置；Boss 戰倒地自動移交控怪權、擊敗 Boss 自動 45% 血起身，全隊陣亡統一回檔；返回主選單切換存檔不斷線。");
+                _guideScrollBox.AddSection(
+                    "【4. 兩種模式區別與一鍵純淨還原】",
+                    Color.FromArgb(255, 198, 176),
+                    "• 【解壓到遊戲根目錄】：自動備份原版後將連線補丁解壓進根目錄，之後從 Steam 直接點開始遊戲或雙擊 Wuppo.exe 均直進連線。\n" +
+                    "• 【啟動免解壓覆蓋版】：不改動原有 data.win，透過獨立快取包 data_coop.win 免覆蓋啟動；隨時點【還原純原版並清理】即可一鍵恢復純原版。");
+            }
+            else if (LauncherI18n.Current == LauncherLang.En)
+            {
+                _guideScrollBox.AddSection(
+                    "[1. Steam Friends NAT-Traversal Co-op (Recommended - No VPN Needed)]",
+                    Color.FromArgb(145, 255, 192),
+                    "• Host (1P): Click [Online Co-op] on the Title Screen (or press F8 in-game) -> [Host], then click [Invite] to send Steam Shift+Tab invites.\n" +
+                    "• Friends (2P-4P): In Zero-Overwrite mode, launch via [Launch (Zero-Overwrite)] first, then accept the invite or browse [Steam List] (install to Game Root for 1-click cold-boot Steam invites).");
+                _guideScrollBox.AddSection(
+                    "[2. DRM-Free v1.0.65 & Steam + DRM-Free Cross-Play (Default Port 25777)]",
+                    Color.FromArgb(155, 226, 255),
+                    "• DRM-Free copies automatically host via Direct IP on port 25777. Over LAN or virtual LAN (Radmin LAN / Tailscale / ZeroTier), enter HostIP:25777 and click [Join] (Steam Hosts accept both Steam P2P & Direct IP peers simultaneously).");
+                _guideScrollBox.AddSection(
+                    "[3. In-Game Hotkeys, 10 Official Languages & Co-op Features]",
+                    Color.FromArgb(255, 225, 138),
+                    "• Auto-adapts to all 10 vanilla game languages! Press F8 for Co-op Panel / Boss HP Scaling / Wum Tint; Esc map shows ping & room authority; downed Boss authority handover, 45% HP victory revive, party-wipe reload, and title-screen save switching without disconnecting.");
+                _guideScrollBox.AddSection(
+                    "[4. Two Launch Modes & 1-Click Pure Vanilla Restore]",
+                    Color.FromArgb(255, 198, 176),
+                    "• [Install Co-op Patch to Game Root]: Backs up vanilla data.win (SHA-256 verified) so Steam Play and Wuppo.exe launch Online Co-op directly.\n" +
+                    "• [Launch (Zero-Overwrite)]: Leaves data.win untouched and runs via data_coop.win; click [Restore Pure Vanilla] anytime for a 100% clean folder.");
+            }
+            else
+            {
+                _guideScrollBox.AddSection(
+                    "【1. Steam 正版好友免组网穿透联机（推荐 · 无需虚拟局域网）】",
+                    Color.FromArgb(145, 255, 192),
+                    "• 房主 (1P)：进入主菜单【在线联机】或局内按 F8 点【创建房间】；点【邀请好友】即可呼出 Shift+Tab 发送邀请。\n" +
+                    "• 好友 (2P~4P)：免覆盖模式下请先点【启动免解压覆盖版】进游戏再接邀请或点【搜 Steam 房】（若想未开游戏直接点邀请冷启动进房，点上方【解压到游戏根目录】即可）。");
+                _guideScrollBox.AddSection(
+                    "【2. 免 Steam 版 & 正版与免 Steam 版混合联机（默认端口 25777）】",
+                    Color.FromArgb(155, 226, 255),
+                    "• 免 Steam 版建房自动启用 25777 端口直连；同局域网或虚拟局域网（Radmin LAN / Tailscale / ZeroTier）下输入 房主IP:25777 点【加入房间】即可进同一房间（正版房主可同时接待 Steam 好友与 IP 直连好友）。");
+                _guideScrollBox.AddSection(
+                    "【3. 局内快捷键与核心联机特性】",
+                    Color.FromArgb(255, 225, 138),
+                    "• F8 管理房间 / Boss 血量倍率 / 乌姆配色；Esc 暂停地图查看延迟与队友位置；Boss 战倒地自动移交控怪权、击败 Boss 自动 45% 血起身，全队阵亡统一回档；返回主菜单切换存档不断联。");
+                _guideScrollBox.AddSection(
+                    "【4. 两种模式区别与一键纯净还原】",
+                    Color.FromArgb(255, 198, 176),
+                    "• 【解压到游戏根目录】：自动备份原版后将联机补丁解压进根目录，之后从 Steam 直接点开始游戏或双击 Wuppo.exe 均直进联机。\n" +
+                    "• 【启动免解压覆盖版】：不改动原有 data.win，通过独立缓存包 data_coop.win 免覆盖启动；随时点【还原纯原版并清理】即可一键恢复纯原版。");
+            }
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
@@ -2239,14 +2624,20 @@ namespace WuppoCoop
 
             WuppoUiPaint.DrawShadowText(
                 g,
-                "Wuppo: Definitive Edition · 2~4人在线联机 MOD",
+                LauncherI18n.T(
+                    "Wuppo: Definitive Edition · 2~4人在线联机 MOD",
+                    "Wuppo: Definitive Edition · 2~4人線上聯機 MOD",
+                    "Wuppo: Definitive Edition · 2-4P Online Co-op MOD"),
                 _fontTitle,
                 Color.FromArgb(255, 250, 236),
                 new Point(S(56), S(44)));
 
             WuppoUiPaint.DrawShadowText(
                 g,
-                "免安装绿色启动器 · 支持正版与同版本 v1.0.65 免安装版混合联机（默认免覆盖原版文件）",
+                LauncherI18n.T(
+                    "免安装绿色启动器 · 支持正版与同版本 v1.0.65 免安装版混合联机（默认免覆盖原版文件）",
+                    "免安裝綠色啟動器 · 支援正版與同版本 v1.0.65 免安裝版混合連線（預設免覆蓋原版檔案）",
+                    "Portable Co-op Launcher · Steam & v1.0.65 DRM-Free Cross-Play (Zero-Overwrite Default)"),
                 _fontSubtitle,
                 TextSoftGold,
                 new Point(S(57), S(75)));
@@ -2281,7 +2672,10 @@ namespace WuppoCoop
             }
             WuppoUiPaint.DrawShadowText(
                 g,
-                "游戏安装目录（支持 Steam 正版及同版本 v1.0.65 免安装版）：",
+                LauncherI18n.T(
+                    "游戏安装目录（支持 Steam 正版及同版本 v1.0.65 免安装版）：",
+                    "遊戲安裝目錄（支援 Steam 正版及同版本 v1.0.65 免安裝版）：",
+                    "Game Folder (Steam Official & Clean v1.0.65 DRM-Free Supported):"),
                 _fontSection,
                 TextCream,
                 new Point(dirLabelX, S(116)));
@@ -2315,7 +2709,10 @@ namespace WuppoCoop
             }
             WuppoUiPaint.DrawShadowText(
                 g,
-                "联机指南与内置快捷键说明（支持正版与同版本 v1.0.65 免 Steam 版混联）：",
+                LauncherI18n.T(
+                    "联机指南与内置快捷键说明（支持正版与同版本 v1.0.65 免 Steam 版混联）：",
+                    "連線指南與內建快捷鍵說明（支援正版與同版本 v1.0.65 免 Steam 版混連）：",
+                    "Online Co-op Guide & Hotkeys (Steam + v1.0.65 DRM-Free Cross-Play):"),
                 _fontSection,
                 GoldHeader,
                 new Point(guideLabelX, S(325)));
@@ -2438,8 +2835,14 @@ namespace WuppoCoop
         {
             using (OpenFileDialog ofd = new OpenFileDialog())
             {
-                ofd.Title = "请选择 Wuppo 安装目录下的 Wuppo.exe";
-                ofd.Filter = "Wuppo 主程序 (Wuppo.exe)|Wuppo.exe|所有可执行文件 (*.exe)|*.exe";
+                ofd.Title = LauncherI18n.T(
+                    "请选择 Wuppo 安装目录下的 Wuppo.exe",
+                    "請選擇 Wuppo 安裝目錄下的 Wuppo.exe",
+                    "Select Wuppo.exe inside your Wuppo game folder");
+                ofd.Filter = LauncherI18n.T(
+                    "Wuppo 主程序 (Wuppo.exe)|Wuppo.exe|所有可执行文件 (*.exe)|*.exe",
+                    "Wuppo 主程式 (Wuppo.exe)|Wuppo.exe|所有可執行檔 (*.exe)|*.exe",
+                    "Wuppo Executable (Wuppo.exe)|Wuppo.exe|All Executables (*.exe)|*.exe");
                 if (!string.IsNullOrEmpty(_txtDir.Text) && Directory.Exists(_txtDir.Text))
                 {
                     ofd.InitialDirectory = _txtDir.Text;
@@ -2461,19 +2864,30 @@ namespace WuppoCoop
             {
                 Cursor = Cursors.WaitCursor;
                 _btnLaunch.Enabled = false;
-                _statusText = "正在校验并合成联机数据包，即将启动游戏...";
+                _statusText = LauncherI18n.T(
+                    "正在校验并合成联机数据包，即将启动游戏...",
+                    "正在校驗並合成連線資料包，即將啟動遊戲...",
+                    "Verifying & synthesizing data_coop.win, launching Wuppo...");
                 _statusReady = true;
                 Invalidate();
                 Application.DoEvents();
 
                 _engine.LaunchCoopInstance(dir);
                 RefreshStatus();
-                _statusText = "✔ 联机版 Wuppo 已启动！（原版 data.win 保持未修改状态）";
+                _statusText = LauncherI18n.T(
+                    "✔ 联机版 Wuppo 已启动！（原版 data.win 保持未修改状态）",
+                    "✔ 連線版 Wuppo 已啟動！（原版 data.win 保持未修改狀態）",
+                    "✔ Online Co-op Wuppo launched! (Vanilla data.win remains untouched)");
                 Invalidate();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "启动联机版失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(
+                    this,
+                    ex.Message,
+                    LauncherI18n.T("启动联机版失败", "啟動連線版失敗", "Failed to Launch Co-op"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
                 RefreshStatus();
             }
             finally
@@ -2488,13 +2902,26 @@ namespace WuppoCoop
             string dir = _txtDir.Text.Trim();
             DialogResult dr = MessageBox.Show(
                 this,
-                "解压到游戏根目录后，无论是从 Steam 直接点击开始游戏、未开游戏接受好友 Steam 邀请冷启动，还是免安装版直接双击 Wuppo.exe，均会直接进入联机版。\n" +
-                "（若不想改动原有的 data.win，也可点“否”并点击左下角【启动免解压覆盖版】游玩。）\n\n" +
-                "本操作将：\n" +
-                "1. 自动备份原版 data.win 为 data.win.vanilla_bak（含 SHA-256 校验）；\n" +
-                "2. 将联机版 data.win 与 wuppo_steam.dll 解压写入游戏根目录。\n\n" +
-                "随时可点击【还原纯原版并清理】一键恢复纯原版。是否继续？",
-                "解压到游戏根目录",
+                LauncherI18n.T(
+                    "解压到游戏根目录后，无论是从 Steam 直接点击开始游戏、未开游戏接受好友 Steam 邀请冷启动，还是免安装版直接双击 Wuppo.exe，均会直接进入联机版。\n" +
+                    "（若不想改动原有的 data.win，也可点“否”并点击左下角【启动免解压覆盖版】游玩。）\n\n" +
+                    "本操作将：\n" +
+                    "1. 自动备份原版 data.win 为 data.win.vanilla_bak（含 SHA-256 校验）；\n" +
+                    "2. 将联机版 data.win 与 wuppo_steam.dll 解压写入游戏根目录。\n\n" +
+                    "随时可点击【还原纯原版并清理】一键恢复纯原版。是否继续？",
+                    "解壓到遊戲根目錄後，無論是從 Steam 直接點擊開始遊戲、未開遊戲接受好友 Steam 邀請冷啟動，還是免安裝版直接雙擊 Wuppo.exe，均會直接進入連線版。\n" +
+                    "（若不想改動原有的 data.win，也可點「否」並點擊左下角【啟動免解壓覆蓋版】遊玩。）\n\n" +
+                    "本操作將：\n" +
+                    "1. 自動備份原版 data.win 為 data.win.vanilla_bak（含 SHA-256 校驗）；\n" +
+                    "2. 將連線版 data.win 與 wuppo_steam.dll 解壓寫入遊戲根目錄。\n\n" +
+                    "隨時可點擊【還原純原版並清理】一鍵恢復純原版。是否繼續？",
+                    "Installing to the Game Root enables launching Online Co-op directly from Steam Play, cold-booting from Steam friend invites, or double-clicking Wuppo.exe.\n" +
+                    "(If you prefer not to modify data.win, click 'No' and use [Launch (Zero-Overwrite)] instead.)\n\n" +
+                    "This action will:\n" +
+                    "1. Back up clean vanilla data.win to data.win.vanilla_bak (SHA-256 verified);\n" +
+                    "2. Write the Online Co-op data.win and wuppo_steam.dll to the game folder.\n\n" +
+                    "You can click [Restore Pure Vanilla] anytime to revert cleanly. Continue?"),
+                LauncherI18n.T("解压到游戏根目录", "解壓到遊戲根目錄", "Install Co-op Patch to Game Root"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
@@ -2507,14 +2934,22 @@ namespace WuppoCoop
                 RefreshStatus();
                 MessageBox.Show(
                     this,
-                    "已成功解压联机补丁到游戏根目录！现在无论是从 Steam 直接点击开始游戏，还是免安装版直接双击 Wuppo.exe，均会默认加载联机 MOD。",
-                    "解压成功",
+                    LauncherI18n.T(
+                        "已成功解压联机补丁到游戏根目录！现在无论是从 Steam 直接点击开始游戏，还是免安装版直接双击 Wuppo.exe，均会默认加载联机 MOD。",
+                        "已成功解壓連線補丁到遊戲根目錄！現在無論是從 Steam 直接點擊開始遊戲，還是免安裝版直接雙擊 Wuppo.exe，均會預設載入連線 MOD。",
+                        "Online Co-op patch installed to the game root! Launching via Steam Play or Wuppo.exe will now load Online Co-op automatically."),
+                    LauncherI18n.T("解压成功", "解壓成功", "Installed Successfully"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "解压失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(
+                    this,
+                    ex.Message,
+                    LauncherI18n.T("解压失败", "解壓失敗", "Installation Failed"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
                 RefreshStatus();
             }
             finally
@@ -2532,11 +2967,21 @@ namespace WuppoCoop
                 string msg;
                 _engine.RestorePureVanillaAndClean(dir, out msg);
                 RefreshStatus();
-                MessageBox.Show(this, msg, "还原与清理结果", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(
+                    this,
+                    msg,
+                    LauncherI18n.T("还原与清理结果", "還原與清理結果", "Restore Pure Vanilla"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "还原失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(
+                    this,
+                    ex.Message,
+                    LauncherI18n.T("还原失败", "還原失敗", "Restore Failed"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
                 RefreshStatus();
             }
             finally
@@ -2558,7 +3003,15 @@ namespace WuppoCoop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "无法打开存档目录: " + ex.Message, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(
+                    this,
+                    LauncherI18n.T(
+                        "无法打开存档目录: " + ex.Message,
+                        "無法開啟存檔目錄: " + ex.Message,
+                        "Cannot open saves folder: " + ex.Message),
+                    LauncherI18n.T("提示", "提示", "Notice"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
             }
         }
     }

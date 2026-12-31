@@ -42,6 +42,7 @@ string srcDir = Path.Combine(modRoot, "src", "phase2");
 
 string[] coopGlobalScripts = new[]
 {
+    "gml_GlobalScript_scrCoopLocale",
     "gml_GlobalScript_scrCoopCore",
     "gml_GlobalScript_scrCoopMenuDraw",
     "gml_GlobalScript_scrCoopMinimap",

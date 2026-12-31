@@ -50,6 +50,7 @@ foreach (var oname in checkObjects)
 }
 
 string[] coopGlobalScripts = {
+    "gml_GlobalScript_scrCoopLocale",
     "gml_GlobalScript_scrCoopCore",
     "gml_GlobalScript_scrCoopMenuDraw",
     "gml_GlobalScript_scrCoopMinimap",
@@ -77,6 +78,7 @@ foreach (var gsName in coopGlobalScripts)
 }
 
 string[] checkCodes = {
+    "gml_GlobalScript_scrCoopLocale",
     "gml_GlobalScript_scrCoopCore",
     "gml_GlobalScript_scrCoopMenuDraw",
     "gml_GlobalScript_scrCoopMinimap",
@@ -500,7 +502,7 @@ if (Data.FORM.Chunks.ContainsKey("EXTN") && Data.FORM.Chunks["EXTN"] is Undertal
     if (verifyExtn.productIdData.Count != Data.Extensions.Count)
         throw new Exception($"Regression: EXTN productIdData count ({verifyExtn.productIdData.Count}) != Extensions count ({Data.Extensions.Count})!");
 }
-if (!gmlCoopCore.Contains("wuppo_steam_host_start") || !gmlCoopCore.Contains("wuppo_steam_get_host_state") || !gmlCoopCore.Contains("steam_host_timer") || !gmlCoopCore.Contains("scrCoopGetActiveHostPort") || !gmlCoopCore.Contains("coop_actual_host_port") || !gmlCoopCore.Contains("wuppo_steam_join_start") || !gmlCoopCore.Contains("wuppo_steam_pop_invite") || !gmlCoopCore.Contains("scrCoopSteamTick") || !gmlCoopCore.Contains("via_steam ? 10000 : 4500") || !gmlCoopCore.Contains("via_steam ? 660 : 330") || !gmlMgrStep0.Contains("scrCoopSteamTick") || !gmlMenuDraw.Contains("scrCoopParseSteamLobbiesSnapshot") || !gmlMenuDraw.Contains("wuppo_steam_search_lobbies") || !gmlMenuDraw.Contains("sel_sub = hover_part") || !gmlMenuDraw.Contains("lobby_port_arr") || !gmlMenuDraw.Contains("【本机】"))
+if (!gmlCoopCore.Contains("wuppo_steam_host_start") || !gmlCoopCore.Contains("wuppo_steam_get_host_state") || !gmlCoopCore.Contains("steam_host_timer") || !gmlCoopCore.Contains("scrCoopGetActiveHostPort") || !gmlCoopCore.Contains("coop_actual_host_port") || !gmlCoopCore.Contains("wuppo_steam_join_start") || !gmlCoopCore.Contains("wuppo_steam_pop_invite") || !gmlCoopCore.Contains("scrCoopSteamTick") || !gmlCoopCore.Contains("via_steam ? 10000 : 4500") || !gmlCoopCore.Contains("via_steam ? 660 : 330") || !gmlMgrStep0.Contains("scrCoopSteamTick") || !gmlMenuDraw.Contains("scrCoopParseSteamLobbiesSnapshot") || !gmlMenuDraw.Contains("wuppo_steam_search_lobbies") || !gmlMenuDraw.Contains("sel_sub = hover_part") || !gmlMenuDraw.Contains("lobby_port_arr") || !gmlMenuDraw.Contains("tag_local"))
     throw new Exception("Regression: Steam Lobby / CreateLobby fallback / Port auto-probe / Connect timeout 10s / Invite guard / Lobby Browser / Local Dual-Box loopback join hooks missing from GML!");
 
 // Blafknoft (rm_9_13) 4-point fix checks: CurrentWorld=98 reset, darkness support lights & glow restore, Authority gait watchdog, Puppet 4-foot stepping
@@ -1134,6 +1136,20 @@ if (!hasFnakFood2Rx || !hasChefWaterGuard || !gmlFnakFood2Alarm0_v.Contains("coo
     throw new Exception("Regression: Chefnaquer non-violent objFnakFood2 onion throw pkt=34 sync, move=10/10.1 throw animation protection, or objWaterBlock off-screen/null guard missing!");
 if ((!gmlChangeToWum1_v.Contains("objBramFight") && !gmlChangeToWum1_v.Contains($"{bramFightObjId_v}")) || !gmlChangeToWum1_v.Contains("wum.Hp[2]") || (!gmlWumHurt_v.Contains("objBramFight") && !gmlWumHurt_v.Contains($"{bramFightObjId_v}")) || !gmlWumHurt_v.Contains("scrCoopSendBossHpSyncNow"))
     throw new Exception("Regression: scrChangeToWum1 / scrWumHurt objBramFight scaled Hp[2] preservation or immediate BossHP sync on hit missing!");
+
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: 10-Language Official Localization, Bitmap Font Sanitizer, CJK >= 11904 & Launcher 3-Lang Auto/Toggle Gate
+string gmlCoopLocale = DecompileSingle("gml_GlobalScript_scrCoopLocale");
+if (!gmlCoopLocale.TrimStart().StartsWith("function ") || !gmlCoopLocale.Contains("function scrCoopGetLangId") || !gmlCoopLocale.Contains("function scrCoopSanitizeForFont") || !gmlCoopLocale.Contains("function scrCoopPick10") || !gmlCoopLocale.Contains("function scrCoopTr") || !gmlCoopLocale.Contains("function scrCoopFormatHudHost") || !gmlCoopLocale.Contains("function scrCoopFormatHudClient") || !gmlCoopLocale.Contains("CHIwg") || !gmlCoopLocale.Contains("PTBR") || !gmlCoopLocale.Contains("【本机】"))
+    throw new Exception("Regression: gml_GlobalScript_scrCoopLocale 10-language module missing required functions, language branches, or function-only top-level structure!");
+if (!gmlCoopCore.Contains("scrCoopSanitizeForFont") || gmlCoopCore.Contains("\"rm#\"") || !gmlMenuDraw.Contains("11904") || gmlMenuDraw.Contains(">= 128"))
+    throw new Exception("Regression: bitmap font sanitizer scrCoopSanitizeForFont, rm# removal, or CJK >= 11904 visual width truncation fix missing!");
+int coreLegacyTextRefs = gmlCoopCore.Split("scrCoopText(").Length - 1;
+if (coreLegacyTextRefs != 1 || gmlMenuDraw.Contains("scrCoopText(") || gmlMgrCreate0.Contains("scrCoopText(") || gmlMgrStep0.Contains("scrCoopText("))
+    throw new Exception($"Regression: production UI GML still calls legacy 2-language scrCoopText() (coreRefs={coreLegacyTextRefs}) instead of 10-language scrCoopTr*!");
+if (!gmlMgrCreate0.Contains("last_ui_lang") || !gmlMgrCreate0.Contains("coop_status_is_idle") || !gmlMgrStep0.Contains("last_ui_lang") || !gmlMgrStep0.Contains("status_ready"))
+    throw new Exception("Regression: objCoopManager live language-switch status_ready refresh (last_ui_lang / coop_status_is_idle) missing!");
+if (!launcherCsText.Contains("LauncherLang") || !launcherCsText.Contains("config.ini") || !launcherCsText.Contains("CurrentUICulture") || !launcherCsText.Contains("_btnLang") || !launcherCsText.Contains("Segoe UI") || !launcherCsText.Contains("線上聯機") || !launcherCsText.Contains("Online Co-op"))
+    throw new Exception("Regression: WuppoCoopLauncher.cs missing zh-CN / zh-TW / EN config.ini + CurrentUICulture auto-detection or live language toggle button!");
 
 Console.WriteLine("[Verify-P4] Verified Phase 2C Finale BossKernel + BossDrvSimple + BossDrvMedium + BossDrvHeavy (17/17 Bosses V2=true, V1 Boss branches net-deleted, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

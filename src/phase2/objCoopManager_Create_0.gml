@@ -151,5 +151,7 @@ var _st_boot_ok = wuppo_steam_init();
 scrCoopLog("[Steam] Boot init: ready=" + string(_st_boot_ok) + " diag=" + string(wuppo_steam_get_last_error()) + " steam_active=" + string(variable_global_exists("STEAM_ACTIVE") ? global.STEAM_ACTIVE : -1));
 scrCoopSyncSteamAutoNickname();
 debug_hb = 0;
-global.coop_status_msg = scrCoopText("就绪", "Ready");
+last_ui_lang = variable_global_exists("language") ? string(global.language) : "ENG";
+global.coop_status_is_idle = true;
+global.coop_status_msg = scrCoopTr("status_ready");
 scrCoopLog("[objCoopManager] Create_0 finished! lang=" + string(global.language) + " titlescreen=" + string(global.titlescreen));
