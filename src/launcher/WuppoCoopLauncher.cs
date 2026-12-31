@@ -69,6 +69,20 @@ namespace WuppoCoop
                         return 1;
                     }
                 }
+                else if (cmd == "--ensure-appid" && args.Length > 1)
+                {
+                    LauncherEngine engine = new LauncherEngine();
+                    engine.EnsureSteamAppIdFile(args[1]);
+                    return 0;
+                }
+                else if (cmd == "--clean-only" && args.Length > 1)
+                {
+                    string cleanMsg;
+                    LauncherEngine engine = new LauncherEngine();
+                    engine.RestorePureVanillaAndClean(args[1], out cleanMsg);
+                    Console.WriteLine("[Clean] " + cleanMsg);
+                    return 0;
+                }
 
                 for (int i = 0; i < args.Length; i++)
                 {
@@ -256,10 +270,10 @@ namespace WuppoCoop
                 bool hasValidCoop = MatchesExpectedFile(coopWin, ExpectedPatchedLen, ExpectedPatchedSha);
                 if (hasValidCoop)
                 {
-                    detailText = "✔ 免覆盖就绪：原版文件完好无损，联机缓存包已生成（可直接秒进联机）";
+                    detailText = "✔ 免覆盖就绪：Wuppo v1.0.65 原版完好无损，联机缓存包已生成（可直接秒进联机）";
                     return GameDirState.VanillaWithCoopCache;
                 }
-                detailText = "✔ 检测通过：Steam 原版 Wuppo v1.0.65（点击下方按钮即可免覆盖启动联机版）";
+                detailText = "✔ 检测通过：Wuppo v1.0.65 原版底包（点击下方按钮即可免覆盖启动联机版）";
                 return GameDirState.VanillaClean;
             }
 
@@ -269,7 +283,7 @@ namespace WuppoCoop
             {
                 if (hasValidBak)
                 {
-                    detailText = "✔ 已设为 Steam 默认联机模式（已妥善备份原版，可随时从 Steam 直启或一键还原）";
+                    detailText = "✔ 已设为默认直启联机模式（已妥善备份原版，Steam 启动或双击 Wuppo.exe 均直进联机）";
                     return GameDirState.SteamDefaultCoopWithBackup;
                 }
                 detailText = "✔ 当前游戏目录已是最新联机版 data.win（可直接启动联机）";
@@ -282,7 +296,7 @@ namespace WuppoCoop
                 return GameDirState.SteamDefaultCoopWithBackup;
             }
 
-            detailText = "⚠ data.win 版本不匹配（非 Steam v1.0.65 原版或已被其他 MOD 修改，建议在 Steam 验证完整性）";
+            detailText = "⚠ data.win 与 v1.0.65 标准原版不匹配（Steam 版请验证完整性，免安装版请使用纯净 v1.0.65 底包）";
             return GameDirState.UnknownModified;
         }
 
@@ -384,14 +398,18 @@ namespace WuppoCoop
             return coopWin;
         }
 
+        public const string AppIdMarkerFileName = "wuppo_coop_appid.marker";
+
         public void EnsureSteamAppIdFile(string dir)
         {
             string appIdFile = Path.Combine(dir, "steam_appid.txt");
+            string markerFile = Path.Combine(dir, AppIdMarkerFileName);
             if (!File.Exists(appIdFile))
             {
                 try
                 {
                     File.WriteAllText(appIdFile, "400630", Encoding.ASCII);
+                    File.WriteAllText(markerFile, "400630", Encoding.ASCII);
                 }
                 catch { }
             }
@@ -506,13 +524,14 @@ namespace WuppoCoop
                 throw new InvalidOperationException("检测到 Wuppo 正在运行中，请先关闭游戏窗口后再执行还原与清理。");
             }
 
-            string dataWin  = Path.Combine(dir, "data.win");
-            string bakWin   = Path.Combine(dir, "data.win.vanilla_bak");
-            string coopWin  = Path.Combine(dir, "data_coop.win");
-            string coopTmp  = Path.Combine(dir, "data_coop.win.tmp");
-            string steamDll = Path.Combine(dir, "wuppo_steam.dll");
-            string steamTmp = Path.Combine(dir, "wuppo_steam.dll.tmp");
-            string appIdTxt = Path.Combine(dir, "steam_appid.txt");
+            string dataWin     = Path.Combine(dir, "data.win");
+            string bakWin      = Path.Combine(dir, "data.win.vanilla_bak");
+            string coopWin     = Path.Combine(dir, "data_coop.win");
+            string coopTmp     = Path.Combine(dir, "data_coop.win.tmp");
+            string steamDll    = Path.Combine(dir, "wuppo_steam.dll");
+            string steamTmp    = Path.Combine(dir, "wuppo_steam.dll.tmp");
+            string appIdTxt    = Path.Combine(dir, "steam_appid.txt");
+            string appIdMarker = Path.Combine(dir, AppIdMarkerFileName);
 
             bool restoredDataWin = false;
             bool deletedCoopCache = false;
@@ -521,7 +540,7 @@ namespace WuppoCoop
             {
                 if (!MatchesExpectedFile(bakWin, ExpectedVanillaLen, ExpectedVanillaSha))
                 {
-                    throw new InvalidDataException("备份文件 data.win.vanilla_bak 校验异常，请通过 Steam【验证游戏文件的完整性】恢复原版。");
+                    throw new InvalidDataException("备份文件 data.win.vanilla_bak 校验异常；Steam 版请通过【验证游戏文件的完整性】恢复原版，免安装版请重新解压纯净 v1.0.65 data.win。");
                 }
                 File.Copy(bakWin, dataWin, true);
                 File.Delete(bakWin);
@@ -550,11 +569,20 @@ namespace WuppoCoop
             {
                 try { File.Delete(steamTmp); } catch { }
             }
-            if (File.Exists(appIdTxt))
+            if (File.Exists(appIdMarker))
             {
+                if (File.Exists(appIdTxt))
+                {
+                    try
+                    {
+                        File.Delete(appIdTxt);
+                        deletedCoopCache = true;
+                    }
+                    catch { }
+                }
                 try
                 {
-                    File.Delete(appIdTxt);
+                    File.Delete(appIdMarker);
                     deletedCoopCache = true;
                 }
                 catch { }
@@ -655,7 +683,26 @@ namespace WuppoCoop
                 }
             }
 
-            // 4. Common SteamLibrary locations across all local drives
+            // 4. User Desktop & Downloads common portable unpack locations
+            try
+            {
+                string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                if (!string.IsNullOrEmpty(desktopDir))
+                {
+                    candidates.Add(Path.Combine(desktopDir, "Wuppo"));
+                    candidates.Add(Path.Combine(desktopDir, "Wuppo Definitive Edition"));
+                }
+                string userProf = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrEmpty(userProf))
+                {
+                    string dlDir = Path.Combine(userProf, "Downloads");
+                    candidates.Add(Path.Combine(dlDir, "Wuppo"));
+                    candidates.Add(Path.Combine(dlDir, "Wuppo Definitive Edition"));
+                }
+            }
+            catch { }
+
+            // 5. Common SteamLibrary & portable unpack locations across all local drives
             try
             {
                 DriveInfo[] drives = DriveInfo.GetDrives();
@@ -667,7 +714,10 @@ namespace WuppoCoop
                     candidates.Add(Path.Combine(d, @"SteamLibrary\steamapps\common\Wuppo"));
                     candidates.Add(Path.Combine(d, @"Steam\steamapps\common\Wuppo"));
                     candidates.Add(Path.Combine(d, @"Program Files (x86)\Steam\steamapps\common\Wuppo"));
+                    candidates.Add(Path.Combine(d, @"Wuppo"));
+                    candidates.Add(Path.Combine(d, @"Wuppo Definitive Edition"));
                     candidates.Add(Path.Combine(d, @"Games\Wuppo"));
+                    candidates.Add(Path.Combine(d, @"Games\Wuppo Definitive Edition"));
                 }
             }
             catch { }
@@ -788,7 +838,7 @@ namespace WuppoCoop
             header.Controls.Add(lblTitle);
 
             Label lblSub = new Label();
-            lblSub.Text = "免安装绿色启动器 · 默认免覆盖原版文件（不破坏 Steam 完整性，直接用 Steam 启动仍为原版）";
+            lblSub.Text = "免安装绿色启动器 · 支持正版与同版本 v1.0.65 免安装版混合联机（默认免覆盖原版文件）";
             lblSub.Font = new Font("Microsoft YaHei UI", 8.8f, FontStyle.Regular);
             lblSub.ForeColor = TextMuted;
             lblSub.Location = new Point(S(17), S(37));
@@ -803,11 +853,11 @@ namespace WuppoCoop
             Controls.Add(dirCard);
 
             Label lblDirCap = new Label();
-            lblDirCap.Text = "Steam 游戏安装目录（已自动搜索本机全部 Steam 库）：";
+            lblDirCap.Text = "游戏安装目录（支持 Steam 正版及同版本 v1.0.65 免安装版）：";
             lblDirCap.Font = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Bold);
             lblDirCap.ForeColor = TextPrimary;
             lblDirCap.Location = new Point(S(16), S(10));
-            lblDirCap.Size = new Size(S(460), S(20));
+            lblDirCap.Size = new Size(contentW - S(32), S(20));
             dirCard.Controls.Add(lblDirCap);
 
             _txtDir = new TextBox();
@@ -858,7 +908,7 @@ namespace WuppoCoop
             actionCard.Controls.Add(_btnDual);
 
             int subW = (contentW - S(52)) / 3;
-            _btnSteamDefault = CreateFlatButton("⚙ 写入 Steam 默认启动", BtnNeutral, subW, S(32));
+            _btnSteamDefault = CreateFlatButton("⚙ 写入默认直启模式", BtnNeutral, subW, S(32));
             _btnSteamDefault.Location = new Point(S(16), S(69));
             _btnSteamDefault.Click += OnInstallSteamDefaultClick;
             actionCard.Controls.Add(_btnSteamDefault);
@@ -881,11 +931,11 @@ namespace WuppoCoop
             Controls.Add(guideCard);
 
             Label lblGuideCap = new Label();
-            lblGuideCap.Text = "联机指南与内置快捷键说明：";
+            lblGuideCap.Text = "联机指南与内置快捷键说明（支持正版与同版本 v1.0.65 免 Steam 版混联）：";
             lblGuideCap.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
             lblGuideCap.ForeColor = Color.FromArgb(255, 220, 130);
             lblGuideCap.Location = new Point(S(16), S(10));
-            lblGuideCap.Size = new Size(S(360), S(20));
+            lblGuideCap.Size = new Size(contentW - S(32), S(20));
             guideCard.Controls.Add(lblGuideCap);
 
             TextBox txtGuide = new TextBox();
@@ -899,14 +949,14 @@ namespace WuppoCoop
             txtGuide.Location = new Point(S(16), S(34));
             txtGuide.Size = new Size(contentW - S(32), S(174));
             txtGuide.Text =
+                "★ 支持正版与同版本 (v1.0.65) 免 Steam 版混合联机！\r\n" +
                 "【1. Steam 正版好友免组网穿透联机（推荐 · 无需虚拟局域网）】\r\n" +
-                "  • 房主（1P）：进入主菜单【在线联机】或局内按 F8，点击【创建房间】；建房后点【邀请好友】即可弹出 Shift+Tab 邀请（也可切换为公开大厅）。\r\n" +
-                "  • 好友（2P~4P）：直接接受 Steam 邀请、在好友列表右键【加入游戏】，或点联机面板【搜 Steam 房】一键进房！\r\n\r\n" +
-                "【2. 局域网 / IP:Port 直连与本机双开（默认端口 25777）】\r\n" +
-                "  • 同路由器局域网、本机双开 (127.0.0.1:25777) 或虚拟局域网 (Radmin / Tailscale) 均可直接在面板输入 IP:25777 点击【加入房间】。\r\n\r\n" +
+                "  • 房主（1P）：进入主菜单【在线联机】或局内按 F8 点【创建房间】；点【邀请好友】即可弹出 Shift+Tab 邀请。\r\n" +
+                "  • 好友（2P~4P）：免覆盖模式下请先用本启动器打开联机版再接受邀请或点【搜 Steam 房】（若需未开游戏直接点邀请冷启动进房，可点上方【写入默认直启模式】）。\r\n\r\n" +
+                "【2. 免 Steam 版 & 正版与免 Steam 版混合联机（默认端口 25777）】\r\n" +
+                "  • 免 Steam 版建房自动启用 25777 端口直连；同局域网或虚拟局域网（Radmin LAN / Tailscale / ZeroTier）下输入房主 IP:25777 点【加入房间】即可进入同一房间（正版房主可同时接待 Steam 好友与 IP 直连好友）！\r\n\r\n" +
                 "【3. 核心联机特性】\r\n" +
-                "  • F8（或 Esc -> 在线联机）：随时管理房间、邀请 Steam 好友、调整 Boss 血量动态倍率与角色配色。\r\n" +
-                "  • Esc 暂停地图：右上角查看联机状态与延迟，区域小地图实时显示队友位置；Boss 战倒地观战自动移交控怪权、击败 Boss 自动起身，团灭统一回档。";
+                "  • F8 管理房间/Boss 血量倍率/配色；Esc 暂停地图查看延迟与队友位置；Boss 战倒地自动移交控怪权、击败 Boss 自动起身，团灭统一回档。";
             txtGuide.SelectionStart = 0;
             txtGuide.SelectionLength = 0;
             guideCard.Controls.Add(txtGuide);
@@ -1068,11 +1118,12 @@ namespace WuppoCoop
             DialogResult dr = MessageBox.Show(
                 this,
                 "【可选功能】平时直接点击本启动器的“启动联机版游戏”即可免覆盖游玩，无需执行此步。\n\n" +
-                "如果你希望直接从 Steam 库点击“开始游戏”（或使用 Steam 远程同乐 / Steam Deck）时也默认进入联机版，本操作将：\n" +
+                "设为默认后，无论是从 Steam 直接点击开始游戏，还是免安装版直接双击 Wuppo.exe，均会默认进入联机版；随时可一键还原。\n\n" +
+                "本操作将：\n" +
                 "1. 自动备份原版 data.win 为 data.win.vanilla_bak（含 SHA-256 校验）；\n" +
                 "2. 将联机版写入 data.win。\n\n" +
                 "随时可点击【还原纯原版并清理】一键恢复。是否继续？",
-                "设为 Steam 默认启动",
+                "写入默认直启模式",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
@@ -1083,7 +1134,7 @@ namespace WuppoCoop
                 Cursor = Cursors.WaitCursor;
                 _engine.InstallAsSteamDefault(dir);
                 RefreshStatus();
-                MessageBox.Show(this, "已成功设为 Steam 默认启动！现在直接从 Steam 启动游戏也会加载联机 MOD。", "设置成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "已成功写入默认直启模式！现在无论是从 Steam 直接点击开始游戏，还是免安装版直接双击 Wuppo.exe，均会默认加载联机 MOD。", "设置成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {

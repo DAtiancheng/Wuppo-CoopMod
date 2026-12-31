@@ -10,7 +10,27 @@ using UndertaleModLib.Decompiler;
 
 EnsureDataLoaded();
 
-string outRoot = @"c:\Antigravity\Wuppo-CoopMod\decompiled";
+string ResolveModRoot([System.Runtime.CompilerServices.CallerFilePath] string scriptFile = "")
+{
+    string envRoot = Environment.GetEnvironmentVariable("WUPPO_COOP_MOD_ROOT");
+    if (!string.IsNullOrWhiteSpace(envRoot) && Directory.Exists(envRoot))
+        return Path.GetFullPath(envRoot);
+    if (!string.IsNullOrWhiteSpace(scriptFile))
+    {
+        string fullScript = Path.GetFullPath(scriptFile);
+        string scriptDir = Path.GetDirectoryName(fullScript);
+        if (!string.IsNullOrEmpty(scriptDir))
+        {
+            string parentDir = Directory.GetParent(scriptDir)?.FullName;
+            if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(Path.Combine(parentDir, "scripts")))
+                return parentDir;
+            return scriptDir;
+        }
+    }
+    return Path.GetFullPath(Directory.GetCurrentDirectory());
+}
+
+string outRoot = Path.Combine(ResolveModRoot(), "decompiled");
 string codeDir = Path.Combine(outRoot, "code");
 Directory.CreateDirectory(codeDir);
 

@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 #define GM_EXPORT __declspec(dllexport)
 
@@ -1218,6 +1219,49 @@ static void pump_client_bridge(void) {
  * GML Exported Functions (All __cdecl, strictly double / const char*)
  * ============================================================================ */
 
+static int is_real_valve_steam_client_active(void) {
+    HMODULE hClient = GetModuleHandleA("steamclient.dll");
+    if (!hClient) {
+        hClient = GetModuleHandleA("steamclient64.dll");
+    }
+    if (!hClient) {
+        return 0; /* Standalone steam_api.dll emulator (Goldberg / Codex / SSE) */
+    }
+
+    /* Check HKCU\Software\Valve\Steam\ActiveProcess -> pid > 0 */
+    HKEY hKey = NULL;
+    DWORD activePid = 0;
+    DWORD valType = 0;
+    DWORD valSize = sizeof(activePid);
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Valve\\Steam\\ActiveProcess", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        if (RegQueryValueExA(hKey, "pid", NULL, &valType, (LPBYTE)&activePid, &valSize) != ERROR_SUCCESS ||
+            (valType != REG_DWORD && valType != REG_BINARY)) {
+            activePid = 0;
+        }
+        RegCloseKey(hKey);
+    }
+    if (activePid == 0) {
+        return 0;
+    }
+
+    /* Ensure steamclient.dll wasn't dropped fake next to Wuppo.exe */
+    wchar_t clientPath[MAX_PATH] = {0};
+    wchar_t exePath[MAX_PATH] = {0};
+    if (GetModuleFileNameW(hClient, clientPath, MAX_PATH) > 0 &&
+        GetModuleFileNameW(NULL, exePath, MAX_PATH) > 0) {
+        wchar_t* cSlash = wcsrchr(clientPath, L'\\');
+        wchar_t* eSlash = wcsrchr(exePath, L'\\');
+        if (cSlash && eSlash) {
+            *cSlash = L'\0';
+            *eSlash = L'\0';
+            if (_wcsicmp(clientPath, exePath) == 0) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 GM_EXPORT double __cdecl wuppo_steam_init(void) {
     if (!g_wsa_ok) {
         WSADATA wsa;
@@ -1253,6 +1297,10 @@ GM_EXPORT double __cdecl wuppo_steam_init(void) {
     HMODULE h = GetModuleHandleA("steam_api.dll");
     if (!h) {
         snprintf(g_last_error, sizeof(g_last_error), "no_steam_api_dll");
+        return 0.0;
+    }
+    if (!is_real_valve_steam_client_active()) {
+        snprintf(g_last_error, sizeof(g_last_error), "steam_emu_or_no_client");
         return 0.0;
     }
 
@@ -1399,7 +1447,12 @@ GM_EXPORT double __cdecl wuppo_steam_init(void) {
 GM_EXPORT double __cdecl wuppo_steam_is_ready(void) {
     if (!g_steam_ok) {
         DWORD now = GetTickCount();
-        if (g_last_init_attempt_tick == 0 || (now - g_last_init_attempt_tick) >= 500) {
+        DWORD retry_ms = 500;
+        if (strcmp(g_last_error, "steam_emu_or_no_client") == 0 ||
+            strcmp(g_last_error, "no_steam_api_dll") == 0) {
+            retry_ms = 5000;
+        }
+        if (g_last_init_attempt_tick == 0 || (now - g_last_init_attempt_tick) >= retry_ms) {
             g_last_init_attempt_tick = now;
             return wuppo_steam_init();
         }

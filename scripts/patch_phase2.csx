@@ -10,7 +10,34 @@ using UndertaleModLib.Decompiler;
 
 EnsureDataLoaded();
 
-string modRoot = @"c:\Antigravity\Wuppo-CoopMod";
+string ResolveModRoot([System.Runtime.CompilerServices.CallerFilePath] string scriptFile = "")
+{
+    string envRoot = Environment.GetEnvironmentVariable("WUPPO_COOP_MOD_ROOT");
+    if (!string.IsNullOrWhiteSpace(envRoot) && Directory.Exists(envRoot))
+        return Path.GetFullPath(envRoot);
+    if (!string.IsNullOrWhiteSpace(scriptFile))
+    {
+        string fullScript = Path.GetFullPath(scriptFile);
+        string scriptDir = Path.GetDirectoryName(fullScript);
+        if (!string.IsNullOrEmpty(scriptDir))
+        {
+            string parentDir = Directory.GetParent(scriptDir)?.FullName;
+            if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(Path.Combine(parentDir, "src", "phase2")))
+                return parentDir;
+            if (Directory.Exists(Path.Combine(scriptDir, "src", "phase2")))
+                return scriptDir;
+        }
+    }
+    string cwd = Directory.GetCurrentDirectory();
+    if (Directory.Exists(Path.Combine(cwd, "src", "phase2")))
+        return Path.GetFullPath(cwd);
+    string cwdParent = Directory.GetParent(cwd)?.FullName;
+    if (!string.IsNullOrEmpty(cwdParent) && Directory.Exists(Path.Combine(cwdParent, "src", "phase2")))
+        return Path.GetFullPath(cwdParent);
+    throw new DirectoryNotFoundException("Cannot resolve Wuppo-CoopMod root directory from script path or working directory.");
+}
+
+string modRoot = ResolveModRoot();
 string srcDir = Path.Combine(modRoot, "src", "phase2");
 
 string[] coopGlobalScripts = new[]
@@ -91,10 +118,33 @@ string ReadSrc(string fileName)
         throw new FileNotFoundException("Missing GML source file: " + p);
     }
     string text = File.ReadAllText(p, Encoding.UTF8);
-    if (enableDebugHotkeys && string.Equals(fileName, "gml_GlobalScript_scrCoopDebug.gml", StringComparison.OrdinalIgnoreCase))
+    if (string.Equals(fileName, "gml_GlobalScript_scrCoopDebug.gml", StringComparison.OrdinalIgnoreCase))
     {
-        text = text.Replace("global.COOP_DEBUG_HOTKEYS = false;", "global.COOP_DEBUG_HOTKEYS = true;");
-        Console.WriteLine("[WuppoCoop-Phase4] Dev flag WUPPO_COOP_DEBUG_HOTKEYS=1 -> enabled global.COOP_DEBUG_HOTKEYS");
+        if (enableDebugHotkeys)
+        {
+            text = text.Replace("global.COOP_DEBUG_HOTKEYS = false;", "global.COOP_DEBUG_HOTKEYS = true;");
+            const string stubBeginTag = "// [DEV_STUBS_BEGIN]";
+            const string stubEndTag   = "// [DEV_STUBS_END]";
+            int idxBegin = text.IndexOf(stubBeginTag, StringComparison.Ordinal);
+            int idxEnd   = text.IndexOf(stubEndTag, StringComparison.Ordinal);
+            if (idxBegin < 0 || idxEnd <= idxBegin)
+            {
+                throw new InvalidOperationException("gml_GlobalScript_scrCoopDebug.gml is missing [DEV_STUBS_BEGIN]/[DEV_STUBS_END] markers!");
+            }
+            text = text.Substring(0, idxBegin) + text.Substring(idxEnd + stubEndTag.Length);
+            string devGmlPath = Path.Combine(modRoot, "src", "dev", "gml_DevCoopAutoTestAndHotkeys.gml");
+            if (!File.Exists(devGmlPath))
+            {
+                throw new FileNotFoundException("Missing dev GML module for WUPPO_COOP_DEBUG_HOTKEYS=1 build: " + devGmlPath);
+            }
+            string devText = File.ReadAllText(devGmlPath, Encoding.UTF8);
+            text = text.TrimEnd() + "\n\n" + devText + "\n";
+            Console.WriteLine("[WuppoCoop-Phase4] Dev flag WUPPO_COOP_DEBUG_HOTKEYS=1 -> stripped release stubs & injected src/dev/gml_DevCoopAutoTestAndHotkeys.gml");
+        }
+        else
+        {
+            Console.WriteLine("[WuppoCoop-Phase4] Release build (WUPPO_COOP_DEBUG_HOTKEYS=0) -> compiling slim production scrCoopDebug + stubs only");
+        }
     }
     return text;
 }

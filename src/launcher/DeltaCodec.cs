@@ -423,7 +423,7 @@ namespace WuppoCoop
                 if (vanilla.Length != expectedVanillaLen)
                 {
                     throw new InvalidOperationException(
-                        string.Format("原版 data.win 大小不匹配（当前 {0} 字节，期望 {1} 字节）。请确认游戏为 Steam 最新版 Wuppo: Definitive Edition (v1.0.65)。",
+                        string.Format("当前 data.win 与 Wuppo: Definitive Edition (v1.0.65) 标准原版不匹配（当前 {0} 字节，期望 {1} 字节；可能版本过旧或已被其他补丁/汉化修改了 data.win）。Steam 版请执行【验证游戏文件的完整性】，免安装版请确保底包为纯净 v1.0.65。",
                         vanilla.Length, expectedVanillaLen));
                 }
 
@@ -431,7 +431,7 @@ namespace WuppoCoop
                 if (!BytesEqual(actualVanillaSha, expectedVanillaSha))
                 {
                     throw new InvalidOperationException(
-                        "原版 data.win 校验和不匹配（可能已被其他 MOD 修改或不是 v1.0.65 原版）。\n建议在 Steam 中对 Wuppo 执行一次【验证游戏文件的完整性】后再试。");
+                        "当前 data.win 与 Wuppo: Definitive Edition (v1.0.65) 标准原版不匹配（可能版本过旧或已被其他补丁/汉化修改了 data.win）。Steam 版请执行【验证游戏文件的完整性】，免安装版请确保底包为纯净 v1.0.65。");
                 }
 
                 byte[] patched = new byte[expectedPatchedLen];

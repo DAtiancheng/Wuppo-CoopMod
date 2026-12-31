@@ -1,4 +1,4 @@
-<#
+﻿<#
   Wuppo Unattended Multi-Instance Automated Regression Suite (PATROL / CORE / QUAD / FULL)
   -Mode PATROL : 20-Boss & side-fight wake / damage-sync / clear / audio-radar patrol (2 instances)
   -Mode CORE   : 10 non-Boss & cross-module core mechanism tests (CORE_01..CORE_10) + port-shift & legacy-pver precheck (2 instances)
@@ -16,21 +16,97 @@ param(
     [int]$ClientSave = 2,
     [int]$Client3Save = 3,
     [int]$Client4Save = 4,
-    [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo"
+    [string]$GameDir = "",
+    [switch]$RebuildDev,
+    [switch]$SkipDevPatchCheck
 )
 
 $ErrorActionPreference = "Stop"
+$ModRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$env:WUPPO_COOP_DEBUG_HOTKEYS = "1"
 $script:BoundBossExplicit = $PSBoundParameters.ContainsKey("Boss")
 $script:BoundTimeoutExplicit = $PSBoundParameters.ContainsKey("TimeoutSec")
 
+function Resolve-WuppoGameDir([string]$ExplicitDir) {
+    $cands = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitDir)) { $cands.Add($ExplicitDir) }
+    if (-not [string]::IsNullOrWhiteSpace($env:WUPPO_GAME_DIR)) { $cands.Add($env:WUPPO_GAME_DIR) }
+    foreach ($rp in @("HKCU:\Software\Valve\Steam", "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam", "HKLM:\SOFTWARE\Valve\Steam")) {
+        try {
+            if (Test-Path $rp) {
+                $props = Get-ItemProperty -Path $rp -ErrorAction SilentlyContinue
+                foreach ($pn in @("SteamPath", "InstallPath")) {
+                    $sv = $props.$pn
+                    if (-not [string]::IsNullOrWhiteSpace($sv)) {
+                        $sr = $sv.Replace('/', '\').TrimEnd('\')
+                        $cands.Add((Join-Path $sr "steamapps\common\Wuppo"))
+                        $vdf = Join-Path $sr "steamapps\libraryfolders.vdf"
+                        if (Test-Path $vdf) {
+                            $rawVdf = Get-Content -LiteralPath $vdf -Raw -ErrorAction SilentlyContinue
+                            foreach ($m in [regex]::Matches($rawVdf, '"path"\s+"([^"]+)"')) {
+                                $lp = $m.Groups[1].Value.Replace('\\', '\')
+                                $cands.Add((Join-Path $lp "steamapps\common\Wuppo"))
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {}
+    }
+    foreach ($drv in [System.IO.DriveInfo]::GetDrives()) {
+        if (-not $drv.IsReady) { continue }
+        if ($drv.DriveType -ne [System.IO.DriveType]::Fixed -and $drv.DriveType -ne [System.IO.DriveType]::Removable) { continue }
+        $r = $drv.RootDirectory.FullName
+        foreach ($sub in @("SteamLibrary\steamapps\common\Wuppo", "Steam\steamapps\common\Wuppo", "Program Files (x86)\Steam\steamapps\common\Wuppo", "Wuppo", "Wuppo Definitive Edition", "Games\Wuppo", "Games\Wuppo Definitive Edition")) {
+            $cands.Add((Join-Path $r $sub))
+        }
+    }
+    foreach ($c in $cands) {
+        if ((-not [string]::IsNullOrWhiteSpace($c)) -and (Test-Path (Join-Path $c "Wuppo.exe")) -and (Test-Path (Join-Path $c "data.win"))) {
+            return (Resolve-Path -LiteralPath $c).Path
+        }
+    }
+    throw "未能自动定位 Wuppo 游戏目录，请设置环境变量 WUPPO_GAME_DIR 或传入 -GameDir <路径>。"
+}
+
+$GameDir = Resolve-WuppoGameDir $GameDir
 $exePath = Join-Path $GameDir "Wuppo.exe"
 if (-not (Test-Path $exePath)) {
     throw "Wuppo.exe not found at: $exePath"
 }
 
+if ($RebuildDev.IsPresent -or (-not $SkipDevPatchCheck.IsPresent)) {
+    $gameWinPath = Join-Path $GameDir "data.win"
+    $needDevBuild = $RebuildDev.IsPresent
+    if ((-not $needDevBuild) -and (Test-Path $gameWinPath)) {
+        $markerBytes = [System.Text.Encoding]::ASCII.GetBytes("[AUTOTEST_BOSS_RESULT]")
+        $winBytes = [System.IO.File]::ReadAllBytes($gameWinPath)
+        $hasDevMarker = $false
+        $lim = $winBytes.Length - $markerBytes.Length
+        for ($bi = 0; $bi -le $lim; $bi++) {
+            if ($winBytes[$bi] -eq $markerBytes[0] -and $winBytes[$bi + 1] -eq $markerBytes[1] -and $winBytes[$bi + 10] -eq $markerBytes[10]) {
+                $okM = $true
+                for ($bj = 2; $bj -lt $markerBytes.Length; $bj++) {
+                    if ($winBytes[$bi + $bj] -ne $markerBytes[$bj]) { $okM = $false; break }
+                }
+                if ($okM) { $hasDevMarker = $true; break }
+            }
+        }
+        if (-not $hasDevMarker) { $needDevBuild = $true }
+    }
+    if ($needDevBuild) {
+        Write-Host "[AutoTest] Building & deploying DEV data.win with WUPPO_COOP_DEBUG_HOTKEYS=1..." -ForegroundColor Cyan
+        $env:WUPPO_COOP_DEBUG_HOTKEYS = "1"
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ModRoot "apply_patch.ps1") -GameDir $GameDir -EnableDebugHotkeys
+        if ($LASTEXITCODE -ne 0) { throw "Failed to build dev data.win via apply_patch.ps1 -EnableDebugHotkeys!" }
+    }
+}
+
 $appIdFile = Join-Path $GameDir "steam_appid.txt"
+$appIdMarker = Join-Path $GameDir "wuppo_coop_appid.marker"
 if (-not (Test-Path $appIdFile)) {
     Set-Content -Path $appIdFile -Value "400630" -Encoding ASCII -NoNewline
+    Set-Content -Path $appIdMarker -Value "400630" -Encoding ASCII -NoNewline
 }
 
 $logDir = Join-Path $env:LOCALAPPDATA "Wuppo"

@@ -4,18 +4,18 @@
 
 | 检查项 | 实测结果 | 说明 |
 | :--- | :--- | :--- |
-| 可执行程序 | `E:\SteamLibrary\steamapps\common\Wuppo\Wuppo.exe` | 32-bit x86 PE，版本 `1.0.65.0`（GameMaker Studio 2.3+ VM Runner） |
-| 资源文件 | `E:\SteamLibrary\steamapps\common\Wuppo\data.win` | `99,636,692` 字节，SHA-256: `9953289DB3D910B1CE233DE33BB01DAF261780D1B95E534119D49B3D609DBED4` |
+| 可执行程序 | `<SteamLibrary>\steamapps\common\Wuppo\Wuppo.exe` | 32-bit x86 PE，版本 `1.0.65.0`（GameMaker Studio 2.3+ VM Runner） |
+| 资源文件 | `<SteamLibrary>\steamapps\common\Wuppo\data.win` | `99,636,692` 字节，SHA-256: `9953289DB3D910B1CE233DE33BB01DAF261780D1B95E534119D49B3D609DBED4` |
 | 字节码版本 | `BytecodeVersion = 17` (`0x11`), `IsYYC = False` | 纯 VM 字节码（共 `9,224` 个 `CODE` 条目，`8,028` 个根脚本/事件），**0 错误完整反编译**，支持 UTMT `CodeImportGroup` 直接编译注入 GML |
 | 同机双开条件 | 原版目录自带 `steam_appid.txt` | 直接多次运行 `Wuppo.exe` 即可同机双开/多开测试 |
 | 原生网络函数 | 完整内置 **17 个 `network_*` 函数** + **64 个 `buffer_*` 函数** | 支持 `network_create_server(_raw)`、`network_create_socket(_ext)`、`network_connect(_raw/_async)`、`network_send_packet`、`network_send_udp(_raw)`、`network_set_config` 及 `Async - Networking` (`async_load`) |
 
 ### 备份与自动化工具链（已就绪，无需手动下载）
-- **原版 `data.win` 备份**：`c:\Antigravity\Wuppo-CoopMod\backup\data.win.vanilla`（原游戏目录 `data.win` 在阶段一保持 100% 未修改原版状态）
-- **本地存档备份**：`c:\Antigravity\Wuppo-CoopMod\backup\savedata_20261210_213311\`
-- **一键还原脚本**：`c:\Antigravity\Wuppo-CoopMod\restore_vanilla.ps1`
-- **自动化补丁工具**：`c:\Antigravity\Wuppo-CoopMod\tools\utmt-cli\UndertaleModCli.exe`（官方 UTMT CLI `v0.9.2.0`）
-- **全量反编译源码**：`c:\Antigravity\Wuppo-CoopMod\decompiled\code\*.gml`（由 `scripts\export_phase1.csx` 导出，共 8,028 个 `.gml` 文件）
+- **原版 `data.win` 备份**：`backup\data.win.vanilla`（原游戏目录 `data.win` 在阶段一保持 100% 未修改原版状态）
+- **本地存档备份**：`backup\savedata_<timestamp>\`
+- **一键还原脚本**：`restore_vanilla.ps1`
+- **自动化补丁工具**：`tools\utmt-cli\UndertaleModCli.exe`（官方 UTMT CLI `v0.9.2.0`）
+- **全量反编译源码**：`decompiled\code\*.gml`（由 `scripts\export_phase1.csx` 导出，共 8,028 个 `.gml` 文件）
 
 ---
 
@@ -106,5 +106,5 @@
 
 ## 4. 同机双开存档防冲突说明
 - `scrSaveFilePath()` 读写路径为 `%LOCALAPPDATA%\Wuppo\savedata\<global.save_file>\`（包含 `savefile.ini` 与 `autosave.ini`）。
-- 检测到你本地已有 **存档槽 1 (`savedata\1`)** 和 **存档槽 2 (`savedata\2`)**（且均已备份至 `c:\Antigravity\Wuppo-CoopMod\backup\savedata_20261210_213311`）。
+- 检测到本地已有 **存档槽 1 (`savedata\1`)** 和 **存档槽 2 (`savedata\2`)**（测试前可备份至 `backup\savedata_<timestamp>`）。
 - **同机双开测试规范**：窗口 A（房主）读取 **存档 1**，窗口 B（客机）读取 **存档 2**，即可天然隔离自动存档，绝不互相覆盖。

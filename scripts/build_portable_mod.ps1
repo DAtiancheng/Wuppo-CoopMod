@@ -1,16 +1,61 @@
 ﻿param(
-    [string]$GameDir = "E:\SteamLibrary\steamapps\common\Wuppo",
+    [string]$GameDir = "",
     [switch]$RebuildGml,
     [switch]$UseCache,
     [switch]$EnableDebugHotkeys
 )
 
 $ErrorActionPreference = "Stop"
-$ModRoot      = "c:\Antigravity\Wuppo-CoopMod"
+$ModRoot      = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+function Resolve-WuppoGameDir([string]$ExplicitDir) {
+    $cands = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitDir)) { $cands.Add($ExplicitDir) }
+    if (-not [string]::IsNullOrWhiteSpace($env:WUPPO_GAME_DIR)) { $cands.Add($env:WUPPO_GAME_DIR) }
+    foreach ($rp in @("HKCU:\Software\Valve\Steam", "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam", "HKLM:\SOFTWARE\Valve\Steam")) {
+        try {
+            if (Test-Path $rp) {
+                $props = Get-ItemProperty -Path $rp -ErrorAction SilentlyContinue
+                foreach ($pn in @("SteamPath", "InstallPath")) {
+                    $sv = $props.$pn
+                    if (-not [string]::IsNullOrWhiteSpace($sv)) {
+                        $sr = $sv.Replace('/', '\').TrimEnd('\')
+                        $cands.Add((Join-Path $sr "steamapps\common\Wuppo"))
+                        $vdf = Join-Path $sr "steamapps\libraryfolders.vdf"
+                        if (Test-Path $vdf) {
+                            $rawVdf = Get-Content -LiteralPath $vdf -Raw -ErrorAction SilentlyContinue
+                            foreach ($m in [regex]::Matches($rawVdf, '"path"\s+"([^"]+)"')) {
+                                $lp = $m.Groups[1].Value.Replace('\\', '\')
+                                $cands.Add((Join-Path $lp "steamapps\common\Wuppo"))
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {}
+    }
+    foreach ($drv in [System.IO.DriveInfo]::GetDrives()) {
+        if (-not $drv.IsReady) { continue }
+        if ($drv.DriveType -ne [System.IO.DriveType]::Fixed -and $drv.DriveType -ne [System.IO.DriveType]::Removable) { continue }
+        $r = $drv.RootDirectory.FullName
+        foreach ($sub in @("SteamLibrary\steamapps\common\Wuppo", "Steam\steamapps\common\Wuppo", "Program Files (x86)\Steam\steamapps\common\Wuppo", "Wuppo", "Wuppo Definitive Edition", "Games\Wuppo", "Games\Wuppo Definitive Edition")) {
+            $cands.Add((Join-Path $r $sub))
+        }
+    }
+    foreach ($c in $cands) {
+        if ((-not [string]::IsNullOrWhiteSpace($c)) -and (Test-Path (Join-Path $c "Wuppo.exe"))) {
+            return (Resolve-Path -LiteralPath $c).Path
+        }
+    }
+    return $ExplicitDir
+}
+
+$GameDir      = Resolve-WuppoGameDir $GameDir
 $VanillaWin   = Join-Path $ModRoot "backup\data.win.vanilla"
 $VanillaShaF  = Join-Path $ModRoot "backup\data.win.sha256"
 $LauncherSrc  = Join-Path $ModRoot "src\launcher"
 $Phase2SrcDir = Join-Path $ModRoot "src\phase2"
+$DevSrcDir    = Join-Path $ModRoot "src\dev"
 $BuildDir     = Join-Path $ModRoot "build"
 $ReleaseRoot  = Join-Path $ModRoot "release"
 $PkgName      = "Wuppo联机MOD_免安装绿色版"
@@ -45,7 +90,7 @@ $SteamDll    = Join-Path $BuildDir "wuppo_steam.dll"
 $ZigExeObj   = Get-ChildItem -Path (Join-Path $ModRoot "tools\zig") -Filter "zig.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($ZigExeObj) {
     Write-Host "[0/5] 正在使用便携版 Zig 编译 32 位 Steam 联机扩展 wuppo_steam.dll..." -ForegroundColor Cyan
-    & $ZigExeObj.FullName cc -target x86-windows-gnu -shared -O2 -s -Wall -Wextra $SteamC -o $SteamDll -lws2_32 -lkernel32
+    & $ZigExeObj.FullName cc -target x86-windows-gnu -shared -O2 -s -Wall -Wextra $SteamC -o $SteamDll -lws2_32 -lkernel32 -ladvapi32
     if ($LASTEXITCODE -ne 0) { throw "编译 wuppo_steam.dll 失败 (ExitCode=$LASTEXITCODE)" }
 } elseif (-not (Test-Path $SteamDll)) {
     throw "未找到便携编译器 tools\zig\...\zig.exe 且不存在预编译的 $SteamDll"
@@ -66,6 +111,13 @@ $SrcManifestLines.Add("PATCH_CSX:" + (Get-FileHash $PatchCsx -Algorithm SHA256).
 $SrcManifestLines.Add("STEAM_C:" + (Get-FileHash $SteamC -Algorithm SHA256).Hash.ToUpperInvariant())
 Get-ChildItem -Path $Phase2SrcDir -Filter "*.gml" | Sort-Object Name | ForEach-Object {
     $SrcManifestLines.Add($_.Name + ":" + (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToUpperInvariant())
+}
+if ($EnableDebugHotkeys.IsPresent -or (Test-Path $DevSrcDir)) {
+    if (Test-Path $DevSrcDir) {
+        Get-ChildItem -Path $DevSrcDir -Filter "*.gml" | Sort-Object Name | ForEach-Object {
+            $SrcManifestLines.Add("DEV:" + $_.Name + ":" + (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToUpperInvariant())
+        }
+    }
 }
 $ShaAlg = [System.Security.Cryptography.SHA256]::Create()
 $ManifestBytes = [System.Text.Encoding]::UTF8.GetBytes(($SrcManifestLines -join "`n"))
@@ -145,8 +197,8 @@ $BorderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255,
 $G.FillEllipse($BgBrush, 10, 10, 236, 236)
 $G.DrawEllipse($BorderPen, 10, 10, 236, 236)
 
-$WuppoExePath = Join-Path $GameDir "Wuppo.exe"
-if (Test-Path $WuppoExePath) {
+$WuppoExePath = if (-not [string]::IsNullOrWhiteSpace($GameDir)) { Join-Path $GameDir "Wuppo.exe" } else { "" }
+if ((-not [string]::IsNullOrWhiteSpace($WuppoExePath)) -and (Test-Path $WuppoExePath)) {
     try {
         $BaseIco = [System.Drawing.Icon]::ExtractAssociatedIcon($WuppoExePath)
         if ($BaseIco -ne $null) {
@@ -216,36 +268,42 @@ $ReadmeText = @"
 ========================================================================
 
 一、版本要求
-  • 支持 Steam 正版《Wuppo: Definitive Edition》(v1.0.65)。
+  • 支持《Wuppo: Definitive Edition》(v1.0.65) —— Steam 正版与同版本免安装版
+    均可使用，且支持正版与免安装版跨端混合联机（只要双方底包均为纯净 v1.0.65）。
   • 免安装、零运行库依赖（支持所有 Windows 10 / Windows 11 电脑）。
   • 默认采用【免覆盖启动】技术：不会修改你原有的 data.win 文件，
-    不破坏 Steam 文件完整性；平时直接从 Steam 启动依然是 100% 纯净原版！
+    不破坏 Steam 文件完整性；平时直接从 Steam 启动或直接双击 Wuppo.exe 依然是原版！
 
 ------------------------------------------------------------------------
 二、快速开始（只需 2 步）
   1. 解压本压缩包到任意位置（放桌面、下载文件夹或游戏目录均可），
-     双击运行【Wuppo联机启动器.exe】（请保持 Steam 客户端已登录）。
-  2. 启动器会自动定位本机 Steam 安装的 Wuppo 目录，直接点击绿色按钮：
-     【▶ 启动联机版游戏（免覆盖原版）】即可进入联机版游戏！
+     双击运行【Wuppo联机启动器.exe】（Steam 正版玩家请保持 Steam 客户端已登录）。
+  2. 启动器会自动定位本机 Steam 库或常见免安装解压目录下的 Wuppo（也可手动浏览选择），
+     直接点击绿色按钮：【▶ 启动联机版游戏（免覆盖原版）】即可进入联机版游戏！
 
   ※ 如果你需要一个人开两个窗口测试，点击【👥 本机双开测试 (1P + 2P)】即可。
 
 ------------------------------------------------------------------------
-三、如何和朋友联机（支持 2 ~ 4 人）
-  【方式 A：Steam 正版好友直连（推荐 · 免虚拟局域网、免端口映射）】
+三、如何和朋友联机（支持 2 ~ 4 人，支持正版 + 免安装版混合联机）
+  【方式 A：Steam 正版好友直连（免组网穿透）】
     1. 房主建房（1P）：
        • 在标题画面点击【在线联机】，或在游戏内按【F8】（或 Esc -> 在线联机）；
        • 点击【创建房间】（默认开启 Steam 仅好友大厅，也可切换为公开大厅）；
        • 点击【邀请好友】直接呼出 Steam (Shift+Tab) 邀请列表发送邀请！
     2. 好友加入（2P ~ 4P）：
-       • 方式 1：直接接受 Steam 弹窗邀请，或在 Steam 好友列表右键房主 ->【加入游戏】；
-       • 方式 2：打开游戏内【在线联机】面板，点击【搜 Steam 房】一键进房！
+       • 重要提醒：若采用默认的“免覆盖启动”，被邀请的好友请先通过本启动器打开
+         联机版游戏后再接受邀请或点【搜 Steam 房】（若想未开游戏直接点 Steam 邀请
+         冷启动进房，请先在启动器点一次【⚙ 写入默认直启模式】）。
+       • 进房方式：接受 Steam 弹窗邀请、在 Steam 好友列表右键房主 ->【加入游戏】，
+         或打开游戏内【在线联机】面板点击【搜 Steam 房】一键进房！
 
-  【方式 B：局域网 / IP:Port 直连与本机双开（默认端口 25777）】
-    • 同一路由器局域网、本机双开 (127.0.0.1:25777) 或虚拟局域网（Radmin LAN /
-      ZeroTier / Tailscale 等）环境下：
-    • 房主点击【创建房间】（默认端口 25777）；
-    • 客机在【在线联机】面板输入房主 IP 地址与端口 25777，点击【加入房间】。
+  【方式 B：局域网 / 虚拟局域网 IP 直连（支持免安装版 & 正版与免安装版混联，默认端口 25777）】
+    • 免安装版建房时会自动识别非 Steam 环境并启用 25777 端口直连；正版房主建房时
+      也会同时监听 25777 端口，可同时接待 Steam P2P 好友与 IP 直连好友在同一房间游玩！
+    • 同一路由器局域网、本机双开 (127.0.0.1:25777) 或跨外网联机（双方打开 Radmin LAN /
+      Tailscale / ZeroTier 等虚拟局域网）环境下：
+      1) 房主点击【创建房间】（默认端口 25777）；
+      2) 客机在【在线联机】面板输入房主局域网或虚拟局域网 IP:25777，点击【加入房间】即可。
 
 ------------------------------------------------------------------------
 四、联机特色功能与快捷键
@@ -263,9 +321,10 @@ $ReadmeText = @"
 ------------------------------------------------------------------------
 五、如何彻底卸载 / 还原
   • 方式 A：打开【Wuppo联机启动器.exe】，点击【🧹 还原纯原版并清理】，
-    即可一键清除临时联机缓存与辅助扩展文件（若曾设置过 Steam 默认启动也会自动恢复原版）。
-  • 方式 B：直接删除本启动器文件夹（以及游戏目录下的 data_coop.win、wuppo_steam.dll
-    与 steam_appid.txt）即可，无任何注册表残留。
+    即可一键清除临时联机缓存与辅助扩展文件（仅清理启动器自身标记生成的临时文件，
+    绝不会误删免安装版原有的 steam_appid.txt；若曾写入默认直启模式也会自动恢复原版）。
+  • 方式 B：直接删除本启动器文件夹，以及游戏目录下的 data_coop.win、wuppo_steam.dll
+    与 wuppo_coop_appid.marker 即可（免安装版请保留原有的 steam_appid.txt），无任何注册表残留。
 ========================================================================
 "@
 [System.IO.File]::WriteAllText($ReadmePath, $ReadmeText, (New-Object System.Text.UTF8Encoding($true)))
