@@ -5814,7 +5814,7 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                                 prog = r_bp6;
                             }
                         }
-                        else if ((state == 1 || state == 2 || state == 3 || state == 4 || state == 5 || state == 6 || state == 8 || state == 10 || state == 11) && _r_pstate > 0 && progstate != _r_pstate)
+                        else if ((state == 1 || state == 2 || state == 3 || state == 4 || state == 5 || state == 6 || state == 8 || state == 10 || state == 11) && _r_pstate > 0 && progstate != _r_pstate && !(_r_pstate == 20 && progstate >= 13 && progstate != 20))
                         {
                             progstate = _r_pstate;
                             prog = r_bp6;
@@ -5852,6 +5852,20 @@ function scrCoopBossDrv_BankkrentP2(arg0, arg1, arg2)
                             bomb_id.launch = 2;
                             bomb_id.aniprog = 0;
                             bomb_id.direction = point_direction(bomb_id.x, bomb_id.y, scrCoopBossTgtX(), scrCoopBossTgtY());
+                        }
+                        else if (progstate == 21 && bomb_id != -1 && instance_exists(bomb_id))
+                        {
+                            with (bomb_id)
+                            {
+                                if (sound_id != -1 && audio_is_playing(sound_id))
+                                {
+                                    scrSoundStop(sound_id);
+                                    sound_id = -1;
+                                }
+                                instance_destroy();
+                            }
+                            bomb_id = -1;
+                            scrSoundSpec(378);
                         }
                     }
                     else if (state == 3 && progstate == 15)

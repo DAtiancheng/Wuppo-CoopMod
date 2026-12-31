@@ -420,6 +420,101 @@ function scrCoopGetColorName(arg0)
     }
 }
 
+function scrCoopDefaultSlotColorIdx(arg0)
+{
+    switch (round(arg0))
+    {
+        case 1:
+            return 3;
+        case 2:
+            return 2;
+        case 3:
+            return 1;
+        case 4:
+            return 4;
+        default:
+            return 1;
+    }
+}
+
+function scrCoopResolveSlotColorIdx(arg0)
+{
+    var target_pid = clamp(round(arg0), 1, 4);
+    if (!instance_exists(objCoopManager) || !variable_global_exists("coop_mode") || global.coop_mode == 0)
+    {
+        if (variable_global_exists("coop_color_idx") && global.coop_color_idx > 0)
+        {
+            return clamp(round(global.coop_color_idx), 1, 6);
+        }
+        return scrCoopDefaultSlotColorIdx(target_pid);
+    }
+
+    var used;
+    for (var u = 0; u <= 6; u += 1)
+    {
+        used[u] = false;
+    }
+
+    var fallback_order;
+    fallback_order[0] = 3;
+    fallback_order[1] = 2;
+    fallback_order[2] = 1;
+    fallback_order[3] = 4;
+    fallback_order[4] = 5;
+    fallback_order[5] = 6;
+
+    for (var s = 1; s <= target_pid; s += 1)
+    {
+        var s_active = (s == 1 || s == target_pid || objCoopManager.slot_active[s]);
+        if (!s_active)
+        {
+            continue;
+        }
+        var raw_c = 0;
+        if (s == global.coop_local_pid && variable_global_exists("coop_color_idx"))
+        {
+            raw_c = clamp(round(global.coop_color_idx), 0, 6);
+        }
+        else
+        {
+            raw_c = clamp(round(objCoopManager.slot_color_idx[s]), 0, 6);
+        }
+
+        var def_c = scrCoopDefaultSlotColorIdx(s);
+        var pick = (raw_c > 0) ? raw_c : def_c;
+        if (used[pick])
+        {
+            if (!used[def_c])
+            {
+                pick = def_c;
+            }
+            else
+            {
+                for (var fi = 0; fi < 6; fi += 1)
+                {
+                    var cand = fallback_order[fi];
+                    if (!used[cand])
+                    {
+                        pick = cand;
+                        break;
+                    }
+                }
+            }
+        }
+        used[pick] = true;
+        if (s == target_pid)
+        {
+            return pick;
+        }
+    }
+    return scrCoopDefaultSlotColorIdx(target_pid);
+}
+
+function scrCoopGetPlayerHudColor(arg0)
+{
+    return scrCoopGetColorValue(scrCoopResolveSlotColorIdx(arg0));
+}
+
 function scrCoopGetBossScaleName(arg0)
 {
     switch (arg0)
@@ -2531,7 +2626,7 @@ function scrCoopAsyncNetwork()
             slot_proto_ok[free_pid] = false;
             slot_tcp_sock[free_pid] = sock;
             slot_name[free_pid] = "P" + string(free_pid);
-            slot_color_idx[free_pid] = (free_pid - 1) mod 7;
+            slot_color_idx[free_pid] = 0;
             slot_room[free_pid] = -1;
             slot_ping[free_pid] = 0;
             slot_udp_ip[free_pid] = cip;

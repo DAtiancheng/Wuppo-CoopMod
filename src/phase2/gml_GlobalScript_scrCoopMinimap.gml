@@ -19,20 +19,7 @@ function scrCoopParseRoomGridXY(arg0)
 
 function scrCoopMinimapGetPeerColor(arg0, arg1)
 {
-    var pid = arg0;
-    var cidx = arg1;
-    if (cidx > 0)
-    {
-        return scrCoopGetColorValue(cidx);
-    }
-    switch (pid)
-    {
-        case 1: return make_colour_rgb(105, 215, 255);
-        case 2: return make_colour_rgb(255, 140, 190);
-        case 3: return make_colour_rgb(125, 245, 175);
-        case 4: return make_colour_rgb(200, 155, 255);
-        default: return make_colour_rgb(105, 215, 255);
-    }
+    return scrCoopGetPlayerHudColor(arg0);
 }
 
 function scrCoopDrawMinimapPeers(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
@@ -99,7 +86,7 @@ function scrCoopDrawMinimapPeers(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
     var std_spr = scrMinimapGetRoomSprite(16, 12);
     var grid_h = ds_grid_height(minimap);
     var grid_w = ds_grid_width(minimap);
-    var out_col = merge_colour(icon_color, c_black, 0.58);
+    var out_col = merge_colour(icon_color, c_black, 0.72);
 
     draw_set_font(global.font_small_n_white);
     draw_set_halign(fa_left);
@@ -198,7 +185,8 @@ function scrCoopDrawMinimapPeers(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
         {
             var idx = grp_idx[k];
             var t_pid = peer_pid[idx];
-            var t_col = scrCoopMinimapGetPeerColor(t_pid, peer_cidx[idx]);
+            var base_t_col = scrCoopMinimapGetPeerColor(t_pid, peer_cidx[idx]);
+            var t_col = base_t_col;
             var t_dead = peer_dead[idx];
             if (t_dead)
             {
@@ -274,7 +262,7 @@ function scrCoopDrawMinimapPeers(arg0, arg1, arg2, arg3, arg4, arg5, arg6)
                 draw_text_transformed(lx + 1, ly + 1, plbl, 0.65, 0.65, 0);
                 draw_text_transformed(lx - 1, ly, plbl, 0.65, 0.65, 0);
                 draw_set_alpha_optimalised(p_alpha);
-                draw_set_kolor_optimalised(t_col);
+                draw_set_kolor_optimalised(base_t_col);
                 draw_text_transformed(lx, ly, plbl, 0.65, 0.65, 0);
             }
         }

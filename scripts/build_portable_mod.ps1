@@ -278,10 +278,10 @@ $ReadmeText = @"
 二、快速开始（只需 2 步）
   1. 解压本压缩包到任意位置（放桌面、下载文件夹或游戏目录均可），
      双击运行【Wuppo联机启动器.exe】（Steam 正版玩家请保持 Steam 客户端已登录）。
-  2. 启动器会自动定位本机 Steam 库或常见免安装解压目录下的 Wuppo（也可手动浏览选择），
-     直接点击绿色按钮：【▶ 启动联机版游戏（免覆盖原版）】即可进入联机版游戏！
-
-  ※ 如果你需要一个人开两个窗口测试，点击【👥 本机双开测试 (1P + 2P)】即可。
+  2. 启动器会自动定位本机 Steam 库或常见免安装解压目录下的 Wuppo（也可手动浏览选择）：
+     • 方式一（推荐常玩）：点击绿色大按钮【解压到游戏根目录】（自动备份原版），之后直接从 Steam
+       点开始游戏、未开游戏点好友邀请，或免安装版直接双击 Wuppo.exe 均可直接进入联机版！
+     • 方式二（免改原文件）：点击左下角【▶ 启动免解压覆盖版】，不改动原有 data.win 直接启动联机版！
 
 ------------------------------------------------------------------------
 三、如何和朋友联机（支持 2 ~ 4 人，支持正版 + 免安装版混合联机）
@@ -291,9 +291,9 @@ $ReadmeText = @"
        • 点击【创建房间】（默认开启 Steam 仅好友大厅，也可切换为公开大厅）；
        • 点击【邀请好友】直接呼出 Steam (Shift+Tab) 邀请列表发送邀请！
     2. 好友加入（2P ~ 4P）：
-       • 重要提醒：若采用默认的“免覆盖启动”，被邀请的好友请先通过本启动器打开
+       • 重要提醒：若采用“启动免解压覆盖版”，被邀请的好友请先通过本启动器打开
          联机版游戏后再接受邀请或点【搜 Steam 房】（若想未开游戏直接点 Steam 邀请
-         冷启动进房，请先在启动器点一次【⚙ 写入默认直启模式】）。
+         冷启动进房，请先在启动器点一次绿色主按钮【解压到游戏根目录】）。
        • 进房方式：接受 Steam 弹窗邀请、在 Steam 好友列表右键房主 ->【加入游戏】，
          或打开游戏内【在线联机】面板点击【搜 Steam 房】一键进房！
 
@@ -320,9 +320,9 @@ $ReadmeText = @"
 
 ------------------------------------------------------------------------
 五、如何彻底卸载 / 还原
-  • 方式 A：打开【Wuppo联机启动器.exe】，点击【🧹 还原纯原版并清理】，
+  • 方式 A：打开【Wuppo联机启动器.exe】，点击【还原纯原版并清理】，
     即可一键清除临时联机缓存与辅助扩展文件（仅清理启动器自身标记生成的临时文件，
-    绝不会误删免安装版原有的 steam_appid.txt；若曾写入默认直启模式也会自动恢复原版）。
+    绝不会误删免安装版原有的 steam_appid.txt；若曾解压到游戏根目录也会自动恢复原版）。
   • 方式 B：直接删除本启动器文件夹，以及游戏目录下的 data_coop.win、wuppo_steam.dll
     与 wuppo_coop_appid.marker 即可（免安装版请保留原有的 steam_appid.txt），无任何注册表残留。
 ========================================================================
@@ -352,16 +352,26 @@ if ($SandboxDllSha -ne $ExpectedDllSha) {
 }
 Remove-Item -Path $SandboxDir -Recurse -Force
 
-if (Test-Path $ZipPath) { Remove-Item -Path $ZipPath -Force }
-Compress-Archive -Path $PkgDir -DestinationPath $ZipPath -CompressionLevel Optimal
+$ZipUpdated = $false
+try {
+    if (Test-Path $ZipPath) { Remove-Item -Path $ZipPath -Force -ErrorAction Stop }
+    Compress-Archive -Path $PkgDir -DestinationPath $ZipPath -CompressionLevel Optimal -ErrorAction Stop
+    $ZipUpdated = $true
+} catch {
+    Write-Warning ("无法覆盖 ZIP 压缩包（可能正被 Bandizip 等解压软件打开占用），已更新目录内全部文件: " + $PkgDir)
+}
 
 $ExeSizeKB = [Math]::Round((Get-Item $LauncherExe).Length / 1KB, 1)
-$ZipSizeKB = [Math]::Round((Get-Item $ZipPath).Length / 1KB, 1)
-$ZipSizeMB = [Math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
+$ZipSizeKB = if (Test-Path $ZipPath) { [Math]::Round((Get-Item $ZipPath).Length / 1KB, 1) } else { 0 }
+$ZipSizeMB = if (Test-Path $ZipPath) { [Math]::Round((Get-Item $ZipPath).Length / 1MB, 2) } else { 0 }
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host " 免安装绿色分享版 MOD 打包与沙盒实测校验全部通过！" -ForegroundColor Green
 Write-Host " 启动器单文件 : $LauncherExe ($ExeSizeKB KB)" -ForegroundColor Green
-Write-Host " 分享压缩包   : $ZipPath ($ZipSizeKB KB / $ZipSizeMB MB)" -ForegroundColor Green
+if ($ZipUpdated) {
+    Write-Host " 分享压缩包   : $ZipPath ($ZipSizeKB KB / $ZipSizeMB MB)" -ForegroundColor Green
+} else {
+    Write-Host " 分享压缩包   : $ZipPath (待关闭占用程序后重打刷新)" -ForegroundColor Yellow
+}
 Write-Host "==========================================================" -ForegroundColor Green

@@ -760,6 +760,53 @@ function scrCoopHandleBossProjPacket(arg0, arg1, arg2)
         }
         return 1;
     }
+    if (obj_idx == objHeathCloud)
+    {
+        var _hc = instance_create(px, py, objHeathCloud);
+        if (instance_exists(_hc))
+        {
+            _hc.image_xscale = 1;
+            _hc.image_yscale = 1;
+            _hc.quick_die = (grav > 0) ? grav : 0.3;
+            _hc.d_speed = vx;
+            _hc.d_direction = vy;
+        }
+        return 1;
+    }
+    if (obj_idx == objFnakFood2)
+    {
+        var _fd = instance_create(px, py, objFnakFood2);
+        if (instance_exists(_fd))
+        {
+            _fd.coop_is_remote = true;
+            _fd.NegativeAccuracy = 0;
+            _fd.BoboHeal = 20;
+            _fd.sprite_index = sprOnionPiece;
+            _fd.ANG_DIR = 1;
+            _fd.image_speed = 0;
+            _fd.image_index = clamp(round(grav), 0, 1);
+            with (_fd)
+            {
+                alarm[0] = -1;
+                hspeed = 0;
+                vspeed = 0;
+                gravity = 0;
+                deltamove_ini(vx, vy, 0.25, 0);
+            }
+        }
+        if (instance_exists(objChefnaquer))
+        {
+            with (objChefnaquer)
+            {
+                if (!violent)
+                {
+                    move = 10;
+                    A = 20;
+                }
+            }
+        }
+        return 1;
+    }
 
     var bp = instance_create(px, py, obj_idx);
     if (instance_exists(bp))

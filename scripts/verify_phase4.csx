@@ -1109,5 +1109,31 @@ if (!launcherCsText.Contains("wuppo_coop_appid.marker") || !launcherCsText.Conta
 if (!buildPs1Text.Contains("-ladvapi32") || !applyPs1VerifyText.Contains("-ladvapi32"))
     throw new Exception("Regression: build_portable_mod.ps1 or apply_patch.ps1 missing -ladvapi32 link flag for wuppo_steam.dll Registry check!");
 
+// [PERMANENT INFRASTRUCTURE GATE - DO NOT REMOVE]: High-Hz scrUpdate60 + BankkrentP2 HeathCloud/SpiritBomb21 + Chefnaquer Onion Throw + BramFight Full-HP Scaling Gate
+string gmlDeltaStep2_v = DecompileSingle("gml_Object_obj_deltatime_Step_2");
+string gmlFnakFood2Alarm0_v = DecompileSingle("gml_Object_objFnakFood2_Alarm_0");
+string gmlChangeToWum1_v = DecompileSingle("gml_GlobalScript_scrChangeToWum1");
+string gmlWumHurt_v = DecompileSingle("gml_GlobalScript_scrWumHurt");
+int heathCloudObjId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objHeathCloud"));
+int fnakFood2ObjId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objFnakFood2"));
+int bramFightObjId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objBramFight"));
+int waterBlockObjId_v = Data.GameObjects.IndexOf(Data.GameObjects.ByName("objWaterBlock"));
+if (!gmlChangeToWum1_v.TrimStart().StartsWith("function ") || !gmlWumHurt_v.TrimStart().StartsWith("function "))
+    throw new Exception("Architecture Redline Violation: gml_GlobalScript_scrChangeToWum1 or scrWumHurt has bare code outside top-level function wrapper!");
+if (!gmlDeltaStep2_v.Contains("floor(prevstep)") || gmlDeltaStep2_v.Contains("round(step - prevstep)"))
+    throw new Exception("Regression: gml_Object_obj_deltatime_Step_2 high-refresh (>120FPS) update60 floor(prevstep) fix missing!");
+bool hasHeathCloudRx = fnBossProj.Contains("objHeathCloud") || fnBossProj.Contains($"obj_idx == {heathCloudObjId_v}");
+bool hasFnakFood2Rx = fnBossProj.Contains("objFnakFood2") || fnBossProj.Contains($"obj_idx == {fnakFood2ObjId_v}");
+bool hasChefWaterGuard = gmlChefCtrlStep.Contains("scrCoopEnsureChefWaterBlock()")
+    && gmlBossDrvSimple.Contains("function scrCoopEnsureChefWaterBlock()")
+    && (gmlBossDrvSimple.Contains("instance_activate_object(objWaterBlock)") || gmlBossDrvSimple.Contains($"instance_activate_object({waterBlockObjId_v})"))
+    && (gmlBossDrvSimple.Contains("instance_exists(objWaterBlock)") || gmlBossDrvSimple.Contains($"instance_exists({waterBlockObjId_v})"));
+if (!hasHeathCloudRx || !gmlBkP2DefStep_v.Contains("!scrCoopIsBankkrent2Puppet() && scrUpdate60()") || !gmlBossDrvHeavy.Contains("progstate >= 13 && progstate != 20") || !gmlBossDrvHeavy.Contains("progstate == 21"))
+    throw new Exception("Regression: Bankkrent P2 state==2 objHeathCloud authority spawn / pkt=34 sync / progstate!=20 rollback guard / state==5 progstate==21 SpiritBomb cleanup missing!");
+if (!hasFnakFood2Rx || !hasChefWaterGuard || !gmlFnakFood2Alarm0_v.Contains("coop_is_remote") || !gmlFnakFood2Alarm0_v.Contains("scrCoopSendBossProj") || !gmlBossDrvSimple.Contains("cmv == 10 || cmv == 10.1") || !gmlBossDrvSimple.Contains("A > 1"))
+    throw new Exception("Regression: Chefnaquer non-violent objFnakFood2 onion throw pkt=34 sync, move=10/10.1 throw animation protection, or objWaterBlock off-screen/null guard missing!");
+if ((!gmlChangeToWum1_v.Contains("objBramFight") && !gmlChangeToWum1_v.Contains($"{bramFightObjId_v}")) || !gmlChangeToWum1_v.Contains("wum.Hp[2]") || (!gmlWumHurt_v.Contains("objBramFight") && !gmlWumHurt_v.Contains($"{bramFightObjId_v}")) || !gmlWumHurt_v.Contains("scrCoopSendBossHpSyncNow"))
+    throw new Exception("Regression: scrChangeToWum1 / scrWumHurt objBramFight scaled Hp[2] preservation or immediate BossHP sync on hit missing!");
+
 Console.WriteLine("[Verify-P4] Verified Phase 2C Finale BossKernel + BossDrvSimple + BossDrvMedium + BossDrvHeavy (17/17 Bosses V2=true, V1 Boss branches net-deleted, zero object_index== in kernel flow, core & Steam 20-fn isolation) OK!");
 Console.WriteLine("[Verify-P4] ALL PHASE 4 CHECKS PASSED!");

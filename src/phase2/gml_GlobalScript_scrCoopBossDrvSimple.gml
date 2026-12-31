@@ -986,6 +986,12 @@ function scrCoopCleanupChefnaquerIntroForCombat(arg0)
     return 1;
 }
 
+function scrCoopEnsureChefWaterBlock()
+{
+    instance_activate_object(objWaterBlock);
+    return instance_exists(objWaterBlock);
+}
+
 function scrCoopHasChefUpperPlatformPlayer(arg0)
 {
     var mode_chk = arg0;
@@ -1258,9 +1264,13 @@ function scrCoopBossDrv_Chefnaquer(arg0, arg1, arg2)
                 {
                     cmv = (dir < 0) ? 9.1 : 9.2;
                 }
-                else if (cmv == 10)
+                else if (cmv == 10 || cmv == 10.1)
                 {
-                    cmv = 10.1;
+                    cmv = (move == 10 || move == 10.1) ? move : 10;
+                }
+                else if (cmv == 0 && (move == 10 || (move == 10.1 && variable_instance_exists(id, "A") && A > 1)))
+                {
+                    cmv = move;
                 }
                 else if (cmv == 33)
                 {

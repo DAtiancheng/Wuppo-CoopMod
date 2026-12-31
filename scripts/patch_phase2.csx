@@ -230,6 +230,13 @@ void ApplyCoreHooks(CodeImportGroup group)
         "scrCoopZeroUnfocusedInput();\nif (!window_has_focus())"
     );
 
+    // 修复高刷帧率 (>120FPS, DELTA <= 0.5) 下 update60 = round(DELTA) 恒为 0 导致 scrUpdate60() 失效
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_obj_deltatime_Step_2",
+        "if (floor(step) > prevstep)\n    {\n        update60 = round(step - prevstep);\n    }",
+        "if (floor(step) > floor(prevstep))\n    {\n        update60 = max(1, floor(step) - floor(prevstep));\n    }"
+    );
+
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objController_Step_2",
         "with (objLightNshader)\n        {\n            scrFreeViewSurfaces();\n            for (var i = 0; i < 10000; i += 1)\n            {\n                surface_free(i);\n            }\n            init_view();\n        }",
@@ -1552,8 +1559,13 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objChefnaquerController_Step_0",
-        "if (collision_point(objBobo.x, objBobo.bbox_bottom, objWaterBlock, false, true))",
-        "if (instance_exists(objBobo) && collision_point(objBobo.x, objBobo.bbox_bottom, objWaterBlock, false, true))"
+        "if (cur_water != waterheight)\n{\n    cur_water += (0.01 * (waterheight - cur_water));",
+        "if (cur_water != waterheight && scrCoopEnsureChefWaterBlock())\n{\n    cur_water += (0.01 * (waterheight - cur_water));"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objChefnaquerController_Step_0",
+        "if (objWaterBlock.y != objWaterBlock.yprevious)\n        {\n            var yspd = objWaterBlock.y - objWaterBlock.yprevious;",
+        "if (objWaterBlock.y != objWaterBlock.yprevious && instance_exists(objBobo))\n        {\n            var yspd = objWaterBlock.y - objWaterBlock.yprevious;"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objChefnaquerController_Step_0",
@@ -1579,6 +1591,14 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objChefnaquerController_Step_0",
         "if (BOSS_FASE < 100 && !obj_exists(667))\n{\n    if (!objBobo.free && objBobo.y < 272)\n    {\n        alarmSet(2, 80);\n        BOSS_FASE = 100;\n    }\n}",
         "if (BOSS_FASE < 100 && !obj_exists(667))\n{\n    var _chef_post_ok = (instance_exists(objBobo) && !objBobo.free && objBobo.y < 272);\n    if (!_chef_post_ok && variable_global_exists(\"coop_mode\") && global.coop_mode != 0)\n    {\n        if (!variable_instance_exists(id, \"coop_post_chef_ticks\"))\n        {\n            coop_post_chef_ticks = 0;\n        }\n        coop_post_chef_ticks += global.DELTA;\n        if (coop_post_chef_ticks >= 180)\n        {\n            _chef_post_ok = 1;\n        }\n    }\n    if (_chef_post_ok)\n    {\n        alarmSet(2, 80);\n        BOSS_FASE = 100;\n    }\n}"
+    );
+    group.QueuePrepend(
+        "gml_Object_objFnakFood2_Alarm_0",
+        "if (variable_instance_exists(id, \"coop_is_remote\") && coop_is_remote) { exit; }\n"
+    );
+    group.QueueAppend(
+        "gml_Object_objFnakFood2_Alarm_0",
+        "\nif (room == rm_43_394 && instance_exists(objChefnaquer)) { scrCoopSendBossProj(objFnakFood2, x, y, d_hspeed, d_vspeed, round(image_index)); }\n"
     );
 
     // --- SpierBlione & rm_18_9 Door ---
@@ -2307,6 +2327,16 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "scrEatItem();\n                FIGHT_heal_cooldown = 200;",
         "scrEatItem();\n                FIGHT_heal_cooldown = 200;\n                scrCoopSendBossHpSyncNow(id);"
     );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrChangeToWum1",
+        "wum.dir = dir;\n    wum.Hp[1] = Hp[1];",
+        "wum.dir = dir;\n    if (wum.object_index == objBramFight)\n    {\n        wum.Hp[1] = wum.Hp[2];\n        if (instance_exists(objBossHP)) { with (wum) { scrBossHPupdate(); } }\n    }\n    else\n    {\n        wum.Hp[1] = Hp[1];\n    }"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_GlobalScript_scrWumHurt",
+        "Hp[1] -= arg[3];\n    if (arg[4])",
+        "Hp[1] -= arg[3];\n    if (object_index == objBramFight)\n    {\n        if (instance_exists(objBossHP)) { scrBossHPupdate(); }\n        scrCoopSendBossHpSyncNow(id);\n    }\n    if (arg[4])"
+    );
 
     // --- Final Boss Bankkrent Phase 1 (rm_39_402, bkind=13) & Phase 2 (rm_1002_8, bkind=12) ---
     group.QueueTrimmedLinesFindReplace(
@@ -2498,6 +2528,17 @@ void ApplyBossAdapterHooks(CodeImportGroup group)
         "gml_Object_objBankkrentDefinitiveController_Step_0",
         "var tbobdist = point_distance(x, y, objBobo.x, objBobo.y);\n                    if (tbobdist < 120)",
         "var tbobdist = point_distance(x, y, objBobo.x, objBobo.y);\n                    if (tbobdist < 120 && (!variable_global_exists(\"coop_downed\") || !global.coop_downed) && instance_exists(objBobo) && objBobo.DEAD == 0)"
+    );
+    // 最终 Boss P2 state == 2 紫云 (objHeathCloud) 由权威端唯一生成并通过 pkt=34 同步至客户端
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "if (scrUpdate60() && !irandom(3) && tglow >= 1)",
+        "if (!scrCoopIsBankkrent2Puppet() && scrUpdate60() && !irandom(3) && tglow >= 1)"
+    );
+    group.QueueTrimmedLinesFindReplace(
+        "gml_Object_objBankkrentDefinitiveController_Step_0",
+        "var hcdir = hcloud_dirplus * instance_number(objHeathCloud);\n                            var hc = instance_create_layer(x + lengthdir_x(random_range(10, 60), hcdir), y + 64 + lengthdir_y(random_range(10, 60), hcdir), layer, objHeathCloud);\n                            with (hc)\n                            {\n                                image_xscale = 1;\n                                image_yscale = image_xscale;\n                                quick_die = 0.3;\n                                d_speed = 1;\n                                d_direction = hcdir;\n                            }",
+        "var hcdir = hcloud_dirplus * instance_number(objHeathCloud);\n                            var hc = instance_create_layer(x + lengthdir_x(random_range(10, 60), hcdir), y + 64 + lengthdir_y(random_range(10, 60), hcdir), layer, objHeathCloud);\n                            with (hc)\n                            {\n                                image_xscale = 1;\n                                image_yscale = image_xscale;\n                                quick_die = 0.3;\n                                d_speed = 1;\n                                d_direction = hcdir;\n                            }\n                            scrCoopSendBossProj(objHeathCloud, hc.x, hc.y, hc.d_speed, hc.d_direction, 0.3);"
     );
     group.QueueTrimmedLinesFindReplace(
         "gml_Object_objBankkrentDefinitiveController_Step_0",
